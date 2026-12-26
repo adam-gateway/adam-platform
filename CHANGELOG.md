@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1](https://github.com/vymalo/another-agentic-platform/compare/v0.24.0...v0.24.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **release:** sync Cargo.lock with 0.24.0 ([#445](https://github.com/vymalo/another-agentic-platform/issues/445)) ([acc754e](https://github.com/vymalo/another-agentic-platform/commit/acc754e7fa1494be44d264a8a4c51963ac9352a4))
+
 ## [0.24.0](https://github.com/vymalo/another-agentic-platform/compare/v0.23.0...v0.24.0) (2026-12-26)
 
 
