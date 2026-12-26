@@ -175,6 +175,7 @@ fn app_json(record: &aap_github_app::AppRecord, install_url: &reqwest::Url) -> s
         "appId": record.app_id,
         "slug": record.slug,
         "owner": record.owner_login,
+        "createdAt": record.created_at,
         "installUrl": install_url.as_str(),
     })
 }
@@ -559,6 +560,7 @@ mod tests {
                 app_id: 4242,
                 slug: "another-alice-coder".to_owned(),
                 owner_login: "alice-org".to_owned(),
+                created_at: None,
                 secret_path: SecretPath::webhook_of_app(4242),
             })
             .await
@@ -642,6 +644,7 @@ mod tests {
                 app_id: 7,
                 slug: "another-coder-1".to_owned(),
                 owner_login: "bob-gh".to_owned(),
+                created_at: None,
                 secret_path: SecretPath::webhook_of_app(7),
             })
             .await
