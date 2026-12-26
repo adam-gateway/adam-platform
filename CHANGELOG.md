@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.25.0](https://github.com/vymalo/another-agentic-platform/compare/v0.24.1...v0.25.0) (2026-12-26)
+
+
+### Features
+
+* **github-app:** a client can connect a person's GitHub, keys stay in OpenBao ([#447](https://github.com/vymalo/another-agentic-platform/issues/447)) ([8da8209](https://github.com/vymalo/another-agentic-platform/commit/8da82092ba0447fa65d1178c795ac1c7214e0fd5))
+* **github-app:** say when an App was made ([#448](https://github.com/vymalo/another-agentic-platform/issues/448)) ([4f38dfd](https://github.com/vymalo/another-agentic-platform/commit/4f38dfd987e1e2125667e4d4c1f1e545049809a3))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-1595a19 ([18712ea](https://github.com/vymalo/another-agentic-platform/commit/18712eae15b95cf72cf839e26867a78168a10b1e))
+
 ## [0.24.1](https://github.com/vymalo/another-agentic-platform/compare/v0.24.0...v0.24.1) (2026-12-26)
 
 
