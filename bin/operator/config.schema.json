@@ -470,23 +470,35 @@
       ]
     },
     "GithubAppsSection": {
-      "description": "`githubApps`: where an agent that asks for a GitHub identity (`github.identity`, ADR 0131) finds its App: the Platform\nAPI's `/github-app/resolve-for`. Absent: no agent can ask, and one that does is `ConfigInvalid` and says why.",
+      "description": "`githubApps`: where an agent that asks for a GitHub identity (`github.identity`, ADR 0131) finds its App: the Platform\nAPI's `/github-app/resolve-for`, or the API's own records in this cluster. Absent: no agent can ask, and one that does is `ConfigInvalid` and says why.",
       "type": "object",
       "properties": {
+        "registryNamespace": {
+          "description": "The namespace where the Platform API keeps its records (ConfigMaps): the operator reads them itself, with `get` on ConfigMaps\nthere, and needs no token and no address.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "tokenFile": {
           "description": "A file with the bearer the operator asks with, read at each question (a rotated Secret needs no restart). The token\nholds the permission `github-app:resolve` and nothing else.",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "url": {
-          "description": "The Platform API's origin, `http(s)://host[:port]`, no path.",
-          "type": "string"
+          "description": "The Platform API's origin, `http(s)://host[:port]`, no path. With `tokenFile`, and never beside `registryNamespace`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
-      "additionalProperties": false,
-      "required": [
-        "url",
-        "tokenFile"
-      ]
+      "additionalProperties": false
     },
     "LeaderElectionSection": {
       "description": "`leaderElection`: the `Lease` every replica campaigns for (K7a).",

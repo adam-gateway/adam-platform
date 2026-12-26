@@ -94,9 +94,10 @@ pub enum SecretError {
     Refused(String),
 }
 
-/// The secret-store seam. **Write-only**: there is no read, no list of values and no delete here, so
+/// The secret-store seam. **Write-only**: there is no read and no list of values here, so
 /// nothing of the platform can fetch a private key it wrote (the policy of the real adapter, an
-/// OpenBao path with `create` and `update` and no `read`, says the same). An ExternalSecret feeds
+/// OpenBao path with `create` and `update` and no `read`, says the same). It can remove one, when the
+/// person disconnects. An ExternalSecret feeds
 /// the agent's pod from the key path.
 ///
 /// The real adapter (OpenBao KV v2) is `aap-github-app-store`'s.
@@ -111,6 +112,23 @@ pub trait SecretWriter: Send + Sync {
         path: &SecretPath,
         secrets: AppSecrets,
     ) -> impl Future<Output = Result<(), SecretError>> + Send;
+
+    /// Remove what is at `path`, every version of it. Nothing there is no error.
+    ///
+    /// # Errors
+    ///
+    /// [`SecretError`].
+    fn remove(&self, path: &SecretPath) -> impl Future<Output = Result<(), SecretError>> + Send;
+}
+
+impl<W: SecretWriter> SecretWriter for std::sync::Arc<W> {
+    async fn put(&self, path: &SecretPath, secrets: AppSecrets) -> Result<(), SecretError> {
+        W::put(self, path, secrets).await
+    }
+
+    async fn remove(&self, path: &SecretPath) -> Result<(), SecretError> {
+        W::remove(self, path).await
+    }
 }
 
 /// Whom an App is for: the choice of the person.
@@ -223,6 +241,18 @@ pub trait AppRegistry: Send + Sync {
     ///
     /// [`RegistryError`].
     fn record(&self, record: AppRecord) -> impl Future<Output = Result<(), RegistryError>> + Send;
+
+    /// Forget the App of `person` for exactly `scope`, and its hook. `true` when there was one. The App itself and its key stay on
+    /// GitHub until the person deletes the App there: the platform cannot.
+    ///
+    /// # Errors
+    ///
+    /// [`RegistryError`].
+    fn forget(
+        &self,
+        person: &str,
+        scope: &AppScope,
+    ) -> impl Future<Output = Result<bool, RegistryError>> + Send;
 
     /// The App whose webhook address carries `hook`: how the orchestrator finds the App and the path
     /// of its secrets from a delivery.

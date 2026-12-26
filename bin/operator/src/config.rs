@@ -460,29 +460,53 @@ fn default_revisions_keep() -> u32 {
 }
 
 /// `githubApps`: where an agent that asks for a GitHub identity (`github.identity`, ADR 0131) finds its App: the Platform
-/// API's `/github-app/resolve-for`. Absent: no agent can ask, and one that does is `ConfigInvalid` and says why.
+/// API's `/github-app/resolve-for`, or the API's own records in this cluster. Absent: no agent can ask, and one that does is `ConfigInvalid` and says why.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GithubAppsSection {
-    /// The Platform API's origin, `http(s)://host[:port]`, no path.
-    pub url: String,
+    /// The Platform API's origin, `http(s)://host[:port]`, no path. With `tokenFile`, and never beside `registryNamespace`.
+    #[serde(default)]
+    pub url: Option<String>,
     /// A file with the bearer the operator asks with, read at each question (a rotated Secret needs no restart). The token
     /// holds the permission `github-app:resolve` and nothing else.
-    pub token_file: String,
+    #[serde(default)]
+    pub token_file: Option<String>,
+    /// The namespace where the Platform API keeps its records (ConfigMaps): the operator reads them itself, with `get` on ConfigMaps
+    /// there, and needs no token and no address.
+    #[serde(default)]
+    pub registry_namespace: Option<String>,
 }
 
 /// [`GithubAppsSection`], checked. The file is read at each question, not here.
 #[derive(Clone, Debug)]
-pub struct GithubApps {
-    /// The Platform API's origin.
-    pub url: url::Url,
-    /// The token's file.
-    pub token_file: std::path::PathBuf,
+pub enum GithubApps {
+    /// Ask the Platform API.
+    Api {
+        /// Its origin.
+        url: url::Url,
+        /// The token's file.
+        token_file: std::path::PathBuf,
+    },
+    /// Read the records in this namespace.
+    Registry {
+        /// The namespace of the ConfigMaps.
+        namespace: String,
+    },
 }
 
 fn github_apps(section: Option<GithubAppsSection>) -> Result<Option<GithubApps>> {
     let Some(s) = section else { return Ok(None) };
-    let url = url::Url::parse(s.url.trim())
+    let (url, token_file) = match (s.url, s.token_file, s.registry_namespace) {
+        (None, None, Some(namespace)) if !namespace.trim().is_empty() => {
+            return Ok(Some(GithubApps::Registry {
+                namespace: namespace.trim().to_owned(),
+            }));
+        }
+        (Some(url), Some(token_file), None) => (url, token_file),
+        _ => bail!("githubApps: url with tokenFile, or registryNamespace alone"),
+    };
+    let text = url;
+    let url = url::Url::parse(text.trim())
         .ok()
         .filter(|u| {
             matches!(u.scheme(), "http" | "https")
@@ -493,18 +517,17 @@ fn github_apps(section: Option<GithubAppsSection>) -> Result<Option<GithubApps>>
         })
         .ok_or_else(|| {
             anyhow::anyhow!(
-                "githubApps.url: {:?} is not an http:// or https:// origin with no path",
-                s.url
+                "githubApps.url: {text:?} is not an http:// or https:// origin with no path"
             )
         })?;
-    let token_file = std::path::PathBuf::from(s.token_file.trim());
+    let token_file = std::path::PathBuf::from(token_file.trim());
     if !token_file.is_absolute() {
         bail!(
             "githubApps.tokenFile: {} is not an absolute path (the chart mounts it)",
             token_file.display()
         );
     }
-    Ok(Some(GithubApps { url, token_file }))
+    Ok(Some(GithubApps::Api { url, token_file }))
 }
 
 /// `activator`: the pods of the activator that fronts a sleeping agent, as an agent's NetworkPolicy and Service name them. The
@@ -1871,14 +1894,26 @@ mod tests {
         let on = settings(
             r#"{"version":1,"githubApps":{"url":"http://aap-api.aap.svc:8080","tokenFile":"/var/run/secrets/aap/github-apps/token"}}"#,
         );
-        let g = on.github_apps.expect("the section is read");
-        assert_eq!(g.url.as_str(), "http://aap-api.aap.svc:8080/");
+        let Some(GithubApps::Api { url, token_file }) = on.github_apps else {
+            panic!("the section is read as an address");
+        };
+        assert_eq!(url.as_str(), "http://aap-api.aap.svc:8080/");
         assert_eq!(
-            g.token_file,
+            token_file,
             std::path::PathBuf::from("/var/run/secrets/aap/github-apps/token")
+        );
+        let near = settings(r#"{"version":1,"githubApps":{"registryNamespace":"aap"}}"#);
+        assert!(
+            matches!(near.github_apps, Some(GithubApps::Registry { namespace }) if namespace == "aap")
         );
         for (bad, needle) in [
             (r#"{"url":"ftp://x","tokenFile":"/t"}"#, "githubApps.url"),
+            (r#"{"url":"http://x"}"#, "registryNamespace alone"),
+            (
+                r#"{"url":"http://x","tokenFile":"/t","registryNamespace":"aap"}"#,
+                "registryNamespace alone",
+            ),
+            (r#"{"registryNamespace":" "}"#, "registryNamespace alone"),
             (
                 r#"{"url":"https://x/path","tokenFile":"/t"}"#,
                 "githubApps.url",

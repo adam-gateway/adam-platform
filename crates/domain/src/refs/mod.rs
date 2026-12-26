@@ -18,7 +18,7 @@ mod environment;
 mod security;
 mod tool_universe;
 
-use aap_api::{AgentConfig, Image};
+use aap_api::{AgentConfig, GithubNone, Image};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 
 use crate::externals::Externals;
@@ -289,6 +289,21 @@ pub(crate) fn materialize(config: &AgentConfig, externals: &Externals) -> Materi
                     c.github.identity = None;
                     c.github.app = Some(app.clone());
                 }
+            }
+            // Asked for as optional: no account yet, said the same way as `github.none`, so that nothing below knows the difference.
+            None if coder.github.identity.as_ref().is_some_and(|i| i.optional) => {
+                if let Some(c) = out
+                    .spec
+                    .harness
+                    .adam
+                    .as_mut()
+                    .and_then(|a| a.coder.as_mut())
+                {
+                    c.github.identity = None;
+                    c.github.none = Some(GithubNone {});
+                    c.create_repo_owners = Vec::new();
+                }
+                out.spec.tools.github_mcp = None;
             }
             None => issues.push(ConfigIssue {
                 field: format!("{me} spec.harness.adam.coder.github.identity"),

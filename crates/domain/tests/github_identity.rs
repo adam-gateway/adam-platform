@@ -55,6 +55,39 @@ fn an_identity_with_no_app_found_is_refused_naming_the_field() {
     assert_issue(&issues, "github.identity", "no GitHub App");
 }
 
+/// An optional identity: before the person has an App the agent is the one `github.none` makes, and after it the one the App makes.
+#[test]
+fn an_optional_identity_runs_with_no_account_until_there_is_an_app() {
+    let none = must_resolve_with("coder", &externals(), |_, c| {
+        remove(c, &format!("{GITHUB}/app"));
+        set(c, &format!("{GITHUB}/none"), json!({}));
+        remove(c, "/spec/tools/githubMcp");
+    });
+    let before = must_resolve_with("coder", &externals(), |_, c| {
+        remove(c, &format!("{GITHUB}/app"));
+        set(c, &format!("{GITHUB}/identity"), json!({"optional": true}));
+        set(
+            c,
+            "/spec/harness/adam/coder/createRepoOwners",
+            json!(["alice"]),
+        );
+    });
+    assert_eq!(before.digest, none.digest);
+    let named = must_resolve_with("coder", &externals(), |_, _| {});
+    let after = must_resolve_with("coder", &externals().with_github_app(app()), |_, c| {
+        remove(c, &format!("{GITHUB}/app"));
+        set(c, &format!("{GITHUB}/identity"), json!({"optional": true}));
+    });
+    let auth = |a: &aap_domain::ResolvedAgent| {
+        a.runtime.workloads[0]
+            .container
+            .env
+            .iter()
+            .any(|e| e.name == "GITHUB_APP_ID")
+    };
+    assert!(auth(&named) && auth(&after) && !auth(&before));
+}
+
 #[test]
 fn an_identity_beside_an_app_or_a_token_is_refused() {
     let issues = issues_with("coder", &externals().with_github_app(app()), |_, c| {

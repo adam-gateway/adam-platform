@@ -458,6 +458,12 @@ spec:
                                   with the App that person made for this agent (its own, else the person's). No account, or no App:
                                   `ConfigInvalid` until they make one.
                                 nullable: true
+                                properties:
+                                  optional:
+                                    description: |-
+                                      `true`: until the person has an App, the coder runs with no account, as `github.none` has it, and without the `github`
+                                      tools. The App is used from the first pass that finds it. Default `false`: `ConfigInvalid` until there is one.
+                                    type: boolean
                                 type: object
                               none:
                                 description: |-

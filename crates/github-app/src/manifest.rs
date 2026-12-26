@@ -44,8 +44,8 @@ pub(crate) fn hook_url(hook_base: &url::Url, hook: &str) -> String {
 
 /// A name GitHub accepts (34 characters at most, unique across GitHub): `another-<label>-<hash>`,
 /// where the hash is of the person and the scope, so two people with one label do not collide.
-pub(crate) fn app_name(person: &str, scope: &AppScope) -> String {
-    let label: String = person
+pub(crate) fn app_name(label: &str, person: &str, scope: &AppScope) -> String {
+    let label: String = label
         .to_ascii_lowercase()
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
@@ -73,18 +73,34 @@ pub(crate) fn app_name(person: &str, scope: &AppScope) -> String {
     }
 }
 
-/// The manifest for one App. `public_url` is the platform's own address, where GitHub redirects.
+/// The deployment's addresses that a manifest carries.
+pub(crate) struct Addresses<'a> {
+    /// The platform's own.
+    pub public_url: &'a str,
+    /// The client's page GitHub sends the browser back to. `None`: the platform's callback.
+    pub return_url: Option<&'a url::Url>,
+    /// The hooks host.
+    pub hook_base: Option<&'a url::Url>,
+}
+
+/// The manifest for one App. GitHub redirects to `return_url`, once the App is made and again once it is installed
+/// (`setup_url`), or to the platform's callback when there is none.
 ///
 /// With a `hook_base` the App's webhook is active at the address of its `hook` and subscribes to
 /// [`DEFAULT_EVENTS`]; without one it has none.
 pub(crate) fn build(
-    public_url: &str,
+    addresses: &Addresses<'_>,
+    label: &str,
     person: &str,
     scope: &AppScope,
     permissions: &Value,
-    hook_base: Option<&url::Url>,
     hook: &str,
 ) -> Value {
+    let Addresses {
+        public_url,
+        return_url,
+        hook_base,
+    } = addresses;
     let base = public_url.trim_end_matches('/');
     let (events, hook_attributes): (Vec<&str>, Value) = match hook_base {
         Some(hook_base) => (
@@ -96,13 +112,20 @@ pub(crate) fn build(
             json!({"url": format!("{base}/github-app/hook"), "active": false}),
         ),
     };
-    json!({
-        "name": app_name(person, scope),
+    let mut manifest = json!({
+        "name": app_name(label, person, scope),
         "url": base,
-        "redirect_url": format!("{base}/github-app/callback"),
+        "redirect_url": return_url.map_or_else(
+            || format!("{base}/github-app/callback"),
+            |page| page.as_str().to_owned(),
+        ),
         "public": false,
         "default_permissions": permissions,
         "default_events": events,
         "hook_attributes": hook_attributes,
-    })
+    });
+    if let Some(page) = return_url {
+        manifest["setup_url"] = json!(page.as_str());
+    }
+    manifest
 }

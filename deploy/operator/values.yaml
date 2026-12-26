@@ -700,6 +700,11 @@ dashboards:
 
 # The log's `tracing` filter, the file's `log.filter`.
 logLevel: info
+
+# Where an agent whose config says `github.identity` finds its person's GitHub App (ADR 0131): the namespace of the Platform API's records, which
+# must be one this operator watches (it reads ConfigMaps there and nowhere else). Empty: no agent can ask.
+githubApps:
+  registryNamespace: ""
 # Settings of `operator run` that have a default, the file's `reconcile` block (bin/operator/README.md, "run: the configuration file"); a key
 # left out keeps the binary's default.
 tuning: {}
@@ -1004,11 +1009,13 @@ api:
     from: []
 
   # The GitHub App manifest flow (ADR 0131). The flow itself is the file's `githubApp` block (`api.config`, `bin/api/config.example.yaml`); the
-  # chart gives it the one right it needs: `registry: true` lets the API create, get and patch ConfigMaps of its namespace, where the record of
-  # whose App is whose is kept (ids and a path, never a secret). The state key is a Secret you mount with `extraVolumes` (not under
+  # chart gives it the rights it needs: `registry: true` lets the API create, get, patch and delete ConfigMaps of its namespace, where the
+  # record of whose App is whose is kept (ids and a path, never a secret). `keyCopies: true` lets it make and remove ExternalSecrets in
+  # each watched namespace, and nothing on Secrets: for the file's `githubApp.keyCopies`. The state key is a Secret you mount with `extraVolumes` (not under
   # /etc/aap-api), and OpenBao's role is yours: see docs/guides/deploy/github-apps.md.
   githubApp:
     registry: false
+    keyCopies: false
 
   # Environment, volumes and mounts of the API's container beyond the chart's own, for an issuer behind a private CA or a proxy: `extraEnv`
   # is a list of EnvVar (`HTTPS_PROXY`, `NO_PROXY`, `SSL_CERT_FILE`), `extraVolumes` a list of Volume (a ConfigMap that holds a CA bundle) and

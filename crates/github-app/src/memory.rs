@@ -79,6 +79,16 @@ impl SecretWriter for MemorySecretWriter {
         self.written.lock().await.insert(path.clone(), fields);
         Ok(())
     }
+
+    async fn remove(&self, path: &SecretPath) -> Result<(), SecretError> {
+        if *self.fail.lock().await {
+            return Err(SecretError::Unavailable(
+                "the memory store was told to fail".into(),
+            ));
+        }
+        self.written.lock().await.remove(path);
+        Ok(())
+    }
 }
 
 /// An [`AppRegistry`] in memory.
@@ -107,6 +117,15 @@ impl AppRegistry for MemoryAppRegistry {
             .await
             .insert((record.person.clone(), record.scope.clone()), record);
         Ok(())
+    }
+
+    async fn forget(&self, person: &str, scope: &AppScope) -> Result<bool, RegistryError> {
+        Ok(self
+            .records
+            .lock()
+            .await
+            .remove(&(person.to_owned(), scope.clone()))
+            .is_some())
     }
 
     async fn find_by_hook(&self, hook: &str) -> Result<Option<AppRecord>, RegistryError> {

@@ -5,13 +5,14 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use aap_github_app::{
-    AppRecord, AppRegistry, AppScope, AppSecrets, SecretError, SecretPath, SecretValue,
-    SecretWriter,
+    AppRecord, AppRegistry, AppScope, AppSecrets, MemorySecretWriter, SecretError, SecretPath,
+    SecretValue, SecretWriter,
 };
 use aap_github_app_store::{
-    ConfigMapAppRegistry, ConfigMaps, ConfigMapsError, OpenBaoAuth, OpenBaoConfig,
-    OpenBaoSecretWriter, name_of,
+    ConfigMapAppRegistry, ConfigMaps, ConfigMapsError, CopyingSecretWriter, KeyCopies, OpenBaoAuth,
+    OpenBaoConfig, OpenBaoSecretWriter, RegistryAppSource, StoreRef, name_of,
 };
+use aap_ports::GithubAppSource as _;
 use axum::Router;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -66,7 +67,7 @@ async fn login(State(m): State<Shared>, body: String) -> String {
 async fn openbao() -> (Url, Shared) {
     let shared: Shared = Arc::default();
     let app = Router::new()
-        .route("/v1/{*rest}", post(dispatch))
+        .route("/v1/{*rest}", post(dispatch).delete(remove))
         .with_state(shared.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -90,6 +91,21 @@ async fn dispatch(
     } else {
         StatusCode::NOT_FOUND.into_response()
     }
+}
+
+async fn remove(
+    State(m): State<Shared>,
+    axum::extract::Path(rest): axum::extract::Path<String>,
+    headers: HeaderMap,
+) -> StatusCode {
+    let mut m = m.lock().await;
+    let token = headers.get("x-vault-token").and_then(|v| v.to_str().ok());
+    if token != Some(m.valid.as_str()) {
+        return StatusCode::FORBIDDEN;
+    }
+    let path = rest.strip_prefix("secret/metadata/").unwrap().to_owned();
+    m.writes.retain(|(written, ..)| *written != path);
+    StatusCode::NO_CONTENT
 }
 
 fn secrets() -> AppSecrets {
@@ -253,6 +269,11 @@ fn a_mount_or_role_that_cannot_sit_in_a_path_is_refused_before_anything_is_sent(
 struct FakeMaps(Arc<Mutex<BTreeMap<String, String>>>);
 
 impl ConfigMaps for FakeMaps {
+    async fn delete(&self, name: &str) -> Result<(), ConfigMapsError> {
+        self.0.lock().await.remove(name);
+        Ok(())
+    }
+
     async fn get(&self, name: &str) -> Result<Option<String>, ConfigMapsError> {
         Ok(self.0.lock().await.get(name).cloned())
     }
@@ -447,4 +468,120 @@ async fn a_record_that_is_garbled_or_another_persons_is_an_error_not_a_miss() {
     let other = serde_json::to_string(&record("mallory", AppScope::Person, 5)).unwrap();
     maps.0.lock().await.insert(name, other);
     assert!(registry.find("alice", &AppScope::Person).await.is_err());
+}
+
+// ---------------------------------------------------------------- the copies in the agents' namespaces
+
+#[derive(Clone, Default)]
+struct FakeCopies(Arc<Mutex<BTreeMap<(String, String), serde_json::Value>>>);
+
+impl KeyCopies for FakeCopies {
+    async fn apply(
+        &self,
+        namespace: &str,
+        name: &str,
+        object: &serde_json::Value,
+    ) -> Result<(), SecretError> {
+        let key = (namespace.to_owned(), name.to_owned());
+        self.0.lock().await.insert(key, object.clone());
+        Ok(())
+    }
+
+    async fn delete(&self, namespace: &str, name: &str) -> Result<(), SecretError> {
+        let key = (namespace.to_owned(), name.to_owned());
+        self.0.lock().await.remove(&key);
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_key_is_copied_to_every_namespace_by_a_path_and_never_by_value() {
+    let (inner, copies) = (MemorySecretWriter::new(), FakeCopies::default());
+    let writer = CopyingSecretWriter::new(
+        inner.clone(),
+        copies.clone(),
+        vec!["agents".into(), "coders".into()],
+        StoreRef {
+            kind: "SecretStore".into(),
+            name: "github-apps".into(),
+        },
+    );
+    let path = SecretPath::key_of_app(7);
+    writer.put(&path, secrets()).await.unwrap();
+    let hook = SecretPath::webhook_of_app(7);
+    writer.put(&hook, webhook()).await.unwrap();
+
+    let (name, key) = record("alice", AppScope::Person, 7).private_key_secret_ref();
+    let held = copies.0.lock().await.clone();
+    let names: Vec<_> = held.keys().cloned().collect();
+    assert_eq!(
+        names,
+        [
+            ("agents".to_owned(), name.clone()),
+            ("coders".to_owned(), name.clone())
+        ],
+        "the webhook's secret is not copied"
+    );
+    let spec = &held[&("coders".to_owned(), name.clone())]["spec"];
+    assert_eq!(spec["target"]["name"], name);
+    assert_eq!(spec["data"][0]["secretKey"], key);
+    assert_eq!(spec["data"][0]["remoteRef"]["key"], path.as_str());
+    assert_eq!(spec["data"][0]["remoteRef"]["property"], "private_key");
+    assert!(!format!("{held:?}").contains("PEM-NOT-A-KEY"));
+
+    writer.remove(&path).await.unwrap();
+    assert!(copies.0.lock().await.is_empty());
+    assert_eq!(inner.paths().await, [hook]);
+    // A store that refused the write makes no copy.
+    inner.unavailable(true).await;
+    assert!(writer.put(&path, secrets()).await.is_err());
+    assert!(copies.0.lock().await.is_empty());
+}
+
+#[tokio::test]
+async fn a_removed_secret_is_removed_with_every_version_and_a_missing_one_is_no_error() {
+    let (addr, mock) = openbao().await;
+    let writer = k8s_writer(addr, dir_with("jwt-remove", "jwt"));
+    let path = SecretPath::key_of_app(7);
+    writer.put(&path, secrets()).await.unwrap();
+    writer.remove(&path).await.unwrap();
+    assert!(mock.lock().await.writes.is_empty());
+    writer.remove(&path).await.unwrap();
+    // A token that has ended is renewed once, as for a write.
+    mock.lock().await.valid = "other".into();
+    writer.remove(&path).await.unwrap();
+    assert_eq!(mock.lock().await.logins.len(), 2);
+}
+
+#[tokio::test]
+async fn the_operator_reads_a_kombis_own_app_first_and_a_forgotten_one_is_gone() {
+    let registry = ConfigMapAppRegistry::new(FakeMaps::default());
+    let source = RegistryAppSource::new(registry.clone());
+    assert_eq!(source.app_of("alice", "k-1").await.unwrap(), None);
+    registry
+        .record(record("alice", AppScope::Person, 1))
+        .await
+        .unwrap();
+    registry
+        .record(record("alice", AppScope::Kombi("k-1".into()), 2))
+        .await
+        .unwrap();
+    let id = |app: Option<aap_ports::GithubAppRef>| app.map(|a| a.id);
+    assert_eq!(
+        id(source.app_of("alice", "k-1").await.unwrap()),
+        Some("2".into())
+    );
+    assert_eq!(
+        id(source.app_of("alice", "k-2").await.unwrap()),
+        Some("1".into())
+    );
+    // A name that no Kombi can have still acts as the person's.
+    assert_eq!(
+        id(source.app_of("alice", "Not_A_Kombi").await.unwrap()),
+        Some("1".into())
+    );
+    assert_eq!(source.app_of("bob", "k-1").await.unwrap(), None);
+    assert!(registry.forget("alice", &AppScope::Person).await.unwrap());
+    assert!(!registry.forget("alice", &AppScope::Person).await.unwrap());
+    assert_eq!(source.app_of("alice", "k-2").await.unwrap(), None);
 }

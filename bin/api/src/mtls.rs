@@ -393,6 +393,7 @@ impl Trust {
 }
 
 /// The API's authenticator over the live trust.
+#[derive(Clone)]
 pub struct TrustAuth(pub Arc<Trust>);
 
 impl ClientAuthenticator for TrustAuth {

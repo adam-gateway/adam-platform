@@ -208,12 +208,17 @@ log:
 # The GitHub App manifest flow (ADR 0131, decision 8): a person creates a GitHub App that lives on their account or
 # organisation, one for all their Kombis or one for each, and every commit of the Kombi goes through GitHub's API (Verified).
 # Optional: without it there is no /github-app route. The private key is written to OpenBao and never read back; the record
-# of whose App it is lives in ConfigMaps of `namespace`. The role needs `create` and `update` on `<mount>/data/github-apps/*`.
+# of whose App it is lives in ConfigMaps of `namespace`. The role needs `create` and `update` on `<mount>/data/github-apps/*`, and `delete` on `<mount>/metadata/github-apps/*`.
 # githubApp:
 #   publicUrl: https://platform.example.test          # where GitHub redirects the browser back to (an origin)
 #   stateKeyFile: /etc/aap-api-github-app/state-key     # at least 32 bytes, from a Secret
+#   returnUrl: https://app.example.test/connect/github   # the client's page GitHub sends the browser back to; the client then finishes the flow through the orchestrator (workload listener). Absent: this API's own callback
+#   appLabel: coder                                     # the App's public name is another-<appLabel>-<hash>. Absent: from the person's subject
 #   hooksUrl: https://hooks.example.test                # the hooks host (an origin): an App's webhook is <hooksUrl>/github/apps/<hook>/webhook. Absent: no webhook
 #   openbao:
 #     addr: https://openbao.example.test
 #     mount: secret                                     # the KV v2 mount (default)
 #     kubernetes: { role: aap-github-app }              # or `tokenFile: /path`; exactly one
+#   keyCopies:                                          # an ExternalSecret for each App, in each namespace with agents. Absent: you make them
+#     namespaces: [agents]
+#     store: { kind: SecretStore, name: github-apps }    # a store that reads the mount above; kind is SecretStore (default) or ClusterSecretStore

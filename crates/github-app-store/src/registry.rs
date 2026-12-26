@@ -12,7 +12,7 @@ use aap_github_app::{AppRecord, AppRegistry, AppScope, RegistryError};
 use aws_lc_rs::digest;
 use k8s_openapi::api::core::v1::ConfigMap;
 use kube::Client;
-use kube::api::{Api, ObjectMeta, Patch, PatchParams};
+use kube::api::{Api, DeleteParams, ObjectMeta, Patch, PatchParams};
 
 /// The label every ConfigMap of the registry carries.
 pub const LABEL: &str = "app.kubernetes.io/component";
@@ -27,7 +27,7 @@ const FIELD_MANAGER: &str = "aap-github-app";
 #[error("{0}")]
 pub struct ConfigMapsError(pub String);
 
-/// The two calls the registry needs on ConfigMaps of one namespace.
+/// The three calls the registry needs on ConfigMaps of one namespace.
 pub trait ConfigMaps: Send + Sync {
     /// The `record` of the ConfigMap `name`, or `None` when there is none.
     fn get(
@@ -41,6 +41,9 @@ pub trait ConfigMaps: Send + Sync {
         name: &str,
         record: String,
     ) -> impl Future<Output = Result<(), ConfigMapsError>> + Send;
+
+    /// Delete the ConfigMap `name`. One that is not there is deleted.
+    fn delete(&self, name: &str) -> impl Future<Output = Result<(), ConfigMapsError>> + Send;
 }
 
 /// The ConfigMaps of a cluster, in one namespace.
@@ -94,6 +97,14 @@ impl ConfigMaps for KubeConfigMaps {
             .await
             .map_err(describe)?;
         Ok(())
+    }
+
+    async fn delete(&self, name: &str) -> Result<(), ConfigMapsError> {
+        match self.api.delete(name, &DeleteParams::default()).await {
+            Ok(_) => Ok(()),
+            Err(kube::Error::Api(status)) if status.code == 404 => Ok(()),
+            Err(e) => Err(describe(e)),
+        }
     }
 }
 
@@ -157,6 +168,24 @@ impl<C: ConfigMaps> AppRegistry for ConfigMapAppRegistry<C> {
             .put(&name, json)
             .await
             .map_err(|e| unavailable(&e))
+    }
+
+    async fn forget(&self, person: &str, scope: &AppScope) -> Result<bool, RegistryError> {
+        let Some(record) = self.find(person, scope).await? else {
+            return Ok(false);
+        };
+        // The hook first: a failure after it leaves a record that the next call still finds and forgets.
+        if !record.hook.is_empty() {
+            self.maps
+                .delete(&hook_name_of(&record.hook))
+                .await
+                .map_err(|e| unavailable(&e))?;
+        }
+        self.maps
+            .delete(&name_of(person, scope))
+            .await
+            .map_err(|e| unavailable(&e))?;
+        Ok(true)
     }
 
     async fn find_by_hook(&self, hook: &str) -> Result<Option<AppRecord>, RegistryError> {

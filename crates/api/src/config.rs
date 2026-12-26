@@ -527,11 +527,16 @@ pub struct Github {
     pub none: Option<GithubNone>,
 }
 
-/// The marker of [`Github::identity`]. It has no field: who the person is and which Kombi it is come from the
+/// The marker of [`Github::identity`]. It names nobody: who the person is and which Kombi it is come from the
 /// `AgentService`, so a config cannot name someone else's App.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct GithubIdentity {}
+pub struct GithubIdentity {
+    /// `true`: until the person has an App, the coder runs with no account, as `github.none` has it, and without the `github`
+    /// tools. The App is used from the first pass that finds it. Default `false`: `ConfigInvalid` until there is one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub optional: bool,
+}
 
 /// The marker of [`Github::none`]. It has no field: there is no credential to name.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -237,6 +237,36 @@ impl OpenBaoSecretWriter {
             .map_err(unreachable_error)?;
         Ok(response.status().as_u16())
     }
+
+    /// Every version and the metadata of `path`.
+    async fn delete(&self, token: &str, path: &SecretPath) -> Result<u16, SecretError> {
+        let request = self
+            .http
+            .delete(self.url(&format!(
+                "/v1/{}/metadata/{}",
+                self.config.mount,
+                path.as_str()
+            )))
+            .header("X-Vault-Token", token);
+        let response = self
+            .with_namespace(request)
+            .send()
+            .await
+            .map_err(unreachable_error)?;
+        Ok(response.status().as_u16())
+    }
+}
+
+fn answered(status: u16, what: &str) -> Result<(), SecretError> {
+    match status {
+        200 | 204 => Ok(()),
+        400..=499 => Err(SecretError::Refused(format!(
+            "OpenBao answered {status} to the {what}"
+        ))),
+        _ => Err(SecretError::Unavailable(format!(
+            "OpenBao answered {status} to the {what}"
+        ))),
+    }
 }
 
 /// A transport error, without its URL (the URL is not secret, but nothing needs it) and never a body.
@@ -254,14 +284,17 @@ impl SecretWriter for OpenBaoSecretWriter {
         if status == 403 || status == 401 {
             status = self.write(&self.token(true).await?, path, &secrets).await?;
         }
-        match status {
-            200 | 204 => Ok(()),
-            400..=499 => Err(SecretError::Refused(format!(
-                "OpenBao answered {status} to the write"
-            ))),
-            _ => Err(SecretError::Unavailable(format!(
-                "OpenBao answered {status} to the write"
-            ))),
+        answered(status, "write")
+    }
+
+    async fn remove(&self, path: &SecretPath) -> Result<(), SecretError> {
+        let mut status = self.delete(&self.token(false).await?, path).await?;
+        if status == 403 || status == 401 {
+            status = self.delete(&self.token(true).await?, path).await?;
         }
+        if status == 404 {
+            return Ok(());
+        }
+        answered(status, "delete")
     }
 }

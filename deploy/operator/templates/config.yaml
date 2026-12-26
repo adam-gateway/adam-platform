@@ -206,6 +206,11 @@ data:
       renewSecs: {{ .Values.leaderElection.renewSecs }}
       retrySecs: {{ .Values.leaderElection.retrySecs }}
     {{- end }}
+    {{- with .Values.githubApps.registryNamespace }}
+    # ADR 0131: an agent that asks for its person's GitHub App finds it in the Platform API's records.
+    githubApps:
+      registryNamespace: {{ . | quote }}
+    {{- end }}
     log:
       filter: {{ .Values.logLevel | quote }}
     {{- if include "aap.otel.on" . }}
