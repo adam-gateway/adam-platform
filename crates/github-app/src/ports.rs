@@ -197,6 +197,9 @@ pub struct AppRecord {
     pub slug: String,
     /// The account that owns the App on GitHub, and where the agent finds its installation.
     pub owner_login: String,
+    /// When the App was made, in seconds since 1970. `None` for a record made before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<u64>,
     /// Where the webhook secret was written: the one path the orchestrator may read. The private key
     /// is at [`key_path`](AppRecord::key_path).
     pub secret_path: SecretPath,

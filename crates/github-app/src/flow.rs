@@ -361,6 +361,7 @@ impl<S: SecretWriter, R: AppRegistry> GithubAppFlow<S, R> {
             app_id: converted.id,
             slug: converted.slug,
             owner_login,
+            created_at: Some((self.clock)()),
             secret_path: path,
         };
         self.registry.record(record.clone()).await?;

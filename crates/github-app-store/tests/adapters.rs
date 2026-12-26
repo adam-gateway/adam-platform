@@ -291,6 +291,7 @@ fn record(person: &str, scope: AppScope, app_id: u64) -> AppRecord {
         app_id,
         slug: format!("another-{app_id}"),
         owner_login: "alice".into(),
+        created_at: Some(1_700_000_000),
         secret_path: SecretPath::webhook_of_app(app_id),
     }
 }
