@@ -16,9 +16,11 @@ which App belongs to whom. The agent then commits and opens pull requests as `<s
 `scope` is the person's choice: `person` (one App for every Kombi of theirs) or `kombi` (one App for that
 Kombi). `resolve` gives a Kombi its own App if it has one, else the person's.
 
+`GithubAppFlow::complete_for` finishes a flow for a person the caller has signed in, and refuses the `state` of another person's flow. `forget` drops the record of an App. The API serves both to the orchestrator on the workload listener (`/v1/github-apps/...`, `bin/api`). With `FlowConfig::return_url` GitHub sends the browser to a page of the person's client, after the App is made and after it is installed. `FlowConfig::app_label` is the public word in the App's name.
+
 ## Seams
 
-* `SecretWriter`: write-only (`put`), at two paths per App: `github-apps/<app_id>/key` (`private_key`, `client_secret`) and `github-apps/<app_id>/webhook` (`webhook_secret` alone). The record's `secretPath` is the webhook path, so a reader of that path never reaches the key. No read. The in-memory adapter is for tests. The real one is `aap-github-app-store`: OpenBao KV v2, with a policy that has create and update and no read.
+* `SecretWriter`: `put` and `remove`, never a read, at two paths per App: `github-apps/<app_id>/key` (`private_key`, `client_secret`) and `github-apps/<app_id>/webhook` (`webhook_secret` alone). The record's `secretPath` is the webhook path, so a reader of that path never reaches the key. No read. The in-memory adapter is for tests. The real one is `aap-github-app-store`: OpenBao KV v2, with a policy that has create, update and delete and no read.
 * `AppRegistry`: person and scope to App id, slug, owner and the secret's path. The in-memory adapter is for tests. The durable one, in ConfigMaps, is `aap-github-app-store`.
 
 `GET /github-app/resolve-for?person&kombi?` is the operator's route. It needs the permission `github-app:resolve`. `HttpGithubAppSource` is the operator's client of it, an `aap_ports::GithubAppSource`. The answer holds the Secret key (`github-app-<id>`, `private-key`) that an ExternalSecret fills, never the key.

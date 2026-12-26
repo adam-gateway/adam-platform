@@ -429,11 +429,13 @@ where
     }
 }
 
-/// An agent that asks for a GitHub identity (`github.identity`, ADR 0131) finds its App in the Platform API. Without the section
+/// An agent that asks for a GitHub identity (`github.identity`, ADR 0131) finds its App in the Platform API, or in the API's
+/// records of this cluster. Without the section
 /// such an agent is `ConfigInvalid`, and says what to set.
 fn compose_github_apps<R, S>(
     operator: aap_controller::Operator<R, S>,
     section: Option<&crate::config::GithubApps>,
+    client: &kube::Client,
 ) -> anyhow::Result<aap_controller::Operator<R, S>>
 where
     R: aap_ports::RuntimeProvider + Clone + 'static,
@@ -441,13 +443,25 @@ where
 {
     use anyhow::Context as _;
 
-    let Some(g) = section else {
-        return Ok(operator);
-    };
-    let source = aap_github_app::HttpGithubAppSource::new(g.url.clone(), g.token_file.clone())
-        .context("the GitHub App directory client")?;
-    tracing::info!(url = %g.url, "agents may ask for a GitHub identity");
-    Ok(operator.with_github_apps(std::sync::Arc::new(source)))
+    match section {
+        None => Ok(operator),
+        Some(crate::config::GithubApps::Api { url, token_file }) => {
+            let source = aap_github_app::HttpGithubAppSource::new(url.clone(), token_file.clone())
+                .context("the GitHub App directory client")?;
+            tracing::info!(%url, "agents may ask for a GitHub identity");
+            Ok(operator.with_github_apps(std::sync::Arc::new(source)))
+        }
+        Some(crate::config::GithubApps::Registry { namespace }) => {
+            use aap_github_app_store::{ConfigMapAppRegistry, KubeConfigMaps, RegistryAppSource};
+            let maps = KubeConfigMaps::new(client.clone(), namespace);
+            tracing::info!(%namespace, "agents may ask for a GitHub identity");
+            Ok(
+                operator.with_github_apps(std::sync::Arc::new(RegistryAppSource::new(
+                    ConfigMapAppRegistry::new(maps),
+                ))),
+            )
+        }
+    }
 }
 
 /// The route providers of the file (AD-090), made and handed to the operator: `ingress` over the cluster client, `none` as it is.
@@ -665,7 +679,7 @@ async fn run_with(settings: crate::config::Settings, tracer: aap_trace::Tracer) 
         activity,
         settings.drain,
     );
-    let operator = compose_github_apps(operator, settings.github_apps.as_ref())?;
+    let operator = compose_github_apps(operator, settings.github_apps.as_ref(), &routes_client)?;
     let operator = compose_routes(operator, &settings.routes, &routes_client)?;
     // The meter sends only while this replica leads (`Operator::run` gates it); the sink is kept to flush on the way out.
     let (operator, meter_sink) = compose_meter(operator, meter, meter_client, meter_home);
@@ -900,18 +914,21 @@ mod tests {
             )
         };
         assert!(
-            !compose_github_apps(bare(), None)
+            !compose_github_apps(bare(), None, &client())
                 .expect("composed")
                 .has_github_apps()
         );
-        let on = settings(
-            r#"{"version":1,"githubApps":{"url":"http://aap-api.aap.svc:8080","tokenFile":"/t"}}"#,
-        );
-        assert!(
-            compose_github_apps(bare(), on.github_apps.as_ref())
-                .expect("composed")
-                .has_github_apps()
-        );
+        for section in [
+            r#"{"url":"http://aap-api.aap.svc:8080","tokenFile":"/t"}"#,
+            r#"{"registryNamespace":"aap"}"#,
+        ] {
+            let on = settings(&format!(r#"{{"version":1,"githubApps":{section}}}"#));
+            assert!(
+                compose_github_apps(bare(), on.github_apps.as_ref(), &client())
+                    .expect("composed")
+                    .has_github_apps()
+            );
+        }
     }
 
     /// ANR-1030b: the activity source the binary builds is the one the operator is composed with. An operator given none has

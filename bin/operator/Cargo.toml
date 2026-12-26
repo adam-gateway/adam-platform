@@ -29,6 +29,7 @@ aap-activator.workspace = true
 aap-activator-kubernetes.workspace = true
 aap-api.workspace = true
 aap-github-app.workspace = true
+aap-github-app-store.workspace = true
 aap-controller.workspace = true
 aap-domain.workspace = true
 aap-ports.workspace = true

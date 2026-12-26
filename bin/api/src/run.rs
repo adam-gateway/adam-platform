@@ -118,17 +118,16 @@ type Workload = (
 /// # Errors
 ///
 /// A file that cannot be read, a bundle with no CA, a key that is not the certificate's, or a port in use.
-async fn workload_listener<O, R>(
+async fn workload_listener<O>(
     settings: &WorkloadSettings,
     objects: O,
     defaults: Defaults,
     metrics: Arc<ApiMetrics>,
     tracer: Tracer,
-    apps: Option<R>,
+    github: Option<crate::github_app::Parts>,
 ) -> Result<Workload>
 where
     O: AgentObjects + 'static,
-    R: aap_github_app::AppRegistry + 'static,
 {
     let l = &settings.listener;
     // The client CA bundle is read here, at start (a missing one stops the API before anything binds), and again when its file changes.
@@ -147,17 +146,14 @@ where
         metrics,
         tracer,
     )?;
-    // The lookup of an App by its webhook hook (ADR 0136), on this listener only and judged by the same certificate trust: the
-    // orchestrator's read of whose App a delivery is for. Only where the manifest flow is configured, so only where Apps exist.
-    let router = match apps {
-        Some(registry) => {
+    // The orchestrator's GitHub App routes, on this listener only and judged by the same certificate trust: whose App a webhook
+    // delivery is for (ADR 0136), and the manifest flow for a person it has signed in. Only where the flow is configured.
+    let router = match github {
+        Some(parts) => {
             tracing::info!(
-                "the App lookup is served at /github-apps/by-hook on the workload listener"
+                "the GitHub App routes are served at /v1/github-apps on the workload listener"
             );
-            router.merge(crate::github_app::by_hook_router(
-                registry,
-                mtls::TrustAuth(trust),
-            ))
+            router.merge(parts.workload_router(mtls::TrustAuth(trust))?)
         }
         None => router,
     };
@@ -437,13 +433,15 @@ pub async fn run(settings: Settings) -> Result<()> {
             "DPoP proofs are checked; a proof's replay is refused within this process only"
         );
     }
-    // The GitHub App routes take the same authenticator as `/v1`. Built before the cluster client is moved into the objects.
-    let github_routes = match &github_app {
-        Some(settings) => {
-            Some(crate::github_app::build(settings, client.clone(), auth.clone()).await?)
-        }
+    // The GitHub App flow's files are read once, for both listeners. The person's routes take the same authenticator as `/v1`.
+    let github = match &github_app {
+        Some(settings) => Some(crate::github_app::Parts::read(settings, client.clone()).await?),
         None => None,
     };
+    let github_routes = github
+        .clone()
+        .map(|parts| parts.person_router(auth.clone()))
+        .transpose()?;
     let check = {
         let auth = auth.clone();
         readiness(probe, move || {
@@ -462,9 +460,7 @@ pub async fn run(settings: Settings) -> Result<()> {
                 defaults.clone(),
                 counters.clone(),
                 tracer.clone(),
-                github_app
-                    .as_ref()
-                    .map(|g| crate::github_app::registry_of(client.clone(), &g.namespace)),
+                github,
             )
             .await?,
         ),

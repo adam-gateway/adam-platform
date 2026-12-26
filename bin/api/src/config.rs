@@ -384,6 +384,13 @@ pub struct GithubAppSection {
     /// The platform's public origin, `https://host`: where GitHub redirects the person's browser back to
     /// (`<publicUrl>/github-app/callback`).
     pub public_url: String,
+    /// The page of the person's client that GitHub sends the browser back to, `https://host/path`, for a client that finishes the
+    /// flow through the orchestrator. Absent: this API's own callback.
+    #[serde(default)]
+    pub return_url: Option<String>,
+    /// The word an App's name on GitHub has after `another-` (the name is public). Absent: from the person's subject.
+    #[serde(default)]
+    pub app_label: Option<String>,
     /// A file with the key the flow's `state` is signed with (at least 32 bytes), mounted from a Secret.
     pub state_key_file: PathBuf,
     /// The public origin of the hooks host, `https://hooks.<domain>` (ADR 0136): an App's webhook is
@@ -401,10 +408,56 @@ pub struct GithubAppSection {
     pub namespace: Option<String>,
     /// Where the private keys are written.
     pub openbao: OpenBaoSection,
+    /// The ExternalSecrets that bring each key to the agents. Absent: the API makes none, and the deployment does.
+    #[serde(default)]
+    pub key_copies: Option<KeyCopiesSection>,
 }
 
-/// `githubApp.openbao`: the write-only secret store. The role it logs in with may `create` and `update`
-/// `<mount>/data/github-apps/*` and nothing else.
+/// `githubApp.keyCopies`: an ExternalSecret for each App in each namespace with agents. The API needs `create`, `patch` and `delete`
+/// on ExternalSecrets there (the chart's `api.githubApp.keyCopies`), and no right on Secrets.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct KeyCopiesSection {
+    /// The namespaces with agents.
+    pub namespaces: Vec<String>,
+    /// The External Secrets store that reads the KV mount of `openbao`.
+    pub store: KeyCopiesStore,
+}
+
+/// `githubApp.keyCopies.store`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct KeyCopiesStore {
+    /// `SecretStore` (default; one of the name in each namespace) or `ClusterSecretStore`.
+    #[serde(default)]
+    pub kind: KeyCopiesStoreKind,
+    /// Its name.
+    pub name: String,
+}
+
+/// The kinds of store External Secrets has.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+pub enum KeyCopiesStoreKind {
+    /// One for each namespace.
+    #[default]
+    SecretStore,
+    /// One for the cluster.
+    ClusterSecretStore,
+}
+
+impl KeyCopiesStoreKind {
+    /// The Kubernetes kind.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SecretStore => "SecretStore",
+            Self::ClusterSecretStore => "ClusterSecretStore",
+        }
+    }
+}
+
+/// `githubApp.openbao`: the secret store, which the API never reads. The role it logs in with may `create` and `update`
+/// `<mount>/data/github-apps/*`, `delete` `<mount>/metadata/github-apps/*`, and nothing else.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OpenBaoSection {
@@ -466,12 +519,18 @@ pub struct GithubAppSettings {
     pub github_url: Option<reqwest::Url>,
     /// GitHub's API root, when not api.github.com.
     pub github_api_url: Option<reqwest::Url>,
+    /// Where GitHub sends the browser back to, when not to this API.
+    pub return_url: Option<reqwest::Url>,
+    /// The public word in an App's name.
+    pub app_label: Option<String>,
     /// The namespace of the registry.
     pub namespace: String,
     /// The secret store.
     pub openbao: aap_github_app_store::OpenBaoConfig,
-    /// The CA bundle's file.
+    /// The CA bundle's file of the secret store.
     pub openbao_ca_file: Option<PathBuf>,
+    /// The copies in the agents' namespaces.
+    pub key_copies: Option<KeyCopiesSection>,
 }
 
 fn http_url(key: &str, text: &str, origin_only: bool) -> Result<reqwest::Url> {
@@ -490,7 +549,6 @@ fn github_app(
     section: Option<GithubAppSection>,
     api_namespace: &str,
 ) -> Result<Option<GithubAppSettings>> {
-    use aap_github_app_store::{OpenBaoAuth, OpenBaoConfig};
     let Some(s) = section else { return Ok(None) };
     let public_url = http_url("githubApp.publicUrl", &s.public_url, true)?;
     if !s.state_key_file.is_absolute() {
@@ -499,32 +557,16 @@ fn github_app(
             s.state_key_file.display()
         );
     }
-    let addr = http_url("githubApp.openbao.addr", &s.openbao.addr, true)?;
-    let auth = match (s.openbao.kubernetes, s.openbao.token_file) {
-        (Some(k), None) => OpenBaoAuth::Kubernetes {
-            role: k.role,
-            mount: k.mount,
-            jwt_path: k.jwt_path,
-        },
-        (None, Some(file)) if file.is_absolute() => OpenBaoAuth::TokenFile(file),
-        (None, Some(file)) => {
-            bail!(
-                "githubApp.openbao.tokenFile: {} is not an absolute path",
-                file.display()
-            )
+    if let Some(copies) = &s.key_copies {
+        if copies.namespaces.is_empty() || copies.namespaces.iter().any(|n| n.trim().is_empty()) {
+            bail!("githubApp.keyCopies.namespaces: at least one namespace, and none empty");
         }
-        _ => bail!("githubApp.openbao: exactly one of kubernetes and tokenFile"),
-    };
-    let openbao = OpenBaoConfig {
-        addr,
-        mount: s.openbao.mount,
-        auth,
-        namespace: s.openbao.namespace,
-        ca_pem: None,
-    };
-    // The same check the writer makes, so a mount or a role that cannot sit in a path stops `--check`.
-    aap_github_app_store::OpenBaoSecretWriter::new(openbao.clone())
-        .map_err(|e| anyhow::anyhow!("githubApp.openbao: {e}"))?;
+        if copies.store.name.trim().is_empty() {
+            bail!("githubApp.keyCopies.store.name: required");
+        }
+    }
+    let openbao_ca_file = s.openbao.ca_file.clone();
+    let openbao = openbao_store(s.openbao)?;
     Ok(Some(GithubAppSettings {
         public_url,
         state_key_file: s.state_key_file,
@@ -543,10 +585,48 @@ fn github_app(
             .as_deref()
             .map(|u| http_url("githubApp.githubApiUrl", u, true))
             .transpose()?,
+        return_url: s
+            .return_url
+            .as_deref()
+            .map(|u| http_url("githubApp.returnUrl", u, false))
+            .transpose()?,
+        app_label: s.app_label.filter(|l| !l.trim().is_empty()),
         namespace: s.namespace.unwrap_or_else(|| api_namespace.to_owned()),
         openbao,
-        openbao_ca_file: s.openbao.ca_file,
+        openbao_ca_file,
+        key_copies: s.key_copies,
     }))
+}
+
+fn openbao_store(section: OpenBaoSection) -> Result<aap_github_app_store::OpenBaoConfig> {
+    use aap_github_app_store::{OpenBaoAuth, OpenBaoConfig};
+    let addr = http_url("githubApp.openbao.addr", &section.addr, true)?;
+    let auth = match (section.kubernetes, section.token_file) {
+        (Some(k), None) => OpenBaoAuth::Kubernetes {
+            role: k.role,
+            mount: k.mount,
+            jwt_path: k.jwt_path,
+        },
+        (None, Some(file)) if file.is_absolute() => OpenBaoAuth::TokenFile(file),
+        (None, Some(file)) => {
+            bail!(
+                "githubApp.openbao.tokenFile: {} is not an absolute path",
+                file.display()
+            )
+        }
+        _ => bail!("githubApp.openbao: exactly one of kubernetes and tokenFile"),
+    };
+    let openbao = OpenBaoConfig {
+        addr,
+        mount: section.mount,
+        auth,
+        namespace: section.namespace,
+        ca_pem: None,
+    };
+    // The same check the writer makes, so a mount or a role that cannot sit in a path stops `--check`.
+    aap_github_app_store::OpenBaoSecretWriter::new(openbao.clone())
+        .map_err(|e| anyhow::anyhow!("githubApp.openbao: {e}"))?;
+    Ok(openbao)
 }
 
 /// The `auth` block.
@@ -1025,6 +1105,7 @@ openbao:
             g.namespace, s.defaults.namespace,
             "the registry lives where the API does"
         );
+        assert_eq!(g.key_copies, None);
         assert_eq!(g.openbao.mount, "secret");
         assert!(matches!(
             g.openbao.auth,
@@ -1050,6 +1131,31 @@ openbao:
         assert_eq!(set.hooks_url.unwrap().as_str(), "https://hooks.example/");
         let err = with("hooksUrl: https://hooks.example/github\n").unwrap_err();
         assert!(format!("{err:#}").contains("githubApp.hooksUrl"), "{err:#}");
+    }
+
+    #[test]
+    fn the_keys_are_copied_to_the_agents_and_the_browser_goes_to_the_client() {
+        let more = "returnUrl: https://app.example/github\nappLabel: coder\nkeyCopies:\n  namespaces: [agents, coders]\n  store: { name: github-apps }\n";
+        let full = format!("{GITHUB_APP}{more}");
+        let text = serde_yaml::to_string(&with_github_app(&full)).unwrap();
+        let g = ApiConfig::parse(&text)
+            .and_then(ApiConfig::validate)
+            .unwrap()
+            .github_app
+            .unwrap();
+        let copies = g.key_copies.unwrap();
+        assert_eq!(copies.namespaces, ["agents", "coders"]);
+        assert_eq!(copies.store.kind.as_str(), "SecretStore");
+        assert_eq!(g.return_url.unwrap().path(), "/github");
+        assert_eq!(g.app_label.as_deref(), Some("coder"));
+        for (from, to, needle) in [
+            ("[agents, coders]", "[]", "keyCopies.namespaces"),
+            ("name: github-apps", "name: ''", "keyCopies.store.name"),
+            ("{ name:", "{ kind: Vault, name:", "Vault"),
+        ] {
+            let message = refused(&with_github_app(&full.replace(from, to)));
+            assert!(message.contains(needle), "{needle}: {message}");
+        }
     }
 
     #[test]

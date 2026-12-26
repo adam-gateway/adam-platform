@@ -12,10 +12,11 @@ The key goes to OpenBao and is never read back by the platform. An ExternalSecre
 
 ## 1. Let the API write the key, and only write it
 
-Create a policy that can create and update, and nothing else:
+Create a policy that can write a key and remove it, and nothing else:
 
 ```hcl
-path "secret/data/github-apps/*" { capabilities = ["create", "update"] }
+path "secret/data/github-apps/*"     { capabilities = ["create", "update"] }
+path "secret/metadata/github-apps/*" { capabilities = ["delete"] }
 ```
 
 Bind a Kubernetes auth role to the API's namespace and ServiceAccount, with that policy. The policy has no `read`, so a stolen API token cannot fetch a key. Give the ExternalSecret's store a second role that can `read` `secret/data/github-apps/+/key`. Give the orchestrator a role that can `read` `secret/data/github-apps/+/webhook` and nothing under `key`.
@@ -43,7 +44,45 @@ api:
 
 `bin/api/config.example.yaml` lists every key, including `tokenFile` for an OpenBao that renews a token for you, and `githubUrl` and `githubApiUrl` for GitHub Enterprise. The person's calls use the same bearer as `/v1`.
 
+### Bring the key to the agents
+
+Name the namespaces with agents and an External Secrets store that reads the mount. The API then makes the ExternalSecret `github-app-<app id>` in each namespace for every new App, and removes it when the person disconnects:
+
+```yaml
+api:
+  githubApp: { registry: true, keyCopies: true }   # keyCopies: create, patch and delete on ExternalSecrets in the watched namespaces
+  config:
+    githubApp:
+      keyCopies:
+        namespaces: [agents]
+        store: { kind: SecretStore, name: github-apps }
+```
+
+An ExternalSecret names a path and holds no value. The API has no right on Secrets.
+
+### Finish in your own client
+
+Set `returnUrl` to a page of the app the person uses. GitHub then sends the browser there with `code` and `state`, and there again after the App is installed. The app hands both to the orchestrator, which has the person signed in and calls the workload listener with its client certificate:
+
+| Route on the workload listener | Does |
+|---|---|
+| `POST /v1/github-apps/flows` `{person, org?}` | starts: `{manifest, postUrl}` |
+| `POST /v1/github-apps/flows/complete` `{person, code, state}` | finishes. A `state` that another person's flow made is refused |
+| `GET /v1/github-apps/of?person=` | the App and its install page, or `404` |
+| `DELETE /v1/github-apps/of?person=` | removes the keys and forgets the App. The person deletes the App itself on GitHub |
+
+The `person` is the account of their agents (`spec.account`). No public address of the Platform API is needed.
+
 ## 3. Let the operator find the App
+
+In the same cluster as the API, let it read the records itself. The namespace must be one it watches:
+
+```yaml
+githubApps:
+  registryNamespace: agents
+```
+
+Elsewhere, it asks the API.
 
 Give the operator a token that holds one permission, `github-app:resolve`, and nothing else, and name the API in its file:
 
@@ -66,9 +105,11 @@ spec:
           identity: {}
 ```
 
+With `identity: { optional: true }` the agent runs without a GitHub account until the person makes an App, as `github.none` has it. The next pass of the operator that finds the App restarts the agent with it.
+
 The operator takes the person from `spec.account` of the `AgentService` and the Kombi from its name. It finds that Kombi's own App, or else the person's, and fills `github.app` from the answer. A config cannot name another person's App. Without an account, or while the person has made no App, the agent is `ConfigInvalid` and says so.
 
-The App's key is the key `private-key` of the Secret `github-app-<app id>` in the agent's namespace. Make it with an ExternalSecret that reads `secret/github-apps/<app id>/key`, property `private_key`. The chart does not make this ExternalSecret yet.
+The App's key is the key `private-key` of the Secret `github-app-<app id>` in the agent's namespace. The API makes the ExternalSecret for it when `keyCopies` is set. Otherwise make one that reads `secret/github-apps/<app id>/key`, property `private_key`.
 
 ## 5. Let GitHub reach the orchestrator (optional)
 

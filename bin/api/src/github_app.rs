@@ -1,23 +1,28 @@
 //! The GitHub App manifest flow, composed (ADR 0131, decision 8): the one place that names the adapters.
 //!
-//! The key of an App goes to OpenBao and nowhere else (`aap-github-app-store`); the record of whose App it
-//! is goes to ConfigMaps of the API's namespace. The routes are the person's listener's and sit behind the
-//! same bearer authenticator as `/v1`; GitHub's redirect back (`/github-app/callback`) has no token, and
-//! its signed `state` says whom it is for.
+//! The key of an App goes to OpenBao and nowhere else (`aap-github-app-store`); ExternalSecrets bring it to the agents. The
+//! record of whose App it is goes to ConfigMaps of the API's namespace. The person's listener has the flow behind the same bearer
+//! authenticator as `/v1`; GitHub's redirect back (`/github-app/callback`) has no token, and its signed `state` says whom it is
+//! for. The workload listener has it for the orchestrator, which names the person ([`delegated_router`]).
 
 use std::sync::Arc;
 
 use aap_api::permission;
-use aap_github_app::{AppRegistry, FlowConfig, GithubAppFlow, SecretWriter};
-use aap_github_app_store::{ConfigMapAppRegistry, KubeConfigMaps, OpenBaoSecretWriter};
+use aap_github_app::{AppRegistry, AppScope, FlowConfig, FlowError, GithubAppFlow, SecretWriter};
+use aap_github_app_store::{
+    ConfigMapAppRegistry, CopyingSecretWriter, KubeConfigMaps, KubeKeyCopies, OpenBaoSecretWriter,
+    StoreRef,
+};
 use aap_platform_api::PeerCertificate;
 use aap_ports::{Authenticator, ClientAuthenticator};
 use anyhow::{Context, Result};
 use axum::Router;
-use axum::extract::{Extension, Path, State};
+use axum::body::Bytes;
+use axum::extract::{Extension, Path, RawQuery, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
+use serde::Deserialize;
 
 use crate::config::GithubAppSettings;
 
@@ -53,6 +58,8 @@ where
 {
     Router::new()
         .route("/github-apps/by-hook/{hook}", get(by_hook::<R, W>))
+        // As the orchestrator spells it (`orch-provisioner-platform`), like every other route of this listener.
+        .route("/v1/github-apps/by-hook/{hook}", get(by_hook::<R, W>))
         .with_state(Arc::new(Lookup { registry, auth }))
 }
 
@@ -76,6 +83,232 @@ fn is_hook(hook: &str) -> bool {
         && hook
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// What the flow's workload routes hold.
+struct Delegated<S, R, W> {
+    flow: GithubAppFlow<S, R>,
+    auth: W,
+}
+
+type Del<S, R, W> = State<Arc<Delegated<S, R, W>>>;
+
+/// The manifest flow on the **workload listener**, for the orchestrator, which has signed the person in and names them:
+///
+/// | Route | Answers |
+/// |---|---|
+/// | `POST /v1/github-apps/flows` `{person, org?}` | `{manifest, postUrl}` |
+/// | `POST /v1/github-apps/flows/complete` `{person, code, state}` | the App. A `state` of another person's flow is `400` |
+/// | `GET /v1/github-apps/of?person` | the App and its install page, or `404` |
+/// | `DELETE /v1/github-apps/of?person` | `{"forgotten": bool}` |
+///
+/// The same right as [`by_hook_router`]: `platform:agents.own`, by certificate. The person is the account the orchestrator writes in
+/// `spec.account` of their agents, trimmed and lower-cased as the Platform API writes it. No answer holds a secret. The scope is the
+/// person's: one App for all their agents.
+pub fn delegated_router<S, R, W>(flow: GithubAppFlow<S, R>, auth: W) -> Router
+where
+    S: SecretWriter + 'static,
+    R: AppRegistry + 'static,
+    W: ClientAuthenticator + 'static,
+{
+    Router::new()
+        .route("/v1/github-apps/flows", post(start::<S, R, W>))
+        .route("/v1/github-apps/flows/complete", post(complete::<S, R, W>))
+        .route(
+            "/v1/github-apps/of",
+            get(app_of::<S, R, W>).delete(forget::<S, R, W>),
+        )
+        .with_state(Arc::new(Delegated { flow, auth }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StartBody {
+    person: String,
+    org: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompleteBody {
+    person: String,
+    code: String,
+    state: String,
+}
+
+/// The person as the records are keyed. `None`: not one.
+fn person_key(raw: &str) -> Option<String> {
+    let person = raw.trim().to_lowercase();
+    (!person.is_empty() && person.len() <= 256).then_some(person)
+}
+
+fn answer(value: &serde_json::Value) -> Response {
+    let mut response = (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/json")],
+        value.to_string(),
+    )
+        .into_response();
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+fn flow_problem(error: &FlowError) -> Response {
+    let status = match error {
+        FlowError::Invalid(_)
+        | FlowError::BadState
+        | FlowError::ExpiredState
+        | FlowError::BadCode => StatusCode::BAD_REQUEST,
+        FlowError::Refused(_) => StatusCode::BAD_GATEWAY,
+        _ => {
+            tracing::warn!(%error, "the GitHub App flow failed");
+            StatusCode::SERVICE_UNAVAILABLE
+        }
+    };
+    problem(status, &error.to_string())
+}
+
+fn app_json(record: &aap_github_app::AppRecord, install_url: &reqwest::Url) -> serde_json::Value {
+    serde_json::json!({
+        "appId": record.app_id,
+        "slug": record.slug,
+        "owner": record.owner_login,
+        "installUrl": install_url.as_str(),
+    })
+}
+
+/// The caller holds `platform:agents.own`, or the answer that refuses it.
+async fn orchestrator<W: ClientAuthenticator>(
+    auth: &W,
+    peer: Option<Extension<PeerCertificate>>,
+) -> Result<(), Box<Response>> {
+    let certificate = peer.and_then(|Extension(peer)| peer.0);
+    match auth.authenticate(certificate.as_ref()).await {
+        Ok(principal) if principal.holds(permission::AGENTS_OWN) => Ok(()),
+        Ok(_) => Err(Box::new(problem(
+            StatusCode::FORBIDDEN,
+            "the workload may not read Apps",
+        ))),
+        Err(aap_ports::ClientAuthError::Unavailable(_)) => Err(Box::new(problem(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "the workload trust is unavailable",
+        ))),
+        Err(_) => Err(Box::new(problem(
+            StatusCode::UNAUTHORIZED,
+            "a client certificate is required",
+        ))),
+    }
+}
+
+async fn start<S, R, W>(
+    State(held): Del<S, R, W>,
+    peer: Option<Extension<PeerCertificate>>,
+    body: Bytes,
+) -> Response
+where
+    S: SecretWriter + 'static,
+    R: AppRegistry + 'static,
+    W: ClientAuthenticator + 'static,
+{
+    if let Err(refused) = orchestrator(&held.auth, peer).await {
+        return *refused;
+    }
+    let Some((person, org)) = serde_json::from_slice::<StartBody>(&body)
+        .ok()
+        .and_then(|b| Some((person_key(&b.person)?, b.org)))
+    else {
+        return problem(StatusCode::BAD_REQUEST, "the body is {person, org?}");
+    };
+    match held.flow.start(&person, AppScope::Person, org.as_deref()) {
+        Ok(start) => answer(&serde_json::json!({
+            "manifest": start.manifest,
+            "postUrl": start.post_url.as_str(),
+        })),
+        Err(e) => flow_problem(&e),
+    }
+}
+
+async fn complete<S, R, W>(
+    State(held): Del<S, R, W>,
+    peer: Option<Extension<PeerCertificate>>,
+    body: Bytes,
+) -> Response
+where
+    S: SecretWriter + 'static,
+    R: AppRegistry + 'static,
+    W: ClientAuthenticator + 'static,
+{
+    if let Err(refused) = orchestrator(&held.auth, peer).await {
+        return *refused;
+    }
+    let Some((person, body)) = serde_json::from_slice::<CompleteBody>(&body)
+        .ok()
+        .and_then(|b| Some((person_key(&b.person)?, b)))
+    else {
+        return problem(StatusCode::BAD_REQUEST, "the body is {person, code, state}");
+    };
+    match held
+        .flow
+        .complete_for(&person, &body.code, &body.state)
+        .await
+    {
+        Ok(done) => answer(&app_json(&done.record, &done.install_url)),
+        Err(e) => flow_problem(&e),
+    }
+}
+
+/// The `person` of the query.
+fn person_of(raw: Option<&str>) -> Option<String> {
+    url::form_urlencoded::parse(raw.unwrap_or_default().as_bytes())
+        .find(|(k, _)| k == "person")
+        .and_then(|(_, v)| person_key(&v))
+}
+
+async fn app_of<S, R, W>(
+    State(held): Del<S, R, W>,
+    peer: Option<Extension<PeerCertificate>>,
+    RawQuery(raw): RawQuery,
+) -> Response
+where
+    S: SecretWriter + 'static,
+    R: AppRegistry + 'static,
+    W: ClientAuthenticator + 'static,
+{
+    if let Err(refused) = orchestrator(&held.auth, peer).await {
+        return *refused;
+    }
+    let Some(person) = person_of(raw.as_deref()) else {
+        return problem(StatusCode::BAD_REQUEST, "person is required");
+    };
+    match held.flow.install_url(&person, &AppScope::Person).await {
+        Ok(Some((record, url))) => answer(&app_json(&record, &url)),
+        Ok(None) => problem(StatusCode::NOT_FOUND, "no App for this person"),
+        Err(e) => flow_problem(&e),
+    }
+}
+
+async fn forget<S, R, W>(
+    State(held): Del<S, R, W>,
+    peer: Option<Extension<PeerCertificate>>,
+    RawQuery(raw): RawQuery,
+) -> Response
+where
+    S: SecretWriter + 'static,
+    R: AppRegistry + 'static,
+    W: ClientAuthenticator + 'static,
+{
+    if let Err(refused) = orchestrator(&held.auth, peer).await {
+        return *refused;
+    }
+    let Some(person) = person_of(raw.as_deref()) else {
+        return problem(StatusCode::BAD_REQUEST, "person is required");
+    };
+    match held.flow.forget(&person, &AppScope::Person).await {
+        Ok(forgotten) => answer(&serde_json::json!({"forgotten": forgotten})),
+        Err(e) => flow_problem(&e),
+    }
 }
 
 async fn by_hook<R, W>(
@@ -134,47 +367,99 @@ pub fn registry_of(client: kube::Client, namespace: &str) -> ConfigMapAppRegistr
     ConfigMapAppRegistry::new(KubeConfigMaps::new(client, namespace))
 }
 
-/// The routes of `githubApp`, over the real adapters. The state key and the CA bundle are read here, so a
-/// missing file stops the API at start.
-///
-/// # Errors
-///
-/// A file that cannot be read, a key shorter than 32 bytes, an OpenBao setting that is refused.
-pub async fn build<A>(settings: &GithubAppSettings, client: kube::Client, auth: A) -> Result<Router>
-where
-    A: Authenticator + 'static,
-{
-    let key = tokio::fs::read(&settings.state_key_file)
-        .await
-        .with_context(|| {
-            format!(
-                "reading githubApp.stateKeyFile {}",
-                settings.state_key_file.display()
-            )
-        })?;
-    // A trailing newline is a Secret's, not the key's.
-    let key = key.trim_ascii_end().to_vec();
-    let mut config = FlowConfig::new(settings.public_url.clone(), key)
-        .map_err(|e| anyhow::anyhow!("githubApp.stateKeyFile: {e}"))?;
-    config.hook_base.clone_from(&settings.hooks_url);
-    if let Some(url) = &settings.github_url {
-        config.web_base = url.clone();
-    }
-    if let Some(url) = &settings.github_api_url {
-        config.api_base = url.clone();
-    }
-    let mut openbao = settings.openbao.clone();
-    if let Some(path) = &settings.openbao_ca_file {
-        openbao.ca_pem = Some(
-            tokio::fs::read(path)
-                .await
-                .with_context(|| format!("reading githubApp.openbao.caFile {}", path.display()))?,
+/// The key store: OpenBao, and the ExternalSecrets that bring each key to the agents.
+type KeyStore = CopyingSecretWriter<Arc<OpenBaoSecretWriter>, KubeKeyCopies>;
+
+/// The parts of the flow, over the real adapters: each listener makes its own flow from them.
+#[derive(Clone)]
+pub struct Parts {
+    config: FlowConfig,
+    keys: KeyStore,
+    registry: ConfigMapAppRegistry<KubeConfigMaps>,
+}
+
+impl Parts {
+    /// Read `settings`. The state key and the CA bundle are read here, so a missing file stops the API at start.
+    ///
+    /// # Errors
+    ///
+    /// A file that cannot be read, a key shorter than 32 bytes, a store setting that is refused.
+    pub async fn read(settings: &GithubAppSettings, client: kube::Client) -> Result<Self> {
+        let key = tokio::fs::read(&settings.state_key_file)
+            .await
+            .with_context(|| {
+                format!(
+                    "reading githubApp.stateKeyFile {}",
+                    settings.state_key_file.display()
+                )
+            })?;
+        // A trailing newline is a Secret's, not the key's.
+        let key = key.trim_ascii_end().to_vec();
+        let mut config = FlowConfig::new(settings.public_url.clone(), key)
+            .map_err(|e| anyhow::anyhow!("githubApp.stateKeyFile: {e}"))?;
+        config.hook_base.clone_from(&settings.hooks_url);
+        config.return_url.clone_from(&settings.return_url);
+        config.app_label.clone_from(&settings.app_label);
+        if let Some(url) = &settings.github_url {
+            config.web_base = url.clone();
+        }
+        if let Some(url) = &settings.github_api_url {
+            config.api_base = url.clone();
+        }
+        let mut openbao = settings.openbao.clone();
+        if let Some(path) = &settings.openbao_ca_file {
+            openbao.ca_pem =
+                Some(tokio::fs::read(path).await.with_context(|| {
+                    format!("reading githubApp.openbao.caFile {}", path.display())
+                })?);
+        }
+        let openbao = OpenBaoSecretWriter::new(openbao)
+            .map_err(|e| anyhow::anyhow!("githubApp.openbao: {e}"))?;
+        let (namespaces, store) = settings.key_copies.as_ref().map_or_else(
+            || (Vec::new(), StoreRef::default()),
+            |copies| {
+                let store = StoreRef {
+                    kind: copies.store.kind.as_str().to_owned(),
+                    name: copies.store.name.clone(),
+                };
+                (copies.namespaces.clone(), store)
+            },
         );
+        let keys = CopyingSecretWriter::new(
+            Arc::new(openbao),
+            KubeKeyCopies::new(client.clone()),
+            namespaces,
+            store,
+        );
+        Ok(Self {
+            config,
+            keys,
+            registry: registry_of(client, &settings.namespace),
+        })
     }
-    let secrets =
-        OpenBaoSecretWriter::new(openbao).map_err(|e| anyhow::anyhow!("githubApp.openbao: {e}"))?;
-    let registry = registry_of(client, &settings.namespace);
-    router_over(config, secrets, registry, auth)
+
+    /// The person's routes, `/github-app/...`.
+    ///
+    /// # Errors
+    ///
+    /// When the HTTP client cannot be built.
+    pub fn person_router<A: Authenticator + 'static>(self, auth: A) -> Result<Router> {
+        router_over(self.config, self.keys, self.registry, auth)
+    }
+
+    /// The workload listener's routes: the lookup by hook, and the flow for a person the orchestrator names.
+    ///
+    /// # Errors
+    ///
+    /// When the HTTP client cannot be built.
+    pub fn workload_router<W: ClientAuthenticator + Clone + 'static>(
+        self,
+        auth: W,
+    ) -> Result<Router> {
+        let flow = GithubAppFlow::new(self.config, self.keys, self.registry.clone())
+            .map_err(|e| anyhow::anyhow!("the GitHub App flow: {e}"))?;
+        Ok(by_hook_router(self.registry, auth.clone()).merge(delegated_router(flow, auth)))
+    }
 }
 
 #[cfg(test)]
@@ -343,5 +628,105 @@ mod tests {
                 "{hook}"
             );
         }
+    }
+
+    /// The flow for a person the orchestrator names, by its certificate and by nobody else's.
+    #[tokio::test]
+    async fn the_orchestrator_starts_and_forgets_for_a_person_and_no_one_else_does() {
+        let registry = MemoryAppRegistry::new();
+        registry
+            .record(AppRecord {
+                person: "bob".to_owned(),
+                scope: AppScope::Person,
+                hook: String::new(),
+                app_id: 7,
+                slug: "another-coder-1".to_owned(),
+                owner_login: "bob-gh".to_owned(),
+                secret_path: SecretPath::webhook_of_app(7),
+            })
+            .await
+            .unwrap();
+        let flow = GithubAppFlow::new(config(), MemorySecretWriter::new(), registry).unwrap();
+        let app = delegated_router(flow, Names);
+        let ask = |method: &str, path: &str, body: &str, who: Option<&[u8]>| {
+            let mut request = Request::builder()
+                .method(method)
+                .uri(path)
+                .body(Body::from(body.to_owned()))
+                .unwrap();
+            request
+                .extensions_mut()
+                .insert(PeerCertificate(who.map(|w| Certificate::new(w.to_vec()))));
+            let app = app.clone();
+            async move {
+                let response = app.oneshot(request).await.unwrap();
+                let status = response.status();
+                let body = axum::body::to_bytes(response.into_body(), 1 << 20)
+                    .await
+                    .unwrap();
+                let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                (status, value)
+            }
+        };
+        let flows = "/v1/github-apps/flows";
+        let of_bob = "/v1/github-apps/of?person=Bob";
+        let me = Some(b"orchestrator".as_slice());
+        for (method, path) in [
+            ("POST", flows),
+            ("POST", "/v1/github-apps/flows/complete"),
+            ("GET", of_bob),
+            ("DELETE", of_bob),
+        ] {
+            for (who, status) in [
+                (None, StatusCode::UNAUTHORIZED),
+                (Some(b"staff".as_slice()), StatusCode::FORBIDDEN),
+                (Some(b"down".as_slice()), StatusCode::SERVICE_UNAVAILABLE),
+            ] {
+                assert_eq!(
+                    ask(method, path, "{}", who).await.0,
+                    status,
+                    "{method} {path}"
+                );
+            }
+        }
+
+        let (status, started) = ask("POST", flows, r#"{"person":" Alice "}"#, me).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            started["postUrl"]
+                .as_str()
+                .unwrap()
+                .starts_with("https://github.com/")
+        );
+        assert_eq!(started["manifest"]["public"], false);
+        for bad in ["{}", r#"{"person":" "}"#, r#"{"person":"a","org":"../x"}"#] {
+            assert_eq!(
+                ask("POST", flows, bad, me).await.0,
+                StatusCode::BAD_REQUEST,
+                "{bad}"
+            );
+        }
+
+        // Alice's state, finished in bob's name: refused, and GitHub is not asked.
+        let url = Url::parse(started["postUrl"].as_str().unwrap()).unwrap();
+        let state = url
+            .query_pairs()
+            .find(|(k, _)| k == "state")
+            .unwrap()
+            .1
+            .into_owned();
+        let body = serde_json::json!({"person": "bob", "code": "c", "state": state}).to_string();
+        let (status, _) = ask("POST", "/v1/github-apps/flows/complete", &body, me).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        let (status, found) = ask("GET", of_bob, "", me).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(found["owner"], "bob-gh");
+        assert_eq!(
+            found["installUrl"],
+            "https://github.com/apps/another-coder-1/installations/new"
+        );
+        assert_eq!(ask("DELETE", of_bob, "", me).await.1["forgotten"], true);
+        assert_eq!(ask("GET", of_bob, "", me).await.0, StatusCode::NOT_FOUND);
     }
 }

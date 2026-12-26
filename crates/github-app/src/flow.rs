@@ -31,6 +31,10 @@ pub struct FlowConfig {
     pub web_base: Url,
     /// The platform's own public address: where GitHub redirects the browser back to.
     pub public_url: Url,
+    /// The page of the person's own client that GitHub sends the browser back to, after the App is made (with `code` and `state`)
+    /// and after it is installed. The client then finishes the flow for its signed-in person
+    /// ([`GithubAppFlow::complete_for`]). `None`: the platform's own `/github-app/callback`.
+    pub return_url: Option<Url>,
     /// The key the `state` is signed with. At least 32 bytes.
     pub state_key: Vec<u8>,
     /// How long a started flow may take to come back.
@@ -38,6 +42,8 @@ pub struct FlowConfig {
     /// The public address of the hooks host (`https://hooks.<domain>`): the manifest's webhook is
     /// `<hook_base>/github/apps/<hook>/webhook` (ADR 0136). `None` makes an App with no webhook.
     pub hook_base: Option<Url>,
+    /// What an App's name on GitHub says after `another-`: a public word. `None`: from the person's subject.
+    pub app_label: Option<String>,
     /// The permissions the App asks for (the envelope): [`FlowConfig::new`] sets the default.
     pub permissions: Value,
 }
@@ -56,9 +62,11 @@ impl FlowConfig {
             api_base: Url::parse("https://api.github.com").map_err(|e| e.to_string())?,
             web_base: Url::parse("https://github.com").map_err(|e| e.to_string())?,
             public_url,
+            return_url: None,
             state_key,
             state_ttl: DEFAULT_STATE_TTL,
             hook_base: None,
+            app_label: None,
             permissions: manifest::default_permissions(),
         })
     }
@@ -227,16 +235,48 @@ impl<S: SecretWriter, R: AppRegistry> GithubAppFlow<S, R> {
         post_url.query_pairs_mut().append_pair("state", &state);
         Ok(Start {
             manifest: manifest::build(
-                self.config.public_url.as_str(),
+                &manifest::Addresses {
+                    public_url: self.config.public_url.as_str(),
+                    return_url: self.config.return_url.as_ref(),
+                    hook_base: self.config.hook_base.as_ref(),
+                },
+                self.config.app_label.as_deref().unwrap_or(person),
                 person,
                 &scope,
                 &self.config.permissions,
-                self.config.hook_base.as_ref(),
                 &hook,
             ),
             post_url,
             state,
         })
+    }
+
+    /// Finish a flow for `person`, whom the caller has authenticated: [`complete`](Self::complete), and a `state` that another
+    /// person's flow made is refused before GitHub is asked. So a person lured into finishing a stranger's flow finishes nothing.
+    ///
+    /// # Errors
+    ///
+    /// See [`FlowError`]. Another person's `state` is [`FlowError::BadState`], as one nobody signed.
+    pub async fn complete_for(
+        &self,
+        person: &str,
+        code: &str,
+        state: &str,
+    ) -> Result<Completed, FlowError> {
+        let payload = self.read_state(state)?;
+        if payload.person != person {
+            return Err(FlowError::BadState);
+        }
+        self.complete(code, state).await
+    }
+
+    fn read_state(&self, state: &str) -> Result<crate::state::Payload, FlowError> {
+        self.key
+            .verify(state, (self.clock)())
+            .map_err(|why| match why {
+                Refused::Expired => FlowError::ExpiredState,
+                Refused::Malformed | Refused::BadSignature => FlowError::BadState,
+            })
     }
 
     /// Finish a flow: check the `state`, trade the `code` for the App (`POST
@@ -252,13 +292,7 @@ impl<S: SecretWriter, R: AppRegistry> GithubAppFlow<S, R> {
     /// See [`FlowError`].
     #[tracing::instrument(skip_all)]
     pub async fn complete(&self, code: &str, state: &str) -> Result<Completed, FlowError> {
-        let payload = self
-            .key
-            .verify(state, (self.clock)())
-            .map_err(|why| match why {
-                Refused::Expired => FlowError::ExpiredState,
-                Refused::Malformed | Refused::BadSignature => FlowError::BadState,
-            })?;
+        let payload = self.read_state(state)?;
         // The code goes into a URL path: only what a code is made of.
         if code.is_empty()
             || code.len() > 128
@@ -352,6 +386,23 @@ impl<S: SecretWriter, R: AppRegistry> GithubAppFlow<S, R> {
             .find(person, scope)
             .await?
             .map(|record| (record.clone(), self.install_url_of(&record))))
+    }
+
+    /// Forget the App of `person` for exactly `scope`: their agents no longer act as it. `true` when there was one.
+    ///
+    /// # Errors
+    ///
+    /// [`FlowError::Registry`].
+    pub async fn forget(&self, person: &str, scope: &AppScope) -> Result<bool, FlowError> {
+        let Some(record) = self.registry.find(person, scope).await? else {
+            return Ok(false);
+        };
+        // The secrets first: a failure leaves the record, so the person can try again and no key is left without one.
+        self.secrets.remove(&record.key_path()).await?;
+        self.secrets
+            .remove(&SecretPath::webhook_of_app(record.app_id))
+            .await?;
+        Ok(self.registry.forget(person, scope).await?)
     }
 
     /// The App a Kombi of `person` acts as: the Kombi's own, if it has one, else the person's. This

@@ -254,8 +254,10 @@ name = "aap-github-app-store"
 version = "0.24.1"
 dependencies = [
  "aap-github-app",
+ "aap-ports",
  "aws-lc-rs",
  "axum",
+ "futures",
  "k8s-openapi",
  "kube",
  "reqwest",
@@ -332,6 +334,7 @@ dependencies = [
  "aap-controller",
  "aap-domain",
  "aap-github-app",
+ "aap-github-app-store",
  "aap-leader-kubernetes",
  "aap-ports",
  "aap-registry",

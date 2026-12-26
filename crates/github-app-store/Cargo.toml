@@ -12,7 +12,9 @@ publish.workspace = true
 
 [dependencies]
 aap-github-app.workspace = true
+aap-ports.workspace = true
 aws-lc-rs.workspace = true
+futures.workspace = true
 k8s-openapi.workspace = true
 kube = { workspace = true, features = ["client", "rustls-tls", "aws-lc-rs"] }
 reqwest.workspace = true

@@ -597,3 +597,55 @@ async fn the_hook_of_the_manifest_comes_back_in_the_record_and_finds_the_app() {
     let shown = format!("{done:?}{}", serde_json::to_string(&done.record).unwrap());
     assert!(!shown.contains("whsec"), "{shown}");
 }
+
+/// A client finishes the flow for its signed-in person: another person's state finishes nothing and spends no code.
+#[tokio::test]
+async fn a_flow_is_finished_only_for_the_person_who_began_it() {
+    let w = world().await;
+    let start = w.flow.start("alice", AppScope::Person, None).unwrap();
+    let refused = w
+        .flow
+        .complete_for("mallory", "good", &start.state)
+        .await
+        .unwrap_err();
+    assert!(matches!(refused, FlowError::BadState));
+    assert_eq!(w.hits.load(Ordering::SeqCst), 0, "GitHub was not asked");
+    let done = w
+        .flow
+        .complete_for("alice", "good", &start.state)
+        .await
+        .unwrap();
+    assert_eq!(done.record.person, "alice");
+    // A store that is down keeps the record, so that the person can try again.
+    w.secrets.unavailable(true).await;
+    assert!(w.flow.forget("alice", &AppScope::Person).await.is_err());
+    w.secrets.unavailable(false).await;
+    assert!(w.flow.forget("alice", &AppScope::Person).await.unwrap());
+    assert!(w.secrets.paths().await.is_empty(), "no key is left");
+    assert!(!w.flow.forget("alice", &AppScope::Person).await.unwrap());
+    assert!(w.flow.resolve("alice", None).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_client_page_is_where_github_sends_the_browser_twice() {
+    let mut config = FlowConfig::new(
+        Url::parse("https://platform.example").unwrap(),
+        KEY.to_vec(),
+    )
+    .unwrap();
+    config.return_url = Some(Url::parse("https://app.example/github").unwrap());
+    config.app_label = Some("coder".to_owned());
+    let flow =
+        GithubAppFlow::new(config, MemorySecretWriter::new(), MemoryAppRegistry::new()).unwrap();
+    let manifest = flow
+        .start("alice", AppScope::Person, None)
+        .unwrap()
+        .manifest;
+    assert_eq!(manifest["redirect_url"], "https://app.example/github");
+    assert_eq!(manifest["setup_url"], "https://app.example/github");
+    let name = manifest["name"].as_str().unwrap();
+    assert!(
+        name.starts_with("another-coder-") && !name.contains("alice"),
+        "{name}"
+    );
+}

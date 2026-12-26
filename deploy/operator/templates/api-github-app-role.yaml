@@ -2,8 +2,8 @@
 {{- if and .Values.api.enabled .Values.api.githubApp.registry }}
 {{- /*
 The registry of the GitHub App manifest flow (ADR 0131): one ConfigMap for each person and scope, in the API's namespace, with ids and the
-path of a key in it and never a secret. Server-side apply needs `create` and `patch`; a lookup needs `get`. Nothing on Secrets, no `list`, no
-`delete`. Only the ConfigMaps the API itself made are meant to be there: the names are `github-app-<hash>`, which `resourceNames` cannot
+path of a key in it and never a secret. Server-side apply needs `create` and `patch`; a lookup needs `get`; a person who disconnects needs
+`delete`. Nothing on Secrets, no `list`. Only the ConfigMaps the API itself made are meant to be there: the names are `github-app-<hash>`, which `resourceNames` cannot
 pin for `create`, so the right is the namespace's.
 */ -}}
 apiVersion: rbac.authorization.k8s.io/v1
@@ -16,7 +16,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: [configmaps]
-    verbs: [create, get, patch]
+    verbs: [create, delete, get, patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -33,4 +33,41 @@ subjects:
   - kind: ServiceAccount
     name: {{ include "aap.api.serviceAccountName" . }}
     namespace: {{ include "aap.namespaceScalar" .Release.Namespace }}
+{{- end }}
+{{- if and .Values.api.enabled .Values.api.githubApp.keyCopies }}
+{{- /*
+The copies of the Apps' keys (the file's `githubApp.keyCopies`): the API makes an ExternalSecret for each App in every namespace with agents,
+and removes it when the person disconnects. An ExternalSecret names a path and holds no value, and there is no right on Secrets. `patch` is
+server-side apply, which also needs `create`.
+*/ -}}
+{{- range $ns := include "aap.watchNamespaces" . | fromJsonArray }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "aap.api.fullname" $ }}-github-app-copies
+  namespace: {{ include "aap.namespaceScalar" $ns }}
+  labels:
+    {{- include "aap.api.labels" $ | nindent 4 }}
+rules:
+  - apiGroups: [external-secrets.io]
+    resources: [externalsecrets]
+    verbs: [create, delete, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "aap.api.fullname" $ }}-github-app-copies
+  namespace: {{ include "aap.namespaceScalar" $ns }}
+  labels:
+    {{- include "aap.api.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "aap.api.fullname" $ }}-github-app-copies
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "aap.api.serviceAccountName" $ }}
+    namespace: {{ include "aap.namespaceScalar" $.Release.Namespace }}
+{{- end }}
 {{- end }}
