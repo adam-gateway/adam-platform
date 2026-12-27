@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.27.0](https://github.com/vymalo/another-agentic-platform/compare/v0.26.0...v0.27.0) (2026-12-27)
+
+
+### Features
+
+* **api:** the orchestrator connects one agent to a GitHub App of its own ([#458](https://github.com/vymalo/another-agentic-platform/issues/458)) ([d354acd](https://github.com/vymalo/another-agentic-platform/commit/d354acd86226ea6c3e9210f5a9fa69551125cdbd))
+
+
+### Bug Fixes
+
+* **api:** the App of one agent has a path of its own ([#459](https://github.com/vymalo/another-agentic-platform/issues/459)) ([64a1bfc](https://github.com/vymalo/another-agentic-platform/commit/64a1bfce27793095fd8cf841b30a9e5825630c4e))
+
+
+### Tests
+
+* **run-pods:** the cluster test runs a current coder with ownPodsOnly on ([#457](https://github.com/vymalo/another-agentic-platform/issues/457)) ([a446324](https://github.com/vymalo/another-agentic-platform/commit/a44632403f0396bca58fc695efc8cd24b0f368f9))
+
+
+### Continuous Integration
+
+* leave no job waiting once a pull request is closed ([#456](https://github.com/vymalo/another-agentic-platform/issues/456)) ([c86b7db](https://github.com/vymalo/another-agentic-platform/commit/c86b7db54fa367c9508bccc7550b74765622d631))
+* stop a pull request's runs when it closes ([#454](https://github.com/vymalo/another-agentic-platform/issues/454)) ([d3283b8](https://github.com/vymalo/another-agentic-platform/commit/d3283b8b045953a1ce09d22edc0ad1f50954e805))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-8d48ea5 ([7cdb092](https://github.com/vymalo/another-agentic-platform/commit/7cdb092398ab2c6489646e5614020e4218a82756))
+* **deploy:** bump operator and api to sha-c86b7db ([4c56bf0](https://github.com/vymalo/another-agentic-platform/commit/4c56bf0fb597ae75289a1da9271bfa55a148da51))
+
 ## [0.26.0](https://github.com/vymalo/another-agentic-platform/compare/v0.25.1...v0.26.0) (2026-12-27)
 
 
