@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.26.0](https://github.com/vymalo/another-agentic-platform/compare/v0.25.1...v0.26.0) (2026-12-27)
+
+
+### Features
+
+* **operator:** a person's coder without a GitHub App, and run pods that keep people apart ([#452](https://github.com/vymalo/another-agentic-platform/issues/452)) ([ec4bfb7](https://github.com/vymalo/another-agentic-platform/commit/ec4bfb7f48f58537338bab5ae95c5fd59b6f2a28))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-272ff02 ([35b0eb5](https://github.com/vymalo/another-agentic-platform/commit/35b0eb5f38e19e6af4b990b589394adf3db1bf82))
+
 ## [0.25.1](https://github.com/vymalo/another-agentic-platform/compare/v0.25.0...v0.25.1) (2026-12-27)
 
 
