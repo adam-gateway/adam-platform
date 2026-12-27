@@ -75,7 +75,7 @@ spec:
     mcpServers: {}
   environment:
     image:
-      ref: ghcr.io/vymalo/another-adam-rs/coder:0.41.0@sha256:5761383bc1f6f616ee32536821f8448aab89d35e924f728b425b77471be17263
+      ref: ghcr.io/vymalo/another-adam-rs/coder:0.50.0@sha256:0a989ef3e3f70361ff486e0211100f14b1e1a882cdbfffc12f1bf8e074deffdc
     resources: # a runner, not netcup
       requests:
         cpu: 100m
@@ -184,7 +184,7 @@ spec:
     mcpServers: {}
   environment:
     image:
-      ref: ghcr.io/vymalo/another-adam-rs/coder:0.41.0@sha256:5761383bc1f6f616ee32536821f8448aab89d35e924f728b425b77471be17263
+      ref: ghcr.io/vymalo/another-adam-rs/coder:0.50.0@sha256:0a989ef3e3f70361ff486e0211100f14b1e1a882cdbfffc12f1bf8e074deffdc
     resources: # the coder alone: no build runs in it with run pods on
       requests:
         cpu: 100m
