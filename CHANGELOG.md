@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.25.1](https://github.com/vymalo/another-agentic-platform/compare/v0.25.0...v0.25.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **chart:** take the GitHub App settings of the Platform API ([#450](https://github.com/vymalo/another-agentic-platform/issues/450)) ([4ca5471](https://github.com/vymalo/another-agentic-platform/commit/4ca5471c9f3e730ceadbe009d49cd11defcd8779))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-bf66df9 ([ea765af](https://github.com/vymalo/another-agentic-platform/commit/ea765af34db71bca41df33bbe4b22fe487065427))
+
 ## [0.25.0](https://github.com/vymalo/another-agentic-platform/compare/v0.24.1...v0.25.0) (2026-12-26)
 
 
