@@ -354,6 +354,37 @@ spec:
                         description: 'The coder''s settings. Only with the coder: `agent.embedded`.'
                         nullable: true
                         properties:
+                          additions:
+                            description: |-
+                              What the person who made this coder asks of it: a folder with an `instructions.md` and, if they have some, `skills/`, as a
+                              folder agent's. adam **adds** both to the coder's own (`ADAM_AGENT_ADDITIONS_DIR`, adam-rs 0.50.0 or later): the coder's words
+                              come first and stay, and a skill the coder already has stays the coder's. Nothing else of the folder is used. Absent: the coder
+                              as it is.
+                            nullable: true
+                            properties:
+                              configMapRef:
+                                description: A ConfigMap of the same namespace that holds the folder.
+                                nullable: true
+                                properties:
+                                  name:
+                                    description: Name of the referenced object.
+                                    minLength: 1
+                                    type: string
+                                required:
+                                - name
+                                type: object
+                              files:
+                                additionalProperties:
+                                  type: string
+                                description: |-
+                                  The whole folder inline: relative path to content. A ConfigMap holds 1 MiB, which is the
+                                  folder's size limit in v0.
+                                nullable: true
+                                type: object
+                            type: object
+                            x-kubernetes-validations:
+                            - message: exactly one of agent.folder.files and agent.folder.configMapRef
+                              rule: has(self.files) != has(self.configMapRef)
                           allowedRepoHosts:
                             default: []
                             description: '`ALLOWED_REPO_HOSTS`.'

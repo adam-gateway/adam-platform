@@ -25,6 +25,7 @@ mod operator;
 mod operator_values;
 mod otel;
 mod otel_values;
+mod own_pods;
 mod peers;
 mod peers_values;
 mod release;
@@ -116,6 +117,7 @@ pub fn run(update: bool) -> Result<()> {
     peers::run(&helm, &mut report)?;
     workload::run(&helm, &mut report)?;
     cpu_guard::run(&helm, &mut report)?;
+    own_pods::run(&helm, &mut report)?;
     release::run(&helm, &mut report)?;
     e2e::run(&helm, &mut report)?;
     e2e_run_pods::run(&helm, &mut report)?;

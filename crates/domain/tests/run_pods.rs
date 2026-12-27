@@ -2617,3 +2617,50 @@ fn the_cpu_guard_bounds_are_the_coders_and_a_disabled_guard_is_not_checked() {
     v["cpuGuard"] = json!({"enabled": true, "surprise": 1});
     assert!(serde_json::from_value::<RunPodSettings>(v).is_err());
 }
+
+// ---------------------------------------------------------------- run pods named after their agent (`ownPodsOnly`)
+
+const PREFIX: &str = "RUN_POD_NAME_PREFIX";
+
+#[test]
+fn run_pods_carry_the_agents_name_only_when_the_deployment_keeps_them_apart() {
+    let env = |runtime: &aap_ports::RuntimeSpec| {
+        runtime.workloads[0]
+            .container
+            .env
+            .iter()
+            .find(|e| e.name == PREFIX)
+            .map(|e| e.value.clone())
+    };
+    assert_eq!(env(&resolved_on().runtime), None);
+    let json = serde_json::to_string(&settings()).unwrap();
+    assert!(
+        !json.contains("ownPodsOnly"),
+        "off, the file does not name it"
+    );
+
+    let apart = Externals::default().with_run_pods(settings_with(json!({"ownPodsOnly": true})));
+    let r = must_resolve_with("coder", &apart, on);
+    let account = r.runtime.run_pods.as_ref().unwrap().service_account.clone();
+    assert_eq!(
+        env(&r.runtime),
+        Some(EnvValue::Literal(account)),
+        "the pods start with the name of the account, which is what the admission policy compares"
+    );
+}
+
+#[test]
+fn an_agent_whose_name_leaves_no_room_for_a_run_pods_name_is_refused_when_they_carry_it() {
+    let apart = Externals::default().with_run_pods(settings_with(json!({"ownPodsOnly": true})));
+    let named = |len: usize| {
+        move |s: &mut Value, c: &mut Value| {
+            on(s, c);
+            set(s, "/metadata/name", json!("a".repeat(len)));
+        }
+    };
+    let issues = issues_with("coder", &apart, named(51));
+    assert_issue(&issues, "metadata.name", "at most 50");
+    must_resolve_with("coder", &apart, named(50));
+    // Off, the pods do not carry the name, and nothing changes for a longer one.
+    must_resolve_with("coder", &externals(), named(51));
+}

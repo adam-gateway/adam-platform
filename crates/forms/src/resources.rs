@@ -10,9 +10,9 @@ use std::collections::BTreeMap;
 use aap_api::{
     A2a, A2aCardSigning, A2aEnv, A2aInterface, A2aPush, Access, Adam, AgentConfig, AgentConfigSpec,
     AgentService, AgentServiceSpec, AgentSource, Authorization, Binary, Coder, ConfigMapKeyRef,
-    DeletionPolicy, Empty, Environment, Folder, Github, GithubApp, Harness, HarnessType, Image,
-    Interfaces, McpServer, Model, ModelOauth, NameRef, PushUrl, ReferencesFile, Registry, RunPods,
-    Scaling, Sessions, Tools, UnsupportedInterface,
+    DeletionPolicy, Empty, Environment, Folder, Github, GithubApp, GithubIdentity, GithubNone,
+    Harness, HarnessType, Image, Interfaces, McpServer, Model, ModelOauth, NameRef, PushUrl,
+    ReferencesFile, Registry, RunPods, Scaling, Sessions, Tools, UnsupportedInterface,
 };
 use aap_ports::{Agent, AgentDraft, Kind, MANAGED_BY_DASHBOARD, MANAGED_BY_LABEL};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
@@ -22,8 +22,8 @@ use serde_json::Value;
 
 use crate::agent::{
     A2aEnvForm, A2aPushForm, A2aSettings, AgentForm, AgentKind, AgentKindForm, CardSigningForm,
-    CoderSettings, FolderSettings, GithubAppForm, ModelChoice, OauthForm, ReferencesForm,
-    SessionsForm,
+    CoderSettings, FolderSettings, GithubAccountForm, GithubAppForm, ModelChoice, OauthForm,
+    ReferencesForm, SessionsForm,
 };
 use crate::defaults::{CoderDeployment, Deployment, is_deployment_file};
 use crate::represent::{Loaded, Representation, Unrepresentable, differences, dropped};
@@ -64,6 +64,29 @@ pub struct AgentView {
 /// Serialising the types of `aap-api` cannot fail: every map has string keys.
 pub(crate) fn json<T: Serialize>(value: &T) -> Value {
     serde_json::to_value(value).unwrap_or(Value::Null)
+}
+
+/// The coder's `github`: its own App, or whose the form says. Validation holds a form to exactly one of the two.
+fn github_of(c: &CoderSettings) -> Github {
+    let mut github = Github {
+        app: c.github.as_ref().map(|app| GithubApp {
+            id: app.app_id.clone(),
+            owners: Some(app.owners.clone()),
+            installation_id: None,
+            private_key_secret_ref: app.private_key.to_ref(),
+        }),
+        token: None,
+        identity: None,
+        none: None,
+    };
+    match c.github_account {
+        None => {}
+        Some(GithubAccountForm::None) => github.none = Some(GithubNone {}),
+        Some(GithubAccountForm::PersonIfConnected) => {
+            github.identity = Some(GithubIdentity { optional: true });
+        }
+    }
+    github
 }
 
 fn sessions_of(form: &AgentForm) -> Option<Sessions> {
@@ -185,18 +208,12 @@ pub fn to_resources(form: &AgentForm, deployment: &Deployment, namespace: &str) 
                             secret_key_ref: Some(secret.to_ref()),
                         },
                     }),
-                    ca_bundle: None,
-                    github: Github {
-                        app: Some(GithubApp {
-                            id: c.github.app_id.clone(),
-                            owners: Some(c.github.owners.clone()),
-                            installation_id: None,
-                            private_key_secret_ref: c.github.private_key.to_ref(),
-                        }),
-                        token: None,
-                        identity: None,
-                        none: None,
-                    },
+                    additions: (!c.files.is_empty()).then(|| Folder {
+                        files: Some(c.files.clone()),
+                        config_map_ref: None,
+                    }),
+                    ca_bundle: deployment.coder.ca_bundle.clone(),
+                    github: github_of(c),
                 }),
                 max_parallel_tool_calls: form.max_parallel_tool_calls,
                 sessions: sessions_of(form),
@@ -429,21 +446,33 @@ fn extract(
 ) -> Option<(AgentForm, Deployment)> {
     let adam = config.harness.adam.as_ref();
     let coder = adam.and_then(|a| a.coder.as_ref());
-    // A folder agent's variables and deployment files, which are its deployment's part; `None` for the other kinds.
+    // An adam agent's variables, and a folder agent's deployment files, which are its deployment's part; `None` for an A2A image.
     let mut folder_part = None;
     let kind = match config.harness.kind {
         HarnessType::AdamRs => match adam?.is_coder() {
             true => {
-                let app = coder.and_then(|c| c.github.app.as_ref());
+                folder_part = Some((
+                    config.extra_env.clone(),
+                    config.secret_env.clone(),
+                    BTreeMap::new(),
+                ));
+                let github = coder.map(|c| &c.github);
                 AgentKindForm::Coder(CoderSettings {
-                    github: GithubAppForm {
-                        app_id: app.map(|a| a.id.clone()).unwrap_or_default(),
-                        private_key: app.map_or_else(
-                            || SecretPick::new("", ""),
-                            |a| SecretPick::from_ref(&a.private_key_secret_ref),
-                        ),
-                        owners: app.and_then(|a| a.owners.clone()).unwrap_or_default(),
-                    },
+                    github: github.and_then(|g| g.app.as_ref()).map(|a| GithubAppForm {
+                        app_id: a.id.clone(),
+                        private_key: SecretPick::from_ref(&a.private_key_secret_ref),
+                        owners: a.owners.clone().unwrap_or_default(),
+                    }),
+                    // An object that says two of them, or an identity that is not optional, is not one a form can say: the comparison of `load_agent` reports it.
+                    github_account: github.and_then(|g| match (&g.none, &g.identity) {
+                        (Some(_), _) => Some(GithubAccountForm::None),
+                        (None, Some(i)) if i.optional => Some(GithubAccountForm::PersonIfConnected),
+                        _ => None,
+                    }),
+                    files: coder
+                        .and_then(|c| c.additions.as_ref())
+                        .and_then(|a| a.files.clone())
+                        .unwrap_or_default(),
                     create_repo_owners: coder
                         .map(|c| c.create_repo_owners.clone())
                         .unwrap_or_default(),
@@ -593,6 +622,7 @@ fn extract(
             git_author: c.git_author.clone(),
             allowed_repo_hosts: c.allowed_repo_hosts.clone(),
             github_api_url: c.github_api_url.clone(),
+            ca_bundle: c.ca_bundle.clone(),
         }),
         extra_env: BTreeMap::new(),
         secret_env: Vec::new(),

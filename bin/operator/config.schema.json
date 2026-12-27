@@ -1233,6 +1233,10 @@
           "description": "The node types the deployment admits for run pods (ANR-660, AD-066). Empty (the default) is no restriction, and then the\nfield is not written, so no file, template or digest moves.",
           "$ref": "#/$defs/NodeTypeSettings"
         },
+        "ownPodsOnly": {
+          "description": "Whether an agent's account may make, delete and exec in the run pods named after its own agent alone, which the chart's second\nadmission policy holds it to. On, the operator names the pods so (`RUN_POD_NAME_PREFIX`, adam-rs 0.50.0 or later; an\nolder coder can make no run pod then). Off (the default): the field is not written, so no file, variable or digest moves.",
+          "type": "boolean"
+        },
         "priorityClass": {
           "description": "The `PriorityClass` of run pods, which the quota is scoped to and the admission policy requires. The\nchart made it (or the deployment manages it); the operator makes no cluster-scoped object.",
           "type": "string"

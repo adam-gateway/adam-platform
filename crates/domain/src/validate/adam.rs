@@ -44,7 +44,7 @@ pub(super) fn check_adam(v: &mut Issues, cfg: &AgentConfig, adam: &aap_api::Adam
     }
 
     if let Some(folder) = &adam.agent.folder {
-        check_folder(v, folder);
+        check_folder(v, "AgentConfig spec.harness.adam.agent.folder", folder);
     }
     if let Some(coder) = coder {
         check_coder(v, cfg, coder);

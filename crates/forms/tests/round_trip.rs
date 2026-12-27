@@ -51,7 +51,8 @@ fn a_form_with_every_optional_field_set_round_trips() {
         "agent.use:other".to_owned(),
     ]);
     if let AgentKindForm::Coder(c) = &mut form.agent {
-        c.github.owners = vec!["vymalo".to_owned(), "stephane-segning".to_owned()];
+        c.github.as_mut().unwrap().owners =
+            vec!["vymalo".to_owned(), "stephane-segning".to_owned()];
         c.create_repo_owners = vec!["stephane-segning".to_owned()];
         c.workers = Some(16);
         c.pr_draft = Some(false);
@@ -426,11 +427,13 @@ fn a_folder_form_cannot_carry_what_only_a_coder_has_and_the_reverse() {
         serde_json::from_value::<AgentForm>(wire).is_err(),
         "a folder with a GitHub App is not a form"
     );
-    let mut wire = serde_json::to_value(folder_form("chat")).unwrap();
+    // A folder's `files` are a coder's too (what the person adds), so a folder form called a coder is read, and is refused for what it
+    // does not say: tests/coder_account.rs. An image of its own is no part of a coder.
+    let mut wire = serde_json::to_value(a2a_form("chat")).unwrap();
     wire["agent"]["kind"] = "coder".into();
     assert!(
         serde_json::from_value::<AgentForm>(wire).is_err(),
-        "a coder with files is not a form"
+        "a coder with an image of its own to serve is not a form"
     );
     let mut wire = example_json_of_a_coder_form();
     wire["agent"]["kind"] = "mystery".into();

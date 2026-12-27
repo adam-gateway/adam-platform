@@ -1732,6 +1732,9 @@ const MAY_BE_ABSENT: &[&str] = &[
     "CoderSettings/prDraft",
     "CoderSettings/opencodeModel",
     "CoderSettings/maxAccessTier",
+    "CoderSettings/github",
+    "CoderSettings/githubAccount",
+    "CoderSettings/files",
     "CoderSettings/runPodSizeClass",
     "CoderSettings/references",
     "ModelEndpointForm/apiKey",
@@ -1754,6 +1757,9 @@ const MAY_BE_ABSENT: &[&str] = &[
     "Defaults/coder/allowedRepoHosts",
     "Defaults/coder/githubApiUrl",
     "Defaults/coder/githubMcp",
+    "Defaults/coder/caBundle",
+    "Defaults/coder/extraEnv",
+    "Defaults/coder/secretEnv",
     "Defaults/coder/workVolume",
     "Defaults/coder/resources",
     "Defaults/folder/resources",
@@ -1765,13 +1771,14 @@ const MAY_BE_ABSENT: &[&str] = &[
     "Deployment/security/runAsGroup",
     "Deployment/security/fsGroup",
     "Deployment/security/fsGroupChangePolicy",
-    // A folder agent's part of the deployment's defaults, written only when it holds something.
+    // An adam agent's part of the deployment's defaults, written only when it holds something.
     "Deployment/extraEnv",
     "Deployment/secretEnv",
     "Deployment/folderFiles",
     "Deployment/coder/gitAuthor",
     "Deployment/coder/allowedRepoHosts",
     "Deployment/coder/githubApiUrl",
+    "Deployment/coder/caBundle",
 ];
 
 #[test]

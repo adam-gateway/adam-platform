@@ -88,6 +88,11 @@ pub struct RunPodSettings {
     /// is not written, so no file, variable, policy or digest moves.
     #[serde(default, skip_serializing_if = "RepositoryImageSettings::is_empty")]
     pub repository_images: RepositoryImageSettings,
+    /// Whether an agent's account may make, delete and exec in the run pods named after its own agent alone, which the chart's second
+    /// admission policy holds it to. On, the operator names the pods so (`RUN_POD_NAME_PREFIX`, adam-rs 0.50.0 or later; an
+    /// older coder can make no run pod then). Off (the default): the field is not written, so no file, variable or digest moves.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_pods_only: bool,
     /// What a run pod may reach: names, the egress proxy and `extraEgress`, and nothing else.
     pub network_policy: RunPodNetworkSettings,
     /// The one way out of a run pod to the internet (slice D15c; adam-rs ADR 0042).
@@ -678,6 +683,7 @@ impl RunPodSettings {
             node_affinity: None,
             extra_allowed_images: Vec::new(),
             repository_images: RepositoryImageSettings::default(),
+            own_pods_only: false,
             network_policy: RunPodNetworkSettings {
                 cluster_cidrs: Vec::new(),
                 blocked_cidrs: Vec::new(),

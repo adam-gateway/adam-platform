@@ -73,7 +73,7 @@ data:
     {{- end }}
     {{- if include "aap.runPods" . }}
     {{- /* networkPolicy.enabled is not a setting any more (deny by default, adam-rs ADR 0042): `true` is tolerated and not written. */}}
-    {{- $s := omit .Values.runPods "enabled" "priorityClassName" "runtimeClassName" "nodeType" "repositoryImages" "cpuGuard" }}
+    {{- $s := omit .Values.runPods "enabled" "priorityClassName" "runtimeClassName" "nodeType" "repositoryImages" "cpuGuard" "ownPodsOnly" }}
     {{- $s = set $s "networkPolicy" (omit .Values.runPods.networkPolicy "enabled") }}
     {{- /* K14a (AD-052): the class only when one is named, so that the file (and the digest, and every render) is what it was while empty. */}}
     {{- with .Values.runPods.runtimeClassName }}
@@ -91,6 +91,10 @@ data:
     {{- /* The CPU guard (draft): only when on, so that the file (and the digest, and every render) is what it was while off. */}}
     {{- if .Values.runPods.cpuGuard.enabled }}
     {{- $s = set $s "cpuGuard" .Values.runPods.cpuGuard }}
+    {{- end }}
+    {{- /* The rule that keeps the agents' run pods apart (run-pods-own-admission.yaml): only when on, for the same reason. */}}
+    {{- if .Values.runPods.ownPodsOnly }}
+    {{- $s = set $s "ownPodsOnly" true }}
     {{- end }}
     {{- $file := merge (dict "priorityClass" (include "aap.runPodsPriorityClass" .) "role" (include "aap.runPodsRole" .) "classes" .Values.runPodClasses) $s }}
     # Run pods (slice D15a): the size classes, the run image, the quota, the network policy, the egress proxy and the git sandbox,

@@ -1518,8 +1518,28 @@
             },
             "type": "array"
           },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What the person asks of the coder, added to the coder's own (coder.additions): `instructions.md`, and `skills/…` beside it. No other path; at most 1 MiB in all. Absent: the coder as it is. Needs an adam image of 0.50.0 or later.",
+            "type": "object"
+          },
           "github": {
-            "$ref": "#/components/schemas/GithubApp"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GithubApp"
+              }
+            ],
+            "description": "A GitHub App of this coder alone: naming its key needs platform:secrets.pick. Exactly one of this and githubAccount (422 on `agent.github`)."
+          },
+          "githubAccount": {
+            "description": "Whose GitHub a coder with no App of its own works with. none: nobody's, so public repositories only and no pull request. personIfConnected: the App of the person in `account` once they have connected one, and nobody's until then.",
+            "enum": [
+              "none",
+              "personIfConnected"
+            ],
+            "type": "string"
           },
           "kind": {
             "const": "coder"
@@ -1574,7 +1594,6 @@
           }
         },
         "required": [
-          "github",
           "kind"
         ],
         "type": "object"
@@ -1692,6 +1711,20 @@
                 },
                 "type": "array"
               },
+              "caBundle": {
+                "description": "The ConfigMap key (name, key) with the deployment's private CA, a PEM file every coder mounts.",
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "extraEnv": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Literal variables every coder gets; never a secret.",
+                "type": "object"
+              },
               "gitAuthor": {
                 "description": "name and email of the commits.",
                 "type": [
@@ -1717,6 +1750,39 @@
                   "object",
                   "null"
                 ]
+              },
+              "secretEnv": {
+                "description": "Variables every coder reads from a Secret key: the reference only.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "secretRef": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "name"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "secretRef"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
               },
               "workVolume": {
                 "description": "A Kubernetes volume as the CRD says it.",
@@ -1897,6 +1963,10 @@
                 },
                 "type": "array"
               },
+              "caBundle": {
+                "description": "The ConfigMap key (name, key) with the deployment's private CA. Absent when there is none.",
+                "type": "object"
+              },
               "gitAuthor": {
                 "type": [
                   "object",
@@ -1917,7 +1987,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Literal variables of a folder agent, from the deployment's defaults. Absent when there are none.",
+            "description": "Literal variables of a folder agent or a coder, from the deployment's defaults. Absent when there are none.",
             "type": "object"
           },
           "folderFiles": {
@@ -1941,7 +2011,7 @@
             ]
           },
           "secretEnv": {
-            "description": "Variables a folder agent reads from a Secret key: the reference only. Absent when there are none.",
+            "description": "Variables a folder agent or a coder reads from a Secret key: the reference only. Absent when there are none.",
             "items": {
               "additionalProperties": false,
               "properties": {

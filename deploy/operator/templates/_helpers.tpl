@@ -191,6 +191,11 @@ checked or given a right.
 {{- printf "%s-%s-run-pods" (include "aap.fullname" .) (include "aap.watchNamespace" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{/* The second policy, which holds an account to the run pods of its own agent (runPods.ownPodsOnly). */}}
+{{- define "aap.runPodsOwnPolicy" -}}
+{{- printf "%s-%s-own-run-pods" (include "aap.fullname" .) (include "aap.watchNamespace" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
 {{/* The priority class run pods have: the one named in values, else the chart's own <fullname>-<namespace>-run. */}}
 {{- define "aap.runPodsPriorityClass" -}}
 {{- default (printf "%s-%s-run" (include "aap.fullname" .) (include "aap.watchNamespace" .) | trunc 63 | trimSuffix "-") (default "" .Values.runPods.priorityClassName | toString | trim) -}}

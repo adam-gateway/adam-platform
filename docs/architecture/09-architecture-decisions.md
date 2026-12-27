@@ -102,6 +102,7 @@ questions.
 | AD-090 | A route names its agent, and a RouteProvider of the operator's file makes it real |
 | AD-091 | An AccessPolicy is an audience that several agents share |
 | AD-092 | The operator may make an agent's database on a CloudNativePG cluster that someone else runs |
+| AD-093 | Coders of different people share a namespace: an account reaches the run pods named after its own agent alone, and a form may name no GitHub App |
 
 ## Amendment to AD-024: the operator may create and delete a Secret for a shared-Postgres store
 

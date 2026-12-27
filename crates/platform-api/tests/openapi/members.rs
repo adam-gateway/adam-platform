@@ -23,8 +23,8 @@ use aap_forms::{
     A2aDefaults, A2aEnvForm, A2aPushForm, A2aSettings, AgentForm, AgentKindForm, AgentRouteForm,
     AgentView, BaseUrlForm, CardSigningForm, CoderDefaults, CoderDeployment, CoderSettings,
     Defaults, Deployment, EnvironmentForm, FolderDefaults, FolderSettings, FormError,
-    GithubAppForm, HeaderForm, ModelChoice, ModelEndpointForm, OauthForm, PolicyForm,
-    ReferencesForm, SecretPick, SecurityProfileForm, SessionsForm, ToolServerForm,
+    GithubAccountForm, GithubAppForm, HeaderForm, ModelChoice, ModelEndpointForm, OauthForm,
+    PolicyForm, ReferencesForm, SecretPick, SecurityProfileForm, SessionsForm, ToolServerForm,
     ToolUniverseForm, UniverseServerForm, WhenForm,
 };
 use serde::Serialize;
@@ -255,6 +255,9 @@ fn full_defaults() -> Defaults {
             allowed_repo_hosts: vec![text("github.com")],
             github_api_url: Some(text("https://api.github.com")),
             github_mcp: Some(from(json!({}))),
+            ca_bundle: Some(from(json!({ "name": "private-ca", "key": "ca.pem" }))),
+            extra_env: map("LOG", text("info")),
+            secret_env: vec![secret_env()],
             work_volume: Some(from(volume())),
             resources: Some(Default::default()),
         },
@@ -319,6 +322,7 @@ fn deployments() -> (Deployment, Deployment) {
             git_author: Some(git_author()),
             allowed_repo_hosts: vec![text("github.com")],
             github_api_url: Some(text("https://api.github.com")),
+            ca_bundle: Some(from(json!({ "name": "private-ca", "key": "ca.pem" }))),
         },
         extra_env: map("LOG", text("info")),
         secret_env: vec![secret_env()],
@@ -342,11 +346,13 @@ fn deployments() -> (Deployment, Deployment) {
 
 fn coder(references: ReferencesForm) -> AgentKindForm {
     AgentKindForm::Coder(CoderSettings {
-        github: GithubAppForm {
+        github: Some(GithubAppForm {
             app_id: text("Iv1.example"),
             private_key: pick(),
             owners: vec![text("example")],
-        },
+        }),
+        github_account: Some(GithubAccountForm::PersonIfConnected),
+        files: map("instructions.md", text("Answer in French.")),
         create_repo_owners: vec![text("example")],
         workers: Some(2),
         pr_draft: Some(true),

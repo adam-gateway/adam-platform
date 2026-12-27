@@ -3,6 +3,7 @@
 use aap_api::{AgentConfig, AgentService, Topology};
 
 use super::Issues;
+use crate::contract;
 use crate::externals::Externals;
 use crate::plan;
 
@@ -157,7 +158,12 @@ fn check_activity(
 }
 
 /// What a config that asks for run pods needs of the deployment: settings, and the size class among them.
-pub(super) fn check_run_pods_offered(v: &mut Issues, cfg: &AgentConfig, externals: &Externals) {
+pub(super) fn check_run_pods_offered(
+    v: &mut Issues,
+    service: &AgentService,
+    cfg: &AgentConfig,
+    externals: &Externals,
+) {
     let Some(asked) = plan::run_pods(cfg) else {
         return;
     };
@@ -181,6 +187,18 @@ pub(super) fn check_run_pods_offered(v: &mut Issues, cfg: &AgentConfig, external
                     .map(|c| format!("{c:?}"))
                     .collect::<Vec<_>>()
                     .join(", ")
+            ),
+        );
+    }
+    // The run pods carry the agent's name, and adam refuses a prefix that leaves no room for the rest of a pod's name.
+    let name = service.metadata.name.as_deref().unwrap_or_default();
+    if settings.own_pods_only && name.len() > contract::run_pods::RUN_POD_NAME_PREFIX_MAX {
+        v.add(
+            "AgentService metadata.name",
+            format!(
+                "{} characters: at most {} for an agent with run pods, whose names start with the agent's (the operator's runPods.ownPodsOnly)",
+                name.len(),
+                contract::run_pods::RUN_POD_NAME_PREFIX_MAX
             ),
         );
     }

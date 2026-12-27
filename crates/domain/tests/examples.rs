@@ -1788,6 +1788,45 @@ fn a_references_file_in_a_secret_is_a_key_mounted_as_a_file_never_a_value() {
     );
 }
 
+/// `coder.additions`: a person's instructions and skills, at the place a folder agent's folder has, under a variable of their own.
+#[test]
+fn what_a_person_adds_to_a_coder_is_a_folder_it_reads_beside_its_own() {
+    const ADDITIONS: &str = "/spec/harness/adam/coder/additions";
+    let files =
+        json!({"files": {"instructions.md": "Answer in French.", "skills/tidy/SKILL.md": "x"}});
+    let r = must_resolve("coder", |_, c| set(c, ADDITIONS, files.clone()));
+    let w = workload(&r.runtime, "coder");
+    assert_eq!(
+        env_of(w, env::ADAM_AGENT_ADDITIONS_DIR),
+        Some(&EnvValue::Literal("/etc/adam/agent".to_owned()))
+    );
+    unset(w, env::ADAM_AGENT_DIR);
+    let mount = w
+        .container
+        .mounts
+        .iter()
+        .find(|m| m.path == "/etc/adam/agent")
+        .unwrap();
+    assert!(mount.read_only);
+    assert!(w.volumes.iter().any(|v| v.name == mount.volume));
+    // Without it nothing of it is there, and the digest is another.
+    let without = must_resolve("coder", no_change);
+    unset(
+        workload(&without.runtime, "coder"),
+        env::ADAM_AGENT_ADDITIONS_DIR,
+    );
+    assert_ne!(r.digest, without.digest);
+    // A coder reads no folder without instructions.
+    let issues = issues("coder", |_, c| {
+        set(
+            c,
+            ADDITIONS,
+            json!({"files": {"skills/tidy/SKILL.md": "x"}}),
+        );
+    });
+    assert_issue(&issues, "coder.additions.files", "no instructions.md");
+}
+
 #[test]
 fn no_references_means_no_volume_no_mount_no_variable() {
     let r = must_resolve("coder", no_change);

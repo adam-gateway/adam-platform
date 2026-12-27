@@ -834,8 +834,10 @@ fn run_pods_set_the_variables_the_chart_sets_and_the_workers_alone() {
     };
     for name in contract::run_pods::SET {
         // Set only when the deployment names image prefixes (the case `coder-run-pods-repository-images`), or turns the CPU guard
-        // on (the case `coder-run-pods-cpuguard`; the other cases have it off, and `tests/run_pods.rs` holds the guard's bounds).
+        // on (the case `coder-run-pods-cpuguard`; the other cases have it off, and `tests/run_pods.rs` holds the guard's bounds), or
+        // keeps the agents' run pods apart (`ownPodsOnly`, which the coder's own chart has no word for: `tests/run_pods.rs`).
         if *name != contract::run_pods::RUN_POD_REPOSITORY_IMAGES
+            && *name != contract::run_pods::RUN_POD_NAME_PREFIX
             && !name.starts_with("RUN_POD_CPU_GUARD")
         {
             assert!(
@@ -1202,12 +1204,14 @@ fn every_variable_of_the_contract_is_covered_by_a_golden_or_a_test() {
         unseen,
         // ADAM_REFERENCES_FILE is a file of the deployment's the coder chart renders from adam-rs `main` on (`config.references`), newer than
         // the pin: tests/examples.rs covers it.
+        // ADAM_AGENT_ADDITIONS_DIR is the platform's (`coder.additions`), and no chart of adam-rs sets it: tests/examples.rs covers it.
         // GITHUB_AUTH is adam-rs's `github.auth: none`, newer than the goldens: tests/github_identity.rs covers it.
         // The two ACTIVITY_* names are adam-rs's ADR 0083, newer than the revision the goldens are at: tests/activity.rs sets them.
         // Remove them from this list when the parity goldens move to adam-rs 707d597 or later (ANR-1200).
         vec![
             &"ADAM_REFERENCES_FILE",
             &"ADAM_AGENT_DIR",
+            &"ADAM_AGENT_ADDITIONS_DIR",
             // The model profile file: the chart makes it from `config.modelProfiles`, the operator from a `ModelEndpoint`, and the
             // two are held apart in tests/uploads_tiers_profiles.rs (the operator's file set is content-named, the chart's is not).
             &"MODEL_ALIASES_FILE",

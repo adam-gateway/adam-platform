@@ -440,8 +440,14 @@ impl<'a> Cx<'a> {
         let mut file_sets = Vec::new();
 
         // The folder: inline files become an immutable, content-named set; a ConfigMap of the
-        // user's is mounted as it is.
-        let folder_volume = adam.agent.folder.as_ref().map(|f| {
+        // user's is mounted as it is. A coder has no folder of its own, and what a person adds to it is
+        // mounted at the same place: the variable says which of the two it is.
+        let folder = adam
+            .agent
+            .folder
+            .as_ref()
+            .or(self.coder.and_then(|c| c.additions.as_ref()));
+        let folder_volume = folder.map(|f| {
             let source = match (&f.files, &f.config_map_ref) {
                 (Some(files), _) => {
                     let set = format!("{}-agent-{}", self.name, files_hash8(files));
@@ -1257,6 +1263,8 @@ impl<'a> Cx<'a> {
         }
         if adam.agent.folder.is_some() {
             e.push(lit(env::ADAM_AGENT_DIR, contract::AGENT_DIR));
+        } else if self.coder.is_some_and(|c| c.additions.is_some()) {
+            e.push(lit(env::ADAM_AGENT_ADDITIONS_DIR, contract::AGENT_DIR));
         }
         // The bounds of a person's `start.config` and of the sessions of a conversation are read by every role (a control
         // plane holds a start to them, a worker's tools enforce them), so every process of the agent gets them, the same.
@@ -1484,6 +1492,9 @@ impl<'a> Cx<'a> {
             });
             e.push(lit(rp::RUN_POD_INSTANCE, self.name));
             e.push(lit(rp::RUN_POD_CONTAINER, &s.container));
+            if s.own_pods_only {
+                e.push(lit(rp::RUN_POD_NAME_PREFIX, self.name));
+            }
             e.push(lit(
                 rp::RUN_POD_READY_TIMEOUT_SECS,
                 s.ready_timeout_secs.to_string(),
