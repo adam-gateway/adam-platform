@@ -8,16 +8,11 @@
 #
 # THE PIN OF THE CODER IS HERE (the two `ref:` lines, which are one pin: bin/operator/tests/e2e_run_pods_fixture.rs and `cargo xtask chart render-checks` hold
 # them equal), and in the chart's `defaultAgentImage` and S9's `coder.yaml`, which are the same image since ANR-1200 (`cargo xtask chart render-checks` holds the
-# three together, with this README, and allows no fifth copy). `0.41.0` is the adam-rs release `v0.41.0` (commit `aa03090`, 2026-12-22): the
-# coder is the `coder` profile of the one binary `adam-agent` (ADR 0109; the entrypoint is `tini -- adam-agent`), run pods carry
-# `app.kubernetes.io/managed-by: adam-agent` (adam-rs#967), the coder exits 78 on `TURN_SIGNING_*` and `RUN_CERT_*` (ADR 0104), and it still has
-# `adam-egress`, `adam-git-sandbox` and its relay `adam-git`, the activity listener and the run pod that reads no Secret. *Verified 2026-12-22* by
-# anonymous requests to ghcr.io: the tag is an OCI index (one linux/amd64 image of 14 layers and 3.3 GB, and an attestation) whose digest is the one
-# below; the image's user is 10001, its entrypoint `tini -- adam-agent`, its label org.opencontainers.image.revision
-# aa03090746b593a212cf79ceed5b325458417d7e, and its history has the layer that copies `adam-agent`, `adam-kube-exec`, `adam-egress`,
-# `adam-git-sandbox` and `adam-git` into /usr/local/bin. `cosign verify` passed for this digest, with the identity of adam-rs's release.yml at
-# refs/tags/v0.41.0. The run pods run the `workspace` image of the chart's runPods.image (1.100.0-e0ada7d).
-# The package is public (no credential is needed to pull it). The pin is the commit whose chart the parity goldens are rendered from (`aa03090`: the image's revision label is that commit).
+# three together, with this README, and allows no fifth copy). `0.50.0` is the adam-rs release `v0.50.0` (commit `7c27d451`, 2026-12-27),
+# the first whose coder names its run pods after its agent (`RUN_POD_NAME_PREFIX`), which `runPods.ownPodsOnly` asks for. It is the full image,
+# not `-slim`: the scripted model below needs its Node. The digest is the index digest an anonymous request to ghcr.io got (*verified
+# 2026-12-27*). The run pods run the `workspace` image of the chart's runPods.image (1.100.0-e0ada7d).
+# The package is public (no credential is needed to pull it).
 #
 # The script gives the same image to the scripted model (run-pods-support.yaml's `__CODER_IMAGE__`), which runs a Node script in it.
 #

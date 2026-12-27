@@ -44,7 +44,7 @@ watchNamespace: ""
 # no agent that pins its own. It is NOT moved by `chart bump-tag` (that is the operator's own `image.tag`): move it by hand, or from the
 # GitOps repository's values, after reading the digest from ghcr.io (README "The default agent image"). This pin is the one the kind
 # end-to-end of the coder runs (tests/e2e/coder.yaml), and `cargo test -p aap-operator` fails when the two differ.
-defaultAgentImage: ghcr.io/vymalo/another-adam-rs/coder:0.41.0@sha256:5761383bc1f6f616ee32536821f8448aab89d35e924f728b425b77471be17263
+defaultAgentImage: ghcr.io/vymalo/another-adam-rs/coder:0.50.0@sha256:0a989ef3e3f70361ff486e0211100f14b1e1a882cdbfffc12f1bf8e074deffdc
 
 # K1: the package caches an agent may have (the file's defaults.cacheAllowedClaims). An AgentConfig's `environment.cache.existingClaim` names a claim of its namespace, which
 # the pod mounts read-write and which a run pod may mount too: any claim, another agent's data included, unless the deployment says which.

@@ -97,7 +97,7 @@ data:
         - "agents"
     defaults:
       # AD-029: the image of an agent whose AgentConfig names none. A new value rolls those agents, and no other.
-      agentImage: "ghcr.io/vymalo/another-adam-rs/coder:0.41.0@sha256:5761383bc1f6f616ee32536821f8448aab89d35e924f728b425b77471be17263"
+      agentImage: "ghcr.io/vymalo/another-adam-rs/coder:0.50.0@sha256:0a989ef3e3f70361ff486e0211100f14b1e1a882cdbfffc12f1bf8e074deffdc"
     # Run pods (slice D15a): the size classes, the run image, the quota, the network policy, the egress proxy and the git sandbox,
     # and the names of the cluster-scoped objects this chart made. No secret: the model key is the agent's.
     runPods:
@@ -394,7 +394,7 @@ spec:
         app.kubernetes.io/instance: aap-operator
       annotations:
         # The configuration file is read once, at start: a changed file is a new pod (ANR-962).
-        checksum/config: a7776133c0c089e0f0ef026052218b9a0ef288a325bb407101b59a7f34c62997
+        checksum/config: 0ee804521ea8f4214e843eb39f8a0fa868747f026630355b7e2d1f8adccdac8f
     spec:
       serviceAccountName: aap-operator
       # The API token is the operator's way in.
