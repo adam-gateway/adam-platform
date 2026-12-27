@@ -45,9 +45,9 @@ test('the three turns of a run in a scratch project', () => {
   assert.match(command, /until \[ -f '\/tmp\/release-a' \]; do sleep 1; done\necho "released=a"$/, 'and waits for its release');
   assert.doesNotMatch(command, /peer|mirror/, 'a scratch run with no peer looks at no peer and no mirror');
 
-  const three = turn(ask(text, 'Scratch project ready.', '$ cmd\nexit code 0\n--- output ---\nhost=adam-run-0123456789ab\n'));
+  const three = turn(ask(text, 'Scratch project ready.', '$ cmd\nexit code 0\n--- output ---\nhost=e2e-coder-0123456789ab\n'));
   assert.equal(three.step, 3);
-  assert.equal(three.reply.text, 'RUNPODS-PROBE a\n$ cmd\nexit code 0\n--- output ---\nhost=adam-run-0123456789ab\n');
+  assert.equal(three.reply.text, 'RUNPODS-PROBE a\n$ cmd\nexit code 0\n--- output ---\nhost=e2e-coder-0123456789ab\n');
 });
 
 test('a run with no hold does not wait', () => {

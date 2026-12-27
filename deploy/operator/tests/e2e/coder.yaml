@@ -48,9 +48,9 @@ spec:
     mcpServers: {}
   environment:
     image:
-      # The coder image of the parity goldens and of the chart's default (release 0.41.0, read from ghcr.io on 2026-12-22, anonymously):
+      # The coder image of the chart's default (release 0.50.0, read from ghcr.io on 2026-12-27, anonymously):
       # tag and digest. `cargo xtask chart render-checks` holds it equal to `defaultAgentImage`.
-      ref: ghcr.io/vymalo/another-adam-rs/coder:0.41.0@sha256:5761383bc1f6f616ee32536821f8448aab89d35e924f728b425b77471be17263
+      ref: ghcr.io/vymalo/another-adam-rs/coder:0.50.0@sha256:0a989ef3e3f70361ff486e0211100f14b1e1a882cdbfffc12f1bf8e074deffdc
     resources: # e2e: a runner, not netcup
       requests:
         cpu: 100m

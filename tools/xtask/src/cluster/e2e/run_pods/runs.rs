@@ -243,7 +243,7 @@ impl<'a> Waiting<'a> {
         // The model was given the output of the command that ran in a pod.
         let journal = json!(agent.journal(MODEL)?).to_string();
         ensure!(
-            journal.contains("host=adam-run-"),
+            journal.contains(&format!("host={CODER}-")),
             "no tool result that the model received names a run pod"
         );
         self.b.pod.release("b")?;

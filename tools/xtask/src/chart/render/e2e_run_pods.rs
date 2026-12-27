@@ -102,7 +102,10 @@ fn installed(helm: &Helm, r: &Render, t: &mut Report) -> Result<()> {
         ]) && r.doc("ConfigMap", OPERATOR).has(&[watches, "^    runPods:$"]),
     );
     // With run pods off the keys they leave behind (the quota, the idle time) are not checked.
-    let first = render(helm, &["runPods.enabled=false"])?;
+    let first = render(
+        helm,
+        &["runPods.enabled=false", "runPods.ownPodsOnly=false"],
+    )?;
     t.check(
         "run pods e2e: the same values file renders no trace of run pods with runPods.enabled=false (the first install) and all of them without the flag (the upgrade)",
         first.lacks(run_pods::GONE)

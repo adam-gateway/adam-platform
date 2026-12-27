@@ -13,6 +13,9 @@ tuning:
   resyncPendingSecs: 5
 runPods:
   enabled: true
+  # AD-093: each coder's account makes, runs commands in and deletes the pods of its own agent alone. Every step below runs with the policy on, so
+  # it shows that a real coder (adam-rs 0.50.0 or later, which names its pods after its agent) still works under it.
+  ownPodsOnly: true
   quota:
     pods: 2
   # A pod nobody used for this long is deleted. The janitor of the coder (workspaceSweepSecs: 10 in run-pods.yaml) releases a finished run's pod far

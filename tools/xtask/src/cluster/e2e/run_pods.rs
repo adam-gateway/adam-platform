@@ -261,7 +261,15 @@ pub(super) fn operator_is_ready(run: &Run) -> Result<()> {
 
 fn without_run_pods(run: &Run) -> Result<()> {
     step("1b. the operator's chart WITHOUT run pods");
-    run.install(VALUES, &["--set", "runPods.enabled=false"])?;
+    run.install(
+        VALUES,
+        &[
+            "--set",
+            "runPods.enabled=false",
+            "--set",
+            "runPods.ownPodsOnly=false",
+        ],
+    )?;
     operator_is_ready(run)?;
     has_none(run, of_the_chart()).context("with run pods off")?;
     ensure!(
