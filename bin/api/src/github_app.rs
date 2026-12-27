@@ -99,14 +99,16 @@ type Del<S, R, W> = State<Arc<Delegated<S, R, W>>>;
 /// |---|---|
 /// | `POST /v1/github-apps/flows` `{person, kombi?, org?}` | `{manifest, postUrl}` |
 /// | `POST /v1/github-apps/flows/complete` `{person, kombi?, code, state}` | the App. A `state` of another person's flow, or of another scope, is `400` |
-/// | `GET /v1/github-apps/of?person&kombi?` | the App and its install page, or `404` |
-/// | `DELETE /v1/github-apps/of?person&kombi?` | `{"forgotten": bool}` |
+/// | `GET /v1/github-apps/of?person` | the App and its install page, or `404` |
+/// | `DELETE /v1/github-apps/of?person` | `{"forgotten": bool}` |
+/// | `GET`, `DELETE /v1/github-apps/kombis/{kombi}?person` | the same, for the App of that agent's own |
 ///
 /// The same right as [`by_hook_router`]: `platform:agents.own`, by certificate. The person is the account the orchestrator writes in
 /// `spec.account` of their agents, trimmed and lower-cased as the Platform API writes it. No answer holds a secret.
 ///
 /// Without `kombi` the App is the person's, for all their agents. With it (the agent's name) it is that agent's own, and the operator
-/// prefers it to the person's. `GET` answers for exactly the scope asked: an agent without an App of its own is a `404`.
+/// prefers it to the person's. `GET` answers for exactly the scope asked: an agent without an App of its own is a `404`. An agent's App has a path of its own, so that an
+/// API that does not know it yet can never forget the person's App in its place.
 pub fn delegated_router<S, R, W>(flow: GithubAppFlow<S, R>, auth: W) -> Router
 where
     S: SecretWriter + 'static,
@@ -118,6 +120,10 @@ where
         .route("/v1/github-apps/flows/complete", post(complete::<S, R, W>))
         .route(
             "/v1/github-apps/of",
+            get(app_of::<S, R, W>).delete(forget::<S, R, W>),
+        )
+        .route(
+            "/v1/github-apps/kombis/{kombi}",
             get(app_of::<S, R, W>).delete(forget::<S, R, W>),
         )
         .with_state(Arc::new(Delegated { flow, auth }))
@@ -278,22 +284,20 @@ where
     }
 }
 
-/// The `person` and the scope of the query.
-fn whose(raw: Option<&str>) -> Option<(String, AppScope)> {
-    let read = |name: &str| {
-        url::form_urlencoded::parse(raw.unwrap_or_default().as_bytes())
-            .find(|(k, _)| k == name)
-            .map(|(_, v)| v.into_owned())
+/// The `person` of the query, which holds nothing else, and the scope the path names.
+fn whose(kombi: Option<Path<String>>, raw: Option<&str>) -> Option<(String, AppScope)> {
+    let mut query = url::form_urlencoded::parse(raw.unwrap_or_default().as_bytes());
+    let person = match (query.next(), query.next()) {
+        (Some((name, person)), None) if name == "person" => person_key(&person)?,
+        _ => return None,
     };
-    Some((
-        person_key(&read("person")?)?,
-        scope_of(read("kombi").as_deref())?,
-    ))
+    Some((person, scope_of(kombi.as_deref().map(String::as_str))?))
 }
 
 async fn app_of<S, R, W>(
     State(held): Del<S, R, W>,
     peer: Option<Extension<PeerCertificate>>,
+    kombi: Option<Path<String>>,
     RawQuery(raw): RawQuery,
 ) -> Response
 where
@@ -304,8 +308,8 @@ where
     if let Err(refused) = orchestrator(&held.auth, peer).await {
         return *refused;
     }
-    let Some((person, scope)) = whose(raw.as_deref()) else {
-        return problem(StatusCode::BAD_REQUEST, "the query is person, kombi?");
+    let Some((person, scope)) = whose(kombi, raw.as_deref()) else {
+        return problem(StatusCode::BAD_REQUEST, "the query is person");
     };
     match held.flow.install_url(&person, &scope).await {
         Ok(Some((record, url))) => answer(&app_json(&record, &url)),
@@ -317,6 +321,7 @@ where
 async fn forget<S, R, W>(
     State(held): Del<S, R, W>,
     peer: Option<Extension<PeerCertificate>>,
+    kombi: Option<Path<String>>,
     RawQuery(raw): RawQuery,
 ) -> Response
 where
@@ -327,8 +332,8 @@ where
     if let Err(refused) = orchestrator(&held.auth, peer).await {
         return *refused;
     }
-    let Some((person, scope)) = whose(raw.as_deref()) else {
-        return problem(StatusCode::BAD_REQUEST, "the query is person, kombi?");
+    let Some((person, scope)) = whose(kombi, raw.as_deref()) else {
+        return problem(StatusCode::BAD_REQUEST, "the query is person");
     };
     match held.flow.forget(&person, &scope).await {
         Ok(forgotten) => answer(&serde_json::json!({"forgotten": forgotten})),
@@ -703,6 +708,8 @@ mod tests {
             ("POST", "/v1/github-apps/flows/complete"),
             ("GET", of_bob),
             ("DELETE", of_bob),
+            ("GET", "/v1/github-apps/kombis/k-1?person=bob"),
+            ("DELETE", "/v1/github-apps/kombis/k-1?person=bob"),
         ] {
             for (who, status) in [
                 (None, StatusCode::UNAUTHORIZED),
@@ -754,15 +761,19 @@ mod tests {
             "https://github.com/apps/another-coder-1/installations/new"
         );
         // An App of one Kombi's own: asked for by its name, never mixed up with the person's.
-        let own = "/v1/github-apps/of?person=bob&kombi=k-1";
+        let own = "/v1/github-apps/kombis/k-1?person=bob";
         assert_eq!(ask("GET", own, "", me).await.0, StatusCode::NOT_FOUND);
         assert_eq!(ask("DELETE", own, "", me).await.1["forgotten"], false);
-        assert_eq!(
-            ask("GET", "/v1/github-apps/of?person=bob&kombi=..", "", me)
-                .await
-                .0,
-            StatusCode::BAD_REQUEST
-        );
+        for bad in ["kombis/K_1?person=bob", "of?person=bob&kombi=k-1"] {
+            let path = format!("/v1/github-apps/{bad}");
+            for method in ["GET", "DELETE"] {
+                assert_eq!(
+                    ask(method, &path, "", me).await.0,
+                    StatusCode::BAD_REQUEST,
+                    "{method} {bad}"
+                );
+            }
+        }
         let (status, started) = ask("POST", flows, r#"{"person":"bob","kombi":"k-1"}"#, me).await;
         assert_eq!(status, StatusCode::OK, "{started}");
         let url = Url::parse(started["postUrl"].as_str().unwrap()).unwrap();
