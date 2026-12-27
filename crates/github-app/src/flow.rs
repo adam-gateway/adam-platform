@@ -251,8 +251,9 @@ impl<S: SecretWriter, R: AppRegistry> GithubAppFlow<S, R> {
         })
     }
 
-    /// Finish a flow for `person`, whom the caller has authenticated: [`complete`](Self::complete), and a `state` that another
-    /// person's flow made is refused before GitHub is asked. So a person lured into finishing a stranger's flow finishes nothing.
+    /// Finish a flow of `scope` for `person`, whom the caller has authenticated: [`complete`](Self::complete), and a `state` that
+    /// another person's flow made, or one of another scope, is refused before GitHub is asked. So a person lured into finishing a
+    /// stranger's flow finishes nothing, and an App made for one Kombi is never taken for the person's.
     ///
     /// # Errors
     ///
@@ -260,11 +261,12 @@ impl<S: SecretWriter, R: AppRegistry> GithubAppFlow<S, R> {
     pub async fn complete_for(
         &self,
         person: &str,
+        scope: &AppScope,
         code: &str,
         state: &str,
     ) -> Result<Completed, FlowError> {
         let payload = self.read_state(state)?;
-        if payload.person != person {
+        if payload.person != person || payload.scope != *scope {
             return Err(FlowError::BadState);
         }
         self.complete(code, state).await

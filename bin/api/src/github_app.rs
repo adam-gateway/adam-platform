@@ -97,14 +97,16 @@ type Del<S, R, W> = State<Arc<Delegated<S, R, W>>>;
 ///
 /// | Route | Answers |
 /// |---|---|
-/// | `POST /v1/github-apps/flows` `{person, org?}` | `{manifest, postUrl}` |
-/// | `POST /v1/github-apps/flows/complete` `{person, code, state}` | the App. A `state` of another person's flow is `400` |
-/// | `GET /v1/github-apps/of?person` | the App and its install page, or `404` |
-/// | `DELETE /v1/github-apps/of?person` | `{"forgotten": bool}` |
+/// | `POST /v1/github-apps/flows` `{person, kombi?, org?}` | `{manifest, postUrl}` |
+/// | `POST /v1/github-apps/flows/complete` `{person, kombi?, code, state}` | the App. A `state` of another person's flow, or of another scope, is `400` |
+/// | `GET /v1/github-apps/of?person&kombi?` | the App and its install page, or `404` |
+/// | `DELETE /v1/github-apps/of?person&kombi?` | `{"forgotten": bool}` |
 ///
 /// The same right as [`by_hook_router`]: `platform:agents.own`, by certificate. The person is the account the orchestrator writes in
-/// `spec.account` of their agents, trimmed and lower-cased as the Platform API writes it. No answer holds a secret. The scope is the
-/// person's: one App for all their agents.
+/// `spec.account` of their agents, trimmed and lower-cased as the Platform API writes it. No answer holds a secret.
+///
+/// Without `kombi` the App is the person's, for all their agents. With it (the agent's name) it is that agent's own, and the operator
+/// prefers it to the person's. `GET` answers for exactly the scope asked: an agent without an App of its own is a `404`.
 pub fn delegated_router<S, R, W>(flow: GithubAppFlow<S, R>, auth: W) -> Router
 where
     S: SecretWriter + 'static,
@@ -125,6 +127,7 @@ where
 #[serde(deny_unknown_fields)]
 struct StartBody {
     person: String,
+    kombi: Option<String>,
     org: Option<String>,
 }
 
@@ -132,6 +135,7 @@ struct StartBody {
 #[serde(deny_unknown_fields)]
 struct CompleteBody {
     person: String,
+    kombi: Option<String>,
     code: String,
     state: String,
 }
@@ -140,6 +144,14 @@ struct CompleteBody {
 fn person_key(raw: &str) -> Option<String> {
     let person = raw.trim().to_lowercase();
     (!person.is_empty() && person.len() <= 256).then_some(person)
+}
+
+/// Whose App: the agent's own with a name, the person's without. `None`: not a name.
+fn scope_of(kombi: Option<&str>) -> Option<AppScope> {
+    match kombi {
+        None => Some(AppScope::Person),
+        Some(name) => AppScope::parse("kombi", Some(name)).ok(),
+    }
 }
 
 fn answer(value: &serde_json::Value) -> Response {
@@ -216,13 +228,16 @@ where
     if let Err(refused) = orchestrator(&held.auth, peer).await {
         return *refused;
     }
-    let Some((person, org)) = serde_json::from_slice::<StartBody>(&body)
+    let Some((person, scope, org)) = serde_json::from_slice::<StartBody>(&body)
         .ok()
-        .and_then(|b| Some((person_key(&b.person)?, b.org)))
+        .and_then(|b| Some((person_key(&b.person)?, scope_of(b.kombi.as_deref())?, b.org)))
     else {
-        return problem(StatusCode::BAD_REQUEST, "the body is {person, org?}");
+        return problem(
+            StatusCode::BAD_REQUEST,
+            "the body is {person, kombi?, org?}",
+        );
     };
-    match held.flow.start(&person, AppScope::Person, org.as_deref()) {
+    match held.flow.start(&person, scope, org.as_deref()) {
         Ok(start) => answer(&serde_json::json!({
             "manifest": start.manifest,
             "postUrl": start.post_url.as_str(),
@@ -244,15 +259,18 @@ where
     if let Err(refused) = orchestrator(&held.auth, peer).await {
         return *refused;
     }
-    let Some((person, body)) = serde_json::from_slice::<CompleteBody>(&body)
+    let Some((person, scope, body)) = serde_json::from_slice::<CompleteBody>(&body)
         .ok()
-        .and_then(|b| Some((person_key(&b.person)?, b)))
+        .and_then(|b| Some((person_key(&b.person)?, scope_of(b.kombi.as_deref())?, b)))
     else {
-        return problem(StatusCode::BAD_REQUEST, "the body is {person, code, state}");
+        return problem(
+            StatusCode::BAD_REQUEST,
+            "the body is {person, kombi?, code, state}",
+        );
     };
     match held
         .flow
-        .complete_for(&person, &body.code, &body.state)
+        .complete_for(&person, &scope, &body.code, &body.state)
         .await
     {
         Ok(done) => answer(&app_json(&done.record, &done.install_url)),
@@ -260,11 +278,17 @@ where
     }
 }
 
-/// The `person` of the query.
-fn person_of(raw: Option<&str>) -> Option<String> {
-    url::form_urlencoded::parse(raw.unwrap_or_default().as_bytes())
-        .find(|(k, _)| k == "person")
-        .and_then(|(_, v)| person_key(&v))
+/// The `person` and the scope of the query.
+fn whose(raw: Option<&str>) -> Option<(String, AppScope)> {
+    let read = |name: &str| {
+        url::form_urlencoded::parse(raw.unwrap_or_default().as_bytes())
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.into_owned())
+    };
+    Some((
+        person_key(&read("person")?)?,
+        scope_of(read("kombi").as_deref())?,
+    ))
 }
 
 async fn app_of<S, R, W>(
@@ -280,12 +304,12 @@ where
     if let Err(refused) = orchestrator(&held.auth, peer).await {
         return *refused;
     }
-    let Some(person) = person_of(raw.as_deref()) else {
-        return problem(StatusCode::BAD_REQUEST, "person is required");
+    let Some((person, scope)) = whose(raw.as_deref()) else {
+        return problem(StatusCode::BAD_REQUEST, "the query is person, kombi?");
     };
-    match held.flow.install_url(&person, &AppScope::Person).await {
+    match held.flow.install_url(&person, &scope).await {
         Ok(Some((record, url))) => answer(&app_json(&record, &url)),
-        Ok(None) => problem(StatusCode::NOT_FOUND, "no App for this person"),
+        Ok(None) => problem(StatusCode::NOT_FOUND, "no such App"),
         Err(e) => flow_problem(&e),
     }
 }
@@ -303,10 +327,10 @@ where
     if let Err(refused) = orchestrator(&held.auth, peer).await {
         return *refused;
     }
-    let Some(person) = person_of(raw.as_deref()) else {
-        return problem(StatusCode::BAD_REQUEST, "person is required");
+    let Some((person, scope)) = whose(raw.as_deref()) else {
+        return problem(StatusCode::BAD_REQUEST, "the query is person, kombi?");
     };
-    match held.flow.forget(&person, &AppScope::Person).await {
+    match held.flow.forget(&person, &scope).await {
         Ok(forgotten) => answer(&serde_json::json!({"forgotten": forgotten})),
         Err(e) => flow_problem(&e),
     }
@@ -729,6 +753,34 @@ mod tests {
             found["installUrl"],
             "https://github.com/apps/another-coder-1/installations/new"
         );
+        // An App of one Kombi's own: asked for by its name, never mixed up with the person's.
+        let own = "/v1/github-apps/of?person=bob&kombi=k-1";
+        assert_eq!(ask("GET", own, "", me).await.0, StatusCode::NOT_FOUND);
+        assert_eq!(ask("DELETE", own, "", me).await.1["forgotten"], false);
+        assert_eq!(
+            ask("GET", "/v1/github-apps/of?person=bob&kombi=..", "", me)
+                .await
+                .0,
+            StatusCode::BAD_REQUEST
+        );
+        let (status, started) = ask("POST", flows, r#"{"person":"bob","kombi":"k-1"}"#, me).await;
+        assert_eq!(status, StatusCode::OK, "{started}");
+        let url = Url::parse(started["postUrl"].as_str().unwrap()).unwrap();
+        let state = url.query_pairs().find(|(k, _)| k == "state").unwrap().1;
+        for finish in [
+            serde_json::json!({"person": "bob", "code": "c", "state": state}),
+            serde_json::json!({"person": "bob", "kombi": "k-2", "code": "c", "state": state}),
+        ] {
+            let (status, _) = ask(
+                "POST",
+                "/v1/github-apps/flows/complete",
+                &finish.to_string(),
+                me,
+            )
+            .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{finish}");
+        }
+
         assert_eq!(ask("DELETE", of_bob, "", me).await.1["forgotten"], true);
         assert_eq!(ask("GET", of_bob, "", me).await.0, StatusCode::NOT_FOUND);
     }
