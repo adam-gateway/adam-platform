@@ -81,6 +81,15 @@ spec:
 
 An existing coder that gets `runPods` is rolled once: its pod template changes. A coder without run pods does not move by one byte.
 
+## Agents of different people
+
+The `Role` of run pods cannot name a pod. So an agent's account may run commands in every pod of its namespace, the pods of other agents included. Do one of these two before a second person gets a coder:
+
+- Give each person's coder a namespace of its own (`watchNamespaces`).
+- Set `runPods.ownPodsOnly: true`. A second admission policy then holds each account to the pods named after its own agent. It needs adam-rs 0.50.0 or later in **every** coder of the watched namespaces. An older coder gives its pods another name, and the policy refuses them.
+
+An account can still list the pods of its namespace and read their specs. A spec names Secrets and holds no value of one. The run pods of a namespace also share one quota (`runPods.quota`).
+
 ## Further sections
 
 These sections are on pages of their own:

@@ -10,8 +10,9 @@ use aap_api::{
 use aap_forms::{
     A2aEnvForm, A2aPushForm, A2aSettings, AgentForm, AgentKind, AgentKindForm, BaseUrlForm,
     CardSigningForm, CoderDefaults, CoderDeployment, CoderSettings, Defaults, Deployment,
-    FolderDefaults, FolderSettings, GithubAppForm, HeaderForm, ModelChoice, ModelEndpointForm,
-    OauthForm, OfferedKeys, Resources, SecretPick, SessionsForm, StoreDefault, ToolServerForm,
+    FolderDefaults, FolderSettings, GithubAccountForm, GithubAppForm, HeaderForm, ModelChoice,
+    ModelEndpointForm, OauthForm, OfferedKeys, Resources, SecretPick, SessionsForm, StoreDefault,
+    ToolServerForm,
 };
 use aap_ports::{
     Agent, Kind, MANAGED_BY_DASHBOARD, MANAGED_BY_LABEL, OfferedSecret, ResourceVersion, Stored,
@@ -122,6 +123,7 @@ pub fn defaults() -> Defaults {
             }),
             work_volume: Some(work_volume()),
             resources: Some(requests("500m", "1Gi")),
+            ..CoderDefaults::default()
         },
         folder: FolderDefaults {
             resources: Some(requests("100m", "256Mi")),
@@ -186,11 +188,13 @@ pub fn coder_form(name: &str) -> AgentForm {
         uploads_inline_max_bytes: None,
         idle_timeout: None,
         agent: AgentKindForm::Coder(CoderSettings {
-            github: GithubAppForm {
+            github: Some(GithubAppForm {
                 app_id: "Iv1.example".to_owned(),
                 private_key: SecretPick::new("github-app", "private-key.pem"),
                 owners: vec!["stephane-segning".to_owned()],
-            },
+            }),
+            github_account: None,
+            files: Default::default(),
             create_repo_owners: Vec::new(),
             workers: Some(2),
             pr_draft: Some(true),
@@ -542,6 +546,27 @@ pub fn arb_audience() -> impl Strategy<Value = Option<Vec<String>>> {
     ]
 }
 
+/// Whose GitHub a coder works with; `None` is an App of its own.
+fn arb_github_account() -> impl Strategy<Value = Option<GithubAccountForm>> {
+    prop::option::of(prop::sample::select(vec![
+        GithubAccountForm::None,
+        GithubAccountForm::PersonIfConnected,
+    ]))
+}
+
+/// What a person adds to a coder: nothing, or instructions and some skills.
+fn arb_added_files() -> impl Strategy<Value = BTreeMap<String, String>> {
+    prop_oneof![
+        Just(BTreeMap::new()),
+        prop::collection::btree_map("skills/[a-z]{1,6}/SKILL\\.md", multiline(30), 0..3).prop_map(
+            |mut files| {
+                files.insert("instructions.md".to_owned(), "Hi\n".to_owned());
+                files
+            }
+        ),
+    ]
+}
+
 fn arb_coder_settings() -> impl Strategy<Value = CoderSettings> {
     (
         prop_oneof![8 => "[A-Za-z0-9.]{1,12}", 2 => alias()],
@@ -559,6 +584,7 @@ fn arb_coder_settings() -> impl Strategy<Value = CoderSettings> {
                 .prop_map(|(name, key)| aap_forms::ReferencesForm::ConfigMap { name, key }),
             pick().prop_map(|secret| aap_forms::ReferencesForm::Secret { secret }),
         ]),
+        (arb_github_account(), arb_added_files()),
     )
         .prop_map(
             |(
@@ -573,20 +599,23 @@ fn arb_coder_settings() -> impl Strategy<Value = CoderSettings> {
                 run_pod_size_class,
                 language_servers,
                 references,
+                (github_account, files),
             )| {
                 let owners: Vec<String> = owners.into_iter().collect();
                 let create_repo_owners = owners
                     .iter()
                     .zip(subset.iter().cycle())
-                    .filter(|(_, keep)| **keep)
+                    .filter(|(_, keep)| **keep && github_account.is_none())
                     .map(|(o, _)| o.clone())
                     .collect();
                 CoderSettings {
-                    github: GithubAppForm {
+                    github: github_account.is_none().then_some(GithubAppForm {
                         app_id,
                         private_key: key,
                         owners,
-                    },
+                    }),
+                    github_account,
+                    files,
                     create_repo_owners,
                     workers,
                     pr_draft,
@@ -1041,9 +1070,14 @@ pub fn arb_deployment(kind: AgentKind) -> impl Strategy<Value = Deployment> {
             ),
             prop::collection::vec("[a-z]{1,8}\\.com", 0..3),
             prop::option::of("https://[a-z]{1,8}\\.invalid"),
+            prop::option::of(
+                (ident(), "[a-z]{1,6}\\.pem")
+                    .prop_map(|(name, key)| aap_api::ConfigMapKeyRef { name, key }),
+            ),
         )
             .prop_map(
-                |(git_author, allowed_repo_hosts, github_api_url)| CoderDeployment {
+                |(git_author, allowed_repo_hosts, github_api_url, ca_bundle)| CoderDeployment {
+                    ca_bundle,
                     git_author,
                     allowed_repo_hosts,
                     github_api_url,
@@ -1052,14 +1086,17 @@ pub fn arb_deployment(kind: AgentKind) -> impl Strategy<Value = Deployment> {
             .boxed(),
         AgentKind::Folder | AgentKind::A2a => Just(CoderDeployment::default()).boxed(),
     };
-    // A folder agent's deployment part also holds the folder defaults' variables and files; the other kinds' never do.
+    // An adam agent's deployment part also holds its defaults' variables, and a folder agent's the files; an A2A image's never does.
     let folder_part = match kind {
-        AgentKind::Folder => (
+        AgentKind::Folder | AgentKind::Coder => (
             prop::collection::btree_map("[A-Z][A-Z_]{0,8}", "[a-z0-9]{0,8}", 0..3),
             prop::collection::btree_map("S[A-Z_]{0,8}", (ident(), "[a-z]{1,6}"), 0..2),
             prop::collection::btree_map("\\.[a-z]{1,8}\\.pem", "[A-Za-z0-9\\n]{0,32}", 0..2),
         )
-            .prop_map(|(extra_env, secret, folder_files)| {
+            .prop_map(move |(extra_env, secret, mut folder_files)| {
+                if kind == AgentKind::Coder {
+                    folder_files.clear();
+                }
                 let secret_env = secret
                     .into_iter()
                     .map(|(name, (secret, key))| aap_api::SecretEnv {
@@ -1070,9 +1107,7 @@ pub fn arb_deployment(kind: AgentKind) -> impl Strategy<Value = Deployment> {
                 (extra_env, secret_env, folder_files)
             })
             .boxed(),
-        AgentKind::Coder | AgentKind::A2a => {
-            Just((BTreeMap::new(), Vec::new(), BTreeMap::new())).boxed()
-        }
+        AgentKind::A2a => Just((BTreeMap::new(), Vec::new(), BTreeMap::new())).boxed(),
     };
     (
         arb_store(),

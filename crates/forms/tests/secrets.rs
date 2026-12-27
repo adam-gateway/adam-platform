@@ -306,7 +306,8 @@ fn a_pick_whose_key_ends_like_a_yaml_separator_is_a_reference_in_the_export() {
     let d = defaults();
     let mut form = coder_form("coder-me");
     if let aap_forms::AgentKindForm::Coder(c) = &mut form.agent {
-        c.github.private_key = aap_forms::SecretPick::new("coder-github", "tMSQo-yt---");
+        c.github.as_mut().unwrap().private_key =
+            aap_forms::SecretPick::new("coder-github", "tMSQo-yt---");
     }
     let r = to_resources(&form, &d.deployment_for(AgentKind::Coder, "coder-me"), NS);
     let yaml = export_agent(&agent_of(&r, true)).unwrap();
@@ -372,8 +373,11 @@ proptest! {
         let mut picks = 0usize;
         match &mut form.agent {
             AgentKindForm::Coder(c) => {
-                c.github.private_key = SecretPick::new(format!("{SENTINEL}-{name}"), format!("{name}.{SENTINEL}"));
-                picks = 1;
+                // A coder with no App of its own names no key.
+                if let Some(app) = &mut c.github {
+                    app.private_key = SecretPick::new(format!("{SENTINEL}-{name}"), format!("{name}.{SENTINEL}"));
+                    picks = 1;
+                }
             }
             AgentKindForm::Folder(_) => {}
             AgentKindForm::A2a(a) => {
@@ -404,7 +408,7 @@ proptest! {
         docs.iter().for_each(|d| count(d, &mut found));
         let expected = if form.names_a_secret() { 2 * picks } else { 0 };
         prop_assert_eq!(found, expected);
-        if let AgentKindForm::Coder(_) = &form.agent {
+        if matches!(&form.agent, AgentKindForm::Coder(c) if c.github.is_some()) {
             let key = &docs[1]["harness"]["adam"]["coder"]["github"]["app"]["privateKeySecretRef"];
             let mut want = Map::new();
             want.insert("name".into(), json!(format!("{SENTINEL}-{name}")));

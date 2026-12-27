@@ -397,27 +397,32 @@ fn each_rule_of_the_coder_screen_names_its_field() {
         (
             "no App id",
             "agent.github.appId",
-            Box::new(|f| coder_settings(f).github.app_id = " ".into()),
+            Box::new(|f| coder_settings(f).github.as_mut().unwrap().app_id = " ".into()),
         ),
         (
             "no owners",
             "agent.github.owners",
-            Box::new(|f| coder_settings(f).github.owners.clear()),
+            Box::new(|f| coder_settings(f).github.as_mut().unwrap().owners.clear()),
         ),
         (
             "a star as owner",
             "agent.github.owners[0]",
-            Box::new(|f| coder_settings(f).github.owners = vec!["*".into()]),
+            Box::new(|f| coder_settings(f).github.as_mut().unwrap().owners = vec!["*".into()]),
         ),
         (
             "an owner that is not a login",
             "agent.github.owners[1]",
-            Box::new(|f| coder_settings(f).github.owners = vec!["ok".into(), "bad owner".into()]),
+            Box::new(|f| {
+                coder_settings(f).github.as_mut().unwrap().owners =
+                    vec!["ok".into(), "bad owner".into()]
+            }),
         ),
         (
             "an owner twice",
             "agent.github.owners[1]",
-            Box::new(|f| coder_settings(f).github.owners = vec!["ok".into(), "ok".into()]),
+            Box::new(|f| {
+                coder_settings(f).github.as_mut().unwrap().owners = vec!["ok".into(), "ok".into()]
+            }),
         ),
         (
             "a repository owner that is not an owner",
@@ -457,13 +462,16 @@ fn each_rule_of_the_coder_screen_names_its_field() {
         (
             "a key with no Secret",
             "agent.github.privateKey",
-            Box::new(|f| coder_settings(f).github.private_key = SecretPick::new("", "k")),
+            Box::new(|f| {
+                coder_settings(f).github.as_mut().unwrap().private_key = SecretPick::new("", "k")
+            }),
         ),
         (
             "a key that is not offered",
             "agent.github.privateKey",
             Box::new(|f| {
-                coder_settings(f).github.private_key = SecretPick::new("other-secret", "k")
+                coder_settings(f).github.as_mut().unwrap().private_key =
+                    SecretPick::new("other-secret", "k")
             }),
         ),
     ];
@@ -783,7 +791,7 @@ fn the_offered_key_is_the_guard() {
         SecretPick::new("other", "private-key.pem"),
     ] {
         let mut f = coder_form("coder-me");
-        coder_settings(&mut f).github.private_key = pick;
+        coder_settings(&mut f).github.as_mut().unwrap().private_key = pick;
         assert!(fields(check(&f)).contains(&"agent.github.privateKey".to_owned()));
     }
     // A folder agent names no secret: nothing is offered, nothing is refused.
@@ -852,7 +860,11 @@ fn a_secret_made_with_data_from_takes_any_key_of_valid_syntax_and_a_listed_one_t
 
     // In a form: accepted, and refused with a message that says what a key is.
     let mut form = coder_form("coder-me");
-    coder_settings(&mut form).github.private_key = SecretPick::new("fetched", "TYPED_BY_HAND");
+    coder_settings(&mut form)
+        .github
+        .as_mut()
+        .unwrap()
+        .private_key = SecretPick::new("fetched", "TYPED_BY_HAND");
     let check = |form: &AgentForm| {
         validate_agent(
             form,
@@ -864,14 +876,22 @@ fn a_secret_made_with_data_from_takes_any_key_of_valid_syntax_and_a_listed_one_t
         )
     };
     assert!(check(&form).is_ok(), "{:?}", check(&form).err());
-    coder_settings(&mut form).github.private_key = SecretPick::new("fetched", "has space");
+    coder_settings(&mut form)
+        .github
+        .as_mut()
+        .unwrap()
+        .private_key = SecretPick::new("fetched", "has space");
     let errors = check(&form).unwrap_err();
     let e = errors
         .iter()
         .find(|e| e.field == "agent.github.privateKey")
         .unwrap();
     assert!(e.message.contains("not the name of a Secret key"), "{e}");
-    coder_settings(&mut form).github.private_key = SecretPick::new("github-app", "other.pem");
+    coder_settings(&mut form)
+        .github
+        .as_mut()
+        .unwrap()
+        .private_key = SecretPick::new("github-app", "other.pem");
     let errors = check(&form).unwrap_err();
     assert!(
         errors

@@ -429,12 +429,6 @@ fn coder_changes() -> Vec<Change> {
         ),
         change(
             c,
-            "/extraEnv",
-            json!({ "FEATURE": "on" }),
-            "spec.extraEnv.FEATURE",
-        ),
-        change(
-            c,
             "/environment/terminationGracePeriodSeconds",
             json!(120),
             "spec.environment.terminationGracePeriodSeconds",
@@ -642,6 +636,7 @@ proptest! {
         let changes: Vec<Change> = coder_changes()
             .into_iter()
             .filter(|c| form.kind() == AgentKind::Coder || !c.pointer.starts_with("/harness/adam/coder"))
+            .filter(|c| !c.pointer.contains("/github/app/") || matches!(&form.agent, aap_forms::AgentKindForm::Coder(c) if c.github.is_some()))
             .filter(|c| form.model.is_some() || !c.pointer.starts_with("/model"))
             .filter(|c| c.pointer != "/tools/mcpServers/websearch/optional" || form.tool_servers.contains("websearch"))
             .collect();

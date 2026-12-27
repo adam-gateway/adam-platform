@@ -1,0 +1,58 @@
+{{- if and (include "aap.runPods" .) .Values.runPods.ownPodsOnly }}
+{{- $namespaces := include "aap.watchNamespaces" . | fromJsonArray -}}
+# runPods.ownPodsOnly: a service account of a watched namespace makes, deletes and execs in the pods named after itself alone,
+# `<account>-<12 hex digits>`. An agent's account has the agent's name, and the operator tells the coder to name its run pods so. The
+# Role of run pods cannot say this: RBAC names no pod for `create`, and none that is not made yet for `exec`. It has no parameter, so
+# there is none to be missing: an account the operator knows nothing about is held to it too. The one account it leaves out is the
+# operator's own, which clears the run pods of an agent that is gone. A pod no service account of its namespace makes (a controller's, a
+# person's) is not looked at. Why a suffix and not a prefix alone: the account `a` must not reach the pods of the agent `a-b`.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ include "aap.runPodsOwnPolicy" . }}
+  labels:
+    {{- include "aap.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "DELETE"]
+        resources: ["pods"]
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CONNECT"]
+        resources: ["pods/exec", "pods/attach", "pods/portforward"]
+  matchConditions:
+    - name: an-account-of-this-namespace
+      expression: "request.userInfo.username.startsWith('system:serviceaccount:' + request.namespace + ':')"
+    - name: not-the-operator
+      expression: "request.userInfo.username != 'system:serviceaccount:{{ .Release.Namespace }}:{{ include "aap.serviceAccountName" . }}'"
+  variables:
+    - name: prefix
+      expression: "request.userInfo.username.split(':')[3] + '-'"
+    # The name of a pod that is being made is in the pod; the request of a delete or an exec has it.
+    - name: pod
+      expression: "request.operation == 'CREATE' ? (has(object.metadata.name) ? object.metadata.name : '') : request.name"
+  validations:
+    - expression: "variables.pod.startsWith(variables.prefix) && variables.pod.substring(size(variables.prefix)).matches('^[0-9a-f]{12}$')"
+      messageExpression: "'an agent makes, deletes and execs in its own run pods alone: ' + variables.prefix + ' and 12 hex digits'"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "aap.runPodsOwnPolicy" . }}
+  labels:
+    {{- include "aap.labels" . | nindent 4 }}
+spec:
+  policyName: {{ include "aap.runPodsOwnPolicy" . }}
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml $namespaces | nindent 12 }}
+{{- end }}

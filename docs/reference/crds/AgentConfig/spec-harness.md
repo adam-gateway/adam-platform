@@ -27,6 +27,10 @@ Part of the schema of [AgentConfig](../AgentConfig.md).
 | <code>spec.harness.adam.agent.folder.files</code> | map of string | no | — | — | The whole folder inline: relative path to content. A ConfigMap holds 1 MiB, which is the folder's size limit in v0. |
 | <code>spec.harness.adam.binary</code> | string | yes | — | one of <code>"adam-agent"</code> | The binary the container runs. Since adam-rs v0.18 the image has one binary, `adam-agent`: with `agent.folder` it serves the folder (profile `chat`), with `agent.embedded` and the `coder` block it runs the coder (`ADAM_PROFILE=coder`). |
 | <code>spec.harness.adam.coder</code> | object | no | — | — | The coder's settings. Only with the coder: `agent.embedded`. |
+| <code>spec.harness.adam.coder.additions</code> | object | no | — | rule: exactly one of agent.folder.files and agent.folder.configMapRef | What the person who made this coder asks of it: a folder with an `instructions.md` and, if they have some, `skills/`, as a folder agent's. adam **adds** both to the coder's own (`ADAM_AGENT_ADDITIONS_DIR`, adam-rs 0.50.0 or later): the coder's words come firs… |
+| <code>spec.harness.adam.coder.additions.configMapRef</code> | object | no | — | — | A ConfigMap of the same namespace that holds the folder. |
+| <code>spec.harness.adam.coder.additions.configMapRef.name</code> | string | yes | — | minLength <code>1</code> | Name of the referenced object. |
+| <code>spec.harness.adam.coder.additions.files</code> | map of string | no | — | — | The whole folder inline: relative path to content. A ConfigMap holds 1 MiB, which is the folder's size limit in v0. |
 | <code>spec.harness.adam.coder.allowedRepoHosts</code> | array of string | no | <code>[]</code> | — | `ALLOWED_REPO_HOSTS`. |
 | <code>spec.harness.adam.coder.caBundle</code> | object | no | — | — | The certificates of the deployment's private CA, a PEM file: a key of a ConfigMap of the same namespace, mounted read-only at `/etc/adam/ca/<key>` in every process of the coder. A folder agent carries such a file in its folder; the coder has none. It sets no … |
 | <code>spec.harness.adam.coder.caBundle.key</code> | string | yes | — | minLength <code>1</code> | Key inside the ConfigMap. |
@@ -45,6 +49,7 @@ Part of the schema of [AgentConfig](../AgentConfig.md).
 | <code>spec.harness.adam.coder.github.app.privateKeySecretRef.key</code> | string | yes | — | minLength <code>1</code> | Key inside the Secret. |
 | <code>spec.harness.adam.coder.github.app.privateKeySecretRef.name</code> | string | yes | — | minLength <code>1</code> | Name of the Secret. |
 | <code>spec.harness.adam.coder.github.identity</code> | object | no | — | — | The GitHub identity of the agent's person (`spec.account` of the `AgentService`): the operator fills `app` with the App that person made for this agent (its own, else the person's). No account, or no App: `ConfigInvalid` until they make one. |
+| <code>spec.harness.adam.coder.github.identity.optional</code> | boolean | no | — | — | `true`: until the person has an App, the coder runs with no account, as `github.none` has it, and without the `github` tools. The App is used from the first pass that finds it. Default `false`: `ConfigInvalid` until there is one. |
 | <code>spec.harness.adam.coder.github.none</code> | object | no | — | — | No GitHub account (`GITHUB_AUTH=none`): the coder works in projects of its own, clones public repositories and hands over files. It opens no pull request and has no `github` tools. Needs an adam image that knows the variable. |
 | <code>spec.harness.adam.coder.github.token</code> | object | no | — | — | A token. |
 | <code>spec.harness.adam.coder.github.token.secretRef</code> | object | yes | — | — | The Secret key that holds the token. |

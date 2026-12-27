@@ -264,6 +264,13 @@ runPods:
     tmpSize: 64Mi
     # GIT_SANDBOX_MAX_COMMANDS: git commands run at once (1 to 4096); the next waits.
     maxCommands: 64
+  # Agents of different people in one namespace: a second admission policy, which lets an agent's account make, delete and exec in the pods
+  # named `<agent>-<12 hex digits>` alone. The Role of run pods cannot say that (RBAC knows no name for `create`), so without it an agent's
+  # account may exec in every pod of its namespace. On, the operator tells each coder that name (`RUN_POD_NAME_PREFIX`), which rolls the
+  # coders once. **It needs adam-rs 0.50.0 or later: an older coder does not know the variable, so every run pod it makes is refused.** What
+  # stays open: an account may still `get`, `list` and `watch` the pods of its namespace (their specs, which hold no secret value).
+  # Needs `runPods.enabled`. Off by default, and then nothing of it is rendered or written to the operator's file.
+  ownPodsOnly: false
   # The CPU guard (draft, mining detection; the coder's `runPods.cpuGuard` of adam-rs, whose keys, defaults and bounds these are): the coder
   # looks at the CPU of each of its run pods, from the metrics API and so from outside the pod. A pod at or above `highFraction` of its CPU
   # limit (its request, with no limit) that no tool has used for `quietSecs`, for `sustainedSecs`, is flagged; with `action: stop` the run is

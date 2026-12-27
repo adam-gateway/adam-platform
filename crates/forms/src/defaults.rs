@@ -18,8 +18,8 @@
 use std::collections::BTreeMap;
 
 use aap_api::{
-    Cnpg, CnpgRef, GitAuthor, GithubMcp, PostgresStore, SecretEnv, SecretKeyRef, Security, Store,
-    Volume,
+    Cnpg, CnpgRef, ConfigMapKeyRef, GitAuthor, GithubMcp, PostgresStore, SecretEnv, SecretKeyRef,
+    Security, Store, Volume,
 };
 use k8s_openapi::api::core::v1::ResourceRequirements;
 use k8s_openapi::api::networking::v1::NetworkPolicyPeer;
@@ -261,6 +261,9 @@ pub struct SecretPattern {
 
 /// The defaults of a coder (`adam-agent` over the embedded agent). Not the GitHub App: there is one App per coder (AD-033), so its
 /// id and its private key's reference are fields of each coder.
+///
+/// The variables are here for the reason they are in [`FolderDefaults`]: a deployment that serves its agents on a signed wire
+/// sets that wire here, and a coder made from a form answers like the deployment's own. All empty by default.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CoderDefaults {
@@ -276,6 +279,17 @@ pub struct CoderDefaults {
     /// The read-only GitHub MCP server, as a sidecar. Absent: none.
     #[serde(default)]
     pub github_mcp: Option<GithubMcp>,
+    /// The certificates of the deployment's private CA (`coder.caBundle`): a key of a ConfigMap of the agents' namespace. A folder
+    /// agent gets such a file through the folder defaults' `files`. Absent: none.
+    #[serde(default)]
+    pub ca_bundle: Option<ConfigMapKeyRef>,
+    /// Literal variables of the agent container (`AgentConfig.spec.extraEnv`), as in the folder defaults: never a secret, and
+    /// `{name}` in a value is the agent's name.
+    #[serde(default)]
+    pub extra_env: BTreeMap<String, String>,
+    /// Variables whose value is a key of a Secret (`AgentConfig.spec.secretEnv`), as in the folder defaults: the reference only.
+    #[serde(default)]
+    pub secret_env: Vec<SecretEnv>,
     /// The coder's work volume (`work`, §59a). Absent: none.
     #[serde(default)]
     pub work_volume: Option<Volume>,
@@ -342,28 +356,58 @@ impl FolderDefaults {
                 "defaults.folder.files: {size} bytes, more than {FOLDER_DEFAULT_FILES_MAX_BYTES}"
             ));
         }
-        let mut seen = std::collections::BTreeSet::new();
-        for e in &self.secret_env {
-            if self.extra_env.contains_key(&e.name) {
-                out.push(format!(
-                    "defaults.folder.secretEnv[{}]: also in extraEnv; a variable has one source",
-                    e.name
-                ));
-            } else if !seen.insert(e.name.as_str()) {
-                out.push(format!(
-                    "defaults.folder.secretEnv[{}]: named more than once",
-                    e.name
-                ));
-            }
-            if e.secret_ref.name.is_empty() || e.secret_ref.key.is_empty() {
-                out.push(format!(
-                    "defaults.folder.secretEnv[{}]: names a Secret and a key",
-                    e.name
-                ));
-            }
+        out.extend(variable_problems(
+            "defaults.folder",
+            &self.extra_env,
+            &self.secret_env,
+        ));
+        out
+    }
+}
+
+impl CoderDefaults {
+    /// The mistakes of these defaults, each as one sentence. Empty when they are sound.
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = variable_problems("defaults.coder", &self.extra_env, &self.secret_env);
+        if let Some(ca) = &self.ca_bundle
+            && (ca.name.is_empty() || ca.key.is_empty())
+        {
+            out.push("defaults.coder.caBundle: names a ConfigMap and a key".to_owned());
         }
         out
     }
+}
+
+/// What is wrong with the variables of the defaults at `at`: one with two sources, or a Secret with no name or key.
+fn variable_problems(
+    at: &str,
+    extra_env: &BTreeMap<String, String>,
+    secret_env: &[SecretEnv],
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for e in secret_env {
+        let field = format!("{at}.secretEnv[{}]", e.name);
+        if extra_env.contains_key(&e.name) {
+            out.push(format!(
+                "{field}: also in extraEnv; a variable has one source"
+            ));
+        } else if !seen.insert(e.name.as_str()) {
+            out.push(format!("{field}: named more than once"));
+        }
+        if e.secret_ref.name.is_empty() || e.secret_ref.key.is_empty() {
+            out.push(format!("{field}: names a Secret and a key"));
+        }
+    }
+    out
+}
+
+/// The literal variables of the defaults for the agent `name`: `{name}` in a value is that name.
+fn named(extra_env: &BTreeMap<String, String>, name: &str) -> BTreeMap<String, String> {
+    extra_env
+        .iter()
+        .map(|(variable, value)| (variable.clone(), value.replace("{name}", name)))
+        .collect()
 }
 
 /// The defaults of an image that serves A2A itself (`harness.type: a2a`, AD-054, K11b): its own image, so
@@ -447,16 +491,15 @@ impl Defaults {
                     git_author: c.git_author.clone(),
                     allowed_repo_hosts: c.allowed_repo_hosts.clone(),
                     github_api_url: c.github_api_url.clone(),
+                    ca_bundle: c.ca_bundle.clone(),
                 };
+                deployment.extra_env = named(&c.extra_env, name);
+                deployment.secret_env.clone_from(&c.secret_env);
             }
             AgentKind::Folder => {
                 let f = &self.folder;
                 deployment.resources.clone_from(&f.resources);
-                deployment.extra_env = f
-                    .extra_env
-                    .iter()
-                    .map(|(variable, value)| (variable.clone(), value.replace("{name}", name)))
-                    .collect();
+                deployment.extra_env = named(&f.extra_env, name);
                 deployment.secret_env.clone_from(&f.secret_env);
                 deployment.folder_files.clone_from(&f.files);
             }
@@ -492,11 +535,11 @@ pub struct Deployment {
     pub github_mcp: Option<GithubMcp>,
     /// The coder's block: what is not the form's.
     pub coder: CoderDeployment,
-    /// `AgentConfig.spec.extraEnv` of a folder agent (the folder defaults'). Always empty for the other kinds: their
-    /// literal variables are in no form and no deployment part.
+    /// `AgentConfig.spec.extraEnv` of a folder agent or a coder (that kind's defaults'). Always empty for an A2A image, whose
+    /// variables are the form's.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extra_env: BTreeMap<String, String>,
-    /// `AgentConfig.spec.secretEnv` of a folder agent (the folder defaults'). Always empty for the other kinds.
+    /// `AgentConfig.spec.secretEnv` of a folder agent or a coder (that kind's defaults'). Always empty for an A2A image.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub secret_env: Vec<SecretEnv>,
     /// The files of a folder agent's folder that are the deployment's, not the form's: those at the top of the folder
@@ -508,7 +551,7 @@ pub struct Deployment {
 impl Deployment {
     /// This part as `form`'s objects hold it: **without what a shared object stands for** (an environment: the
     /// resources and the volumes; a security profile: the security; a tool universe: the `githubMcp` sidecar),
-    /// which the CRD refuses beside a reference.
+    /// which the CRD refuses beside a reference, and without the sidecar for a coder with nobody's GitHub, which the operator refuses.
     #[must_use]
     pub fn without_referenced(&self, form: &AgentForm) -> Self {
         let mut part = self.clone();
@@ -519,7 +562,7 @@ impl Deployment {
         if form.security_profile.is_some() {
             part.security = Security::default();
         }
-        if form.tool_universe.is_some() {
+        if form.tool_universe.is_some() || form.has_no_github() {
             part.github_mcp = None;
         }
         part
@@ -531,6 +574,7 @@ impl Deployment {
         (old.environment.is_some() && new.environment.is_none())
             || (old.security_profile.is_some() && new.security_profile.is_none())
             || (old.tool_universe.is_some() && new.tool_universe.is_none())
+            || (old.has_no_github() && !new.has_no_github())
     }
 
     /// What a replace of `old`, whose objects hold this part, by `new` writes. It is this part, unmoved, but for
@@ -545,7 +589,9 @@ impl Deployment {
         if old.security_profile.is_some() && new.security_profile.is_none() {
             self.security.clone_from(&fresh.security);
         }
-        if old.tool_universe.is_some() && new.tool_universe.is_none() {
+        if (old.tool_universe.is_some() && new.tool_universe.is_none())
+            || (old.has_no_github() && !new.has_no_github())
+        {
             self.github_mcp.clone_from(&fresh.github_mcp);
         }
         self.without_referenced(new)
@@ -562,4 +608,7 @@ pub struct CoderDeployment {
     pub allowed_repo_hosts: Vec<String>,
     /// `coder.githubApiUrl`.
     pub github_api_url: Option<String>,
+    /// `coder.caBundle`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ca_bundle: Option<ConfigMapKeyRef>,
 }

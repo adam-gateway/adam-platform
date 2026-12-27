@@ -33,8 +33,8 @@ mod yaml;
 
 pub use agent::{
     A2aEnvForm, A2aPushForm, A2aSettings, AgentForm, AgentKind, AgentKindForm, CardSigningForm,
-    CoderSettings, FolderSettings, GithubAppForm, ModelChoice, OauthForm, ReferencesForm,
-    SessionsForm,
+    CoderSettings, FolderSettings, GithubAccountForm, GithubAppForm, ModelChoice, OauthForm,
+    ReferencesForm, SessionsForm,
 };
 pub use defaults::{
     A2aDefaults, CnpgRefDefault, CoderDefaults, CoderDeployment, Defaults, Deployment,

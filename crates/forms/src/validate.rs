@@ -20,7 +20,8 @@ use aap_ports::{FieldError, Kind, Stored};
 use url::Url;
 
 use crate::agent::{
-    A2aEnvForm, A2aSettings, AgentForm, AgentKindForm, ModelChoice, ReferencesForm,
+    A2aEnvForm, A2aSettings, AgentForm, AgentKindForm, GithubAccountForm, GithubAppForm,
+    ModelChoice, ReferencesForm,
 };
 use crate::defaults::{Defaults, Deployment, StoreDefault};
 use crate::error::{Errors, FormError};
@@ -305,36 +306,34 @@ fn check_agent(
 
     match &form.agent {
         AgentKindForm::Coder(c) => {
-            if !has_text(&c.github.app_id) {
-                e.add("agent.github.appId", "name the GitHub App's id");
+            let app = c.github.as_ref();
+            match (app, c.github_account) {
+                (Some(app), None) => check_github_app(&mut e, app, offered),
+                (None, Some(account)) => {
+                    if account == GithubAccountForm::PersonIfConnected && form.account.is_none() {
+                        e.add(
+                            "account",
+                            "name the person whose GitHub the coder works with (`agent.githubAccount`)",
+                        );
+                    }
+                }
+                _ => e.add(
+                    "agent.github",
+                    "exactly one of github (an App) and githubAccount (none or personIfConnected)",
+                ),
             }
-            check_pick(
-                &mut e,
-                "agent.github.privateKey",
-                &c.github.private_key,
-                offered,
-            );
-            if c.github.owners.is_empty() {
-                e.add("agent.github.owners", "name at least one GitHub owner");
-            }
-            let mut seen = BTreeSet::new();
-            for (i, owner) in c.github.owners.iter().enumerate() {
-                let field = format!("agent.github.owners[{i}]");
-                if owner == "*" {
+            for path in c.files.keys() {
+                if path != "instructions.md" && !path.starts_with("skills/") {
                     e.add(
-                        field,
-                        "`*` (every account the App is installed on) is not allowed",
+                        format!("agent.files[{path}]"),
+                        "is not something a person adds to a coder: `instructions.md` and what is in `skills/` are",
                     );
-                } else if !is_github_login(owner) {
-                    e.add(field, "is a GitHub login: 1 to 39 letters, digits and `-`");
-                } else if !seen.insert(owner) {
-                    e.add(field, "is in the list twice");
                 }
             }
             let mut seen = BTreeSet::new();
             for (i, owner) in c.create_repo_owners.iter().enumerate() {
                 let field = format!("agent.createRepoOwners[{i}]");
-                if !c.github.owners.contains(owner) {
+                if !app.is_some_and(|app| app.owners.contains(owner)) {
                     e.add(field, "is not one of the owners");
                 } else if !seen.insert(owner) {
                     e.add(field, "is in the list twice");
@@ -453,6 +452,31 @@ fn check_agent(
         }
     }
     e
+}
+
+/// The App of a coder's form: its id, its key and the owners it acts on.
+fn check_github_app(e: &mut Errors, app: &GithubAppForm, offered: &OfferedKeys) {
+    if !has_text(&app.app_id) {
+        e.add("agent.github.appId", "name the GitHub App's id");
+    }
+    check_pick(e, "agent.github.privateKey", &app.private_key, offered);
+    if app.owners.is_empty() {
+        e.add("agent.github.owners", "name at least one GitHub owner");
+    }
+    let mut seen = BTreeSet::new();
+    for (i, owner) in app.owners.iter().enumerate() {
+        let field = format!("agent.github.owners[{i}]");
+        if owner == "*" {
+            e.add(
+                field,
+                "`*` (every account the App is installed on) is not allowed",
+            );
+        } else if !is_github_login(owner) {
+            e.add(field, "is a GitHub login: 1 to 39 letters, digits and `-`");
+        } else if !seen.insert(owner) {
+            e.add(field, "is in the list twice");
+        }
+    }
 }
 
 /// The shared objects a form names: each a name, never beside the inline form of the same thing (the CRDs' CEL
@@ -747,6 +771,12 @@ fn config_field(form: &AgentForm, path: &str) -> String {
             "agent.github.privateKey",
         ),
         ("spec.harness.adam.coder.github", "agent.github"),
+        ("spec.harness.adam.coder.additions.files", "agent.files"),
+        ("spec.harness.adam.coder.additions", "agent.files"),
+        (
+            "spec.harness.adam.coder.caBundle",
+            "deployment.coder.caBundle",
+        ),
         (
             "spec.harness.adam.coder.createRepoOwners",
             "agent.createRepoOwners",
@@ -1412,6 +1442,7 @@ impl Defaults {
                 "maxAgentsPerOwner is at least 1: absent is no limit, and 0 would refuse every owned agent".to_owned(),
             );
         }
+        problems.extend(self.coder.problems());
         problems.extend(self.folder.problems());
         if let StoreDefault::SecretRef(p) = &self.store
             && !p.name.contains("{name}")
@@ -1463,11 +1494,13 @@ impl Defaults {
         };
         let mut forms = vec![
             sample(AgentKindForm::Coder(CoderSettings {
-                github: GithubAppForm {
+                github: Some(GithubAppForm {
                     app_id: "Iv1.sample".to_owned(),
                     private_key: SecretPick::new("sample-github-app", "private-key.pem"),
                     owners: vec!["sample".to_owned()],
-                },
+                }),
+                github_account: None,
+                files: Default::default(),
                 create_repo_owners: Vec::new(),
                 workers: None,
                 pr_draft: None,

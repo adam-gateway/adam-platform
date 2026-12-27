@@ -602,13 +602,19 @@ the CIDRs, a toleration or an egress rule, which the operator checks at start an
 {{- if and (not .Values.runPods.enabled) (kindIs "map" .Values.runPods.cpuGuard) .Values.runPods.cpuGuard.enabled -}}
 {{- fail "runPods.cpuGuard.enabled needs runPods.enabled: the guard looks at run pods, and with them off there is nothing to look at" -}}
 {{- end -}}
+{{- if not (kindIs "bool" .Values.runPods.ownPodsOnly) -}}
+{{- fail "runPods.ownPodsOnly must be true or false" -}}
+{{- end -}}
+{{- if and (not .Values.runPods.enabled) .Values.runPods.ownPodsOnly -}}
+{{- fail "runPods.ownPodsOnly needs runPods.enabled: with run pods off no agent's account may make, delete or exec in a pod" -}}
+{{- end -}}
 {{- if .Values.runPods.enabled -}}
 {{- $r := .Values.runPods -}}
 {{- $quantity := `^([0-9]+\.?[0-9]*|\.[0-9]+)(Ki|Mi|Gi|Ti|Pi|Ei|n|u|m|k|M|G|T|P|E|[eE][+-]?[0-9]+)?$` -}}
 {{- $label := `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` -}}
 {{- range $k, $v := $r -}}
-{{- if not (has $k (list "enabled" "image" "container" "cargoBuildJobs" "extraEnv" "priorityClassName" "runtimeClassName" "quota" "idleSecs" "readyTimeoutSecs" "waitSecs" "nodeSelector" "nodeType" "tolerations" "nodeAffinity" "extraAllowedImages" "repositoryImages" "networkPolicy" "egressProxy" "gitSandbox" "cpuGuard")) -}}
-{{- fail (printf "runPods.%s is not a setting: enabled, image, container, cargoBuildJobs, extraEnv, priorityClassName, runtimeClassName, quota, idleSecs, readyTimeoutSecs, waitSecs, nodeSelector, nodeType, tolerations, nodeAffinity, extraAllowedImages, repositoryImages, networkPolicy, egressProxy, gitSandbox or cpuGuard (the operator refuses an unknown key at start)" $k) -}}
+{{- if not (has $k (list "enabled" "image" "container" "cargoBuildJobs" "extraEnv" "priorityClassName" "runtimeClassName" "quota" "idleSecs" "readyTimeoutSecs" "waitSecs" "nodeSelector" "nodeType" "tolerations" "nodeAffinity" "extraAllowedImages" "repositoryImages" "networkPolicy" "egressProxy" "gitSandbox" "cpuGuard" "ownPodsOnly")) -}}
+{{- fail (printf "runPods.%s is not a setting: enabled, image, container, cargoBuildJobs, extraEnv, priorityClassName, runtimeClassName, quota, idleSecs, readyTimeoutSecs, waitSecs, nodeSelector, nodeType, tolerations, nodeAffinity, extraAllowedImages, repositoryImages, networkPolicy, egressProxy, gitSandbox, cpuGuard or ownPodsOnly (the operator refuses an unknown key at start)" $k) -}}
 {{- end -}}
 {{- end -}}
 {{- range $k := list "image" "quota" "networkPolicy" "egressProxy" "gitSandbox" "extraEnv" "nodeSelector" "nodeType" "repositoryImages" "cpuGuard" -}}

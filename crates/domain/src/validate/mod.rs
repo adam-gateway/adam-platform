@@ -106,7 +106,7 @@ pub(crate) fn check_all(
         crate::resolve::model_profiles(&read.config, &read.origins, externals).is_some();
     check_config(&mut v, &read.config, &read.origins, profiles_owned);
     check_reasoning(&mut v, &read.config, &read.origins, externals);
-    check_run_pods_offered(&mut v, &read.config, externals);
+    check_run_pods_offered(&mut v, service, &read.config, externals);
     check_security_images(&mut v, &read.config, &read.origins, externals);
     check_deployment_limits(&mut v, service, &read.config, externals);
     name_tool_universe(&mut v, &read.origins);

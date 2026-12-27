@@ -262,8 +262,17 @@ pub enum AgentKindForm {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CoderSettings {
-    /// The GitHub App, one per coder (AD-033).
-    pub github: GithubAppForm,
+    /// The GitHub App of this coder alone (AD-033). Exactly one of this and [`github_account`](Self::github_account).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub github: Option<GithubAppForm>,
+    /// Whose GitHub the coder works with when the form names no App. It names nobody and no key, so a form with it needs no
+    /// `platform:secrets.pick`. Exactly one of this and [`github`](Self::github).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub github_account: Option<GithubAccountForm>,
+    /// What the person who makes the coder asks of it (`coder.additions.files`): an `instructions.md` and, if they have some,
+    /// `skills/`, as a folder agent's `files`. adam adds them to the coder's own. Empty: the coder as it is, and absent on the wire.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub files: BTreeMap<String, String>,
     /// Owners who may get new repositories (`coder.createRepoOwners`): a subset of the owners. Default none.
     #[serde(default)]
     pub create_repo_owners: Vec<String>,
@@ -318,6 +327,16 @@ pub enum ReferencesForm {
         /// The Secret key.
         secret: SecretPick,
     },
+}
+
+/// Whose GitHub a coder works with, for a coder whose form names no App.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GithubAccountForm {
+    /// Nobody's (`github.none`): public repositories only, and no pull request.
+    None,
+    /// The App of the agent's person once they have one, and nobody's until then (`github.identity.optional`).
+    PersonIfConnected,
 }
 
 /// The GitHub App of a coder: its id, its private key as an offered secret key, and the owners it acts on.
@@ -412,13 +431,22 @@ impl AgentForm {
         }
     }
 
+    /// Whether this is a coder that works with nobody's GitHub, so that a server that reads GitHub has nothing to give it.
+    pub fn has_no_github(&self) -> bool {
+        matches!(&self.agent, AgentKindForm::Coder(c) if c.github_account == Some(GithubAccountForm::None))
+    }
+
     /// The secret keys the form names, each with the form field that names it. **A write whose body names
     /// one needs `platform:secrets.pick` besides the write's own permission** (AD-032, §60a): the router
     /// asks [`names_a_secret`](Self::names_a_secret).
     pub fn secret_picks(&self) -> Vec<(String, &SecretPick)> {
         let mut picks = match &self.agent {
             AgentKindForm::Coder(c) => {
-                let mut picks = vec![("agent.github.privateKey".to_owned(), &c.github.private_key)];
+                let mut picks: Vec<_> = c
+                    .github
+                    .iter()
+                    .map(|app| ("agent.github.privateKey".to_owned(), &app.private_key))
+                    .collect();
                 if let Some(ReferencesForm::Secret { secret }) = &c.references {
                     picks.push(("agent.references.secret".to_owned(), secret));
                 }

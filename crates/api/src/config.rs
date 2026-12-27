@@ -418,6 +418,13 @@ pub struct Coder {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub references: Option<ReferencesFile>,
 
+    /// What the person who made this coder asks of it: a folder with an `instructions.md` and, if they have some, `skills/`, as a
+    /// folder agent's. adam **adds** both to the coder's own (`ADAM_AGENT_ADDITIONS_DIR`, adam-rs 0.50.0 or later): the coder's words
+    /// come first and stay, and a skill the coder already has stays the coder's. Nothing else of the folder is used. Absent: the coder
+    /// as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub additions: Option<Folder>,
+
     /// The certificates of the deployment's private CA, a PEM file: a key of a ConfigMap of the same namespace, mounted read-only
     /// at `/etc/adam/ca/<key>` in every process of the coder. A folder agent carries such a file in its folder; the coder has
     /// none. It sets no variable: name the path where it is needed, `extraEnv` `MCP_CA_FILE` (the tool servers) and

@@ -64,6 +64,9 @@ pub mod env {
     pub const ADAM_REFERENCES_FILE: &str = "ADAM_REFERENCES_FILE";
     /// The agent folder (`adam-agent`).
     pub const ADAM_AGENT_DIR: &str = "ADAM_AGENT_DIR";
+    /// The folder whose instructions and skills adam adds to the coder's own (adam-rs#1125, *verified 2026-12-27*:
+    /// `crates/adam-coder/src/files.rs`).
+    pub const ADAM_AGENT_ADDITIONS_DIR: &str = "ADAM_AGENT_ADDITIONS_DIR";
     /// Where the GitHub MCP sidecar is.
     pub const GITHUB_MCP_URL: &str = "GITHUB_MCP_URL";
     /// Hosts repositories may live on, comma-joined.
@@ -201,6 +204,7 @@ pub mod env {
         ADAM_EXTRA_MCP_FILE,
         ADAM_REFERENCES_FILE,
         ADAM_AGENT_DIR,
+        ADAM_AGENT_ADDITIONS_DIR,
         GITHUB_MCP_URL,
         ALLOWED_REPO_HOSTS,
         GITHUB_API_URL,
@@ -479,6 +483,11 @@ pub mod run_pods {
     pub const RUN_POD_INSTANCE: &str = "RUN_POD_INSTANCE";
     /// The template container the commands run in.
     pub const RUN_POD_CONTAINER: &str = "RUN_POD_CONTAINER";
+    /// What the names of an agent's run pods start with (adam-rs#1125, *verified 2026-12-27*:
+    /// `crates/adam-env-kubernetes/src/names.rs`): `<prefix>-<12 hex digits>`.
+    pub const RUN_POD_NAME_PREFIX: &str = "RUN_POD_NAME_PREFIX";
+    /// The longest prefix adam accepts: with the `-` and the hash the name is a DNS label.
+    pub const RUN_POD_NAME_PREFIX_MAX: usize = 50;
     /// How long a pod may take to be ready.
     pub const RUN_POD_READY_TIMEOUT_SECS: &str = "RUN_POD_READY_TIMEOUT_SECS";
     /// Idle time before a pod is deleted.
@@ -520,6 +529,7 @@ pub mod run_pods {
         RUN_POD_NAMESPACE,
         RUN_POD_INSTANCE,
         RUN_POD_CONTAINER,
+        RUN_POD_NAME_PREFIX,
         RUN_POD_READY_TIMEOUT_SECS,
         RUN_POD_IDLE_SECS,
         RUN_POD_WAIT_SECS,

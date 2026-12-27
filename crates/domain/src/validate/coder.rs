@@ -10,8 +10,7 @@ use crate::syntax::{
     is_dns_label, is_mount_path, is_relative_file_path, parse_http_url, paths_overlap, shown_url,
 };
 
-pub(super) fn check_folder(v: &mut Issues, folder: &aap_api::Folder) {
-    let me = "AgentConfig";
+pub(super) fn check_folder(v: &mut Issues, at: &str, folder: &aap_api::Folder) {
     match (&folder.files, &folder.config_map_ref) {
         (Some(files), None) => {
             let mut size = 0usize;
@@ -19,14 +18,14 @@ pub(super) fn check_folder(v: &mut Issues, folder: &aap_api::Folder) {
                 size += path.len() + content.len();
                 if !is_relative_file_path(path) {
                     v.add(
-                        format!("{me} spec.harness.adam.agent.folder.files[{path}]"),
+                        format!("{at}.files[{path}]"),
                         "not a relative path inside the folder (no leading `/`, no `.` or `..`, no empty segment)",
                     );
                 }
             }
             if size > contract::FOLDER_LIMIT_BYTES {
                 v.add(
-                    format!("{me} spec.harness.adam.agent.folder.files"),
+                    format!("{at}.files"),
                     format!("{size} bytes: a ConfigMap holds 1 MiB, which is the folder's size limit in v0 (use configMapRef with a ConfigMap you manage, or a smaller folder)"),
                 );
             }
@@ -37,23 +36,17 @@ pub(super) fn check_folder(v: &mut Issues, folder: &aap_api::Folder) {
             });
             if !has_instructions {
                 v.add(
-                    format!("{me} spec.harness.adam.agent.folder.files"),
+                    format!("{at}.files"),
                     "no instructions.md: adam-agent finds an agent by its instructions (verified 2026-10-05, docs/authoring.md at 0391809, \"Discovery rules\")",
                 );
             }
         }
         (None, Some(r)) => {
             if r.name.trim().is_empty() {
-                v.add(
-                    format!("{me} spec.harness.adam.agent.folder.configMapRef.name"),
-                    "the name is empty",
-                );
+                v.add(format!("{at}.configMapRef.name"), "the name is empty");
             }
         }
-        _ => v.add(
-            format!("{me} spec.harness.adam.agent.folder"),
-            "exactly one of files and configMapRef",
-        ),
+        _ => v.add(at, "exactly one of files and configMapRef"),
     }
 }
 
@@ -166,6 +159,10 @@ pub(super) fn check_coder(v: &mut Issues, cfg: &AgentConfig, coder: &aap_api::Co
     // key is a file name and the object a name. The content is adam's to refuse at start (exit 78), and is never read here.
     if let Some(references) = &coder.references {
         check_references(v, &format!("{me} {base}.references"), references);
+    }
+
+    if let Some(additions) = &coder.additions {
+        check_folder(v, &format!("{me} {base}.additions"), additions);
     }
 
     if let Some(ca) = &coder.ca_bundle {
