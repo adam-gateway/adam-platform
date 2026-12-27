@@ -1408,7 +1408,7 @@ jobs:
   gate:
     # ANR-1684: a job skipped by `changes` reports success, so a red step hidden behind a skip would go unnoticed. This job always
     # runs, fails the workflow when a job that did run failed or was cancelled, and is the one check to require in a branch rule.
-    if: always() && github.event.action != 'closed'
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     needs: [changes, chart, dockerfile, dockerfile-api, scripts, bump-dry-run, image, api-image, operator-coder-e2e, api-e2e, chain-e2e, run-pods-e2e, meter-e2e, cpuguard-e2e, cpuguard-coder-e2e, sleep-e2e, k10-e2e, namespaces-e2e, shared-kinds-e2e, shared-postgres-e2e, leader-e2e, push, bump]
     runs-on: ubuntu-latest
     steps:

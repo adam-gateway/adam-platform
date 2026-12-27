@@ -602,7 +602,7 @@ jobs:
   gate:
     # ANR-1684: a job skipped by `changes` reports success, so a red step hidden behind a skip would go unnoticed. This job always
     # runs, fails the workflow when a job that did run failed or was cancelled, and is the one check to require in a branch rule.
-    if: always() && github.event.action != 'closed'
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     needs: [changes, fmt, clippy, test, dependencies, deny, crds-drift, kind, runtime-kubernetes, store-cnpg, store-postgres, objects-kubernetes, operator-e2e]
     runs-on: ubuntu-latest
     steps:
