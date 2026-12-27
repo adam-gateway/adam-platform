@@ -5,6 +5,7 @@ name: Docs site
 # A pull request builds the site and uploads the artifact (that is its proof) but never deploys.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths: ["docs/**", "deploy/crds/**", "bin/cli/README.md", "bin/cli/docs/**", ".github/workflows/docs-site.yml"]
   push:
     branches: [main]
@@ -14,13 +15,16 @@ on:
 permissions:
   contents: read
 
+# A pull request's group is its number, not its ref: once merged, `github.ref` is main. The run its closing starts skips every job
+# and takes the group, so GitHub cancels what is still queued or running at once, with no runner.
 concurrency:
-  group: pages-${{ github.ref }}
+  group: pages-${{ github.event.pull_request.number || github.ref }}
   # a running deploy on main is never cancelled; a superseded pull request build is
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

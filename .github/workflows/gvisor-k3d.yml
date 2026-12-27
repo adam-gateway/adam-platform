@@ -11,6 +11,7 @@ name: gVisor in k3d
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - "deploy/operator/tests/e2e/gvisor-k3d*"
       - ".github/workflows/gvisor-k3d.yml"
@@ -25,8 +26,10 @@ on:
 permissions:
   contents: read
 
+# A pull request's group is its number, not its ref: once merged, `github.ref` is main. The run its closing starts skips every job
+# and takes the group, so GitHub cancels what is still queued or running at once, with no runner.
 concurrency:
-  group: gvisor-k3d-${{ github.ref }}
+  group: gvisor-k3d-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -42,7 +45,7 @@ env:
 jobs:
   gvisor-k3d:
     # ANR-1206: the release pull request only moves version strings and main's own push run already tested this code; skipped here to spare the shared runner queue (a skipped job satisfies a required check).
-    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') }}
+    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && github.event.action != 'closed' }}
     name: gvisor-k3d
     runs-on: ubuntu-latest
     timeout-minutes: 60

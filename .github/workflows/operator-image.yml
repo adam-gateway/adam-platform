@@ -143,6 +143,7 @@ name: Operator and API images
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - "crates/**"
       - "bin/**"
@@ -203,8 +204,10 @@ env:
 # of merges can replace the release commit's run, and release.yml waits for the images that run pushes (ANR-1196, AD-070 amended
 # 2026-11-27; the same fix as vymalo/another-adam-rs#493). Every merge getting a group of its own would run the end-to-ends of each
 # one in parallel. A tag's commit is reached by its main push, or by a dispatch on the tag (which pushes the images, see `push`).
+# A pull request's group is its number, not its ref: once merged, `github.ref` is main. The run its closing starts skips every job
+# and takes the group, so GitHub cancels what is still queued or running at once, with no runner.
 concurrency:
-  group: "operator-image-${{ github.event_name == 'pull_request' && github.ref || (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || startsWith(github.event.head_commit.message, 'chore: release')) && github.sha || github.ref }}"
+  group: "operator-image-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || startsWith(github.event.head_commit.message, 'chore: release')) && github.sha || github.ref }}"
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -212,6 +215,7 @@ permissions:
 
 jobs:
   changes:
+    if: github.event.action != 'closed'
     # ANR-1684: one cheap job decides which of the heavy jobs below run; the logic lives once, in .github/workflows/changes.yml.
     # It fails open (a workflow or shared build config change turns every area on), and on a push to main it turns everything on so
     # a merged commit still builds its images and runs its end-to-ends.
@@ -1404,7 +1408,7 @@ jobs:
   gate:
     # ANR-1684: a job skipped by `changes` reports success, so a red step hidden behind a skip would go unnoticed. This job always
     # runs, fails the workflow when a job that did run failed or was cancelled, and is the one check to require in a branch rule.
-    if: always()
+    if: always() && github.event.action != 'closed'
     needs: [changes, chart, dockerfile, dockerfile-api, scripts, bump-dry-run, image, api-image, operator-coder-e2e, api-e2e, chain-e2e, run-pods-e2e, meter-e2e, cpuguard-e2e, cpuguard-coder-e2e, sleep-e2e, k10-e2e, namespaces-e2e, shared-kinds-e2e, shared-postgres-e2e, leader-e2e, push, bump]
     runs-on: ubuntu-latest
     steps:

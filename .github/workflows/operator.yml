@@ -31,6 +31,7 @@ name: Operator
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - "crates/**"
       - "bin/**"
@@ -59,8 +60,10 @@ on:
 permissions:
   contents: read
 
+# A pull request's group is its number, not its ref: once merged, `github.ref` is main. The run its closing starts skips every job
+# and takes the group, so GitHub cancels what is still queued or running at once, with no runner.
 concurrency:
-  group: operator-${{ github.ref }}
+  group: operator-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -71,6 +74,7 @@ env:
 
 jobs:
   changes:
+    if: github.event.action != 'closed'
     # ANR-1684: one cheap job decides which of the heavy jobs below run; the logic lives once, in .github/workflows/changes.yml.
     # It fails open (a workflow or shared build config change turns every area on), and on a push to main it turns everything on so
     # a merged commit still builds its images and runs its end-to-ends.
@@ -598,7 +602,7 @@ jobs:
   gate:
     # ANR-1684: a job skipped by `changes` reports success, so a red step hidden behind a skip would go unnoticed. This job always
     # runs, fails the workflow when a job that did run failed or was cancelled, and is the one check to require in a branch rule.
-    if: always()
+    if: always() && github.event.action != 'closed'
     needs: [changes, fmt, clippy, test, dependencies, deny, crds-drift, kind, runtime-kubernetes, store-cnpg, store-postgres, objects-kubernetes, operator-e2e]
     runs-on: ubuntu-latest
     steps:
