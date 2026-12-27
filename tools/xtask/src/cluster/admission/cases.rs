@@ -14,7 +14,8 @@ const NOT_ROOT: &str = "a run pod does not run as root";
 const OWN_NAMESPACES: &str = "a run pod uses its own network, PID and IPC namespaces";
 const LIMITS: &str =
     "a run pod sets limits.memory, limits.cpu and limits.ephemeral-storage on every container";
-const NODE_TYPES: &str = "a run pod is pinned to the node types";
+pub const NODE_TYPES: &str = "a run pod is pinned to the node types";
+pub const OWN_PODS: &str = "an agent makes, deletes and execs in its own run pods alone";
 
 pub enum Want {
     Allowed,
@@ -108,6 +109,7 @@ pub fn host_path(pod: &mut Value) {
 
 pub fn all(params: &Params) -> Vec<Case> {
     let mut cases = vec![allowed("the pod of the template", |_| {})];
+    cases.extend(own_pods(params));
     cases.extend(labels(params));
     cases.extend(runtime_class(params));
     cases.extend(images());
@@ -118,6 +120,25 @@ pub fn all(params: &Params) -> Vec<Case> {
     cases.extend(node_types(params));
     cases.extend(repository_images(params));
     cases
+}
+
+/// With `runPods.ownPodsOnly` the pod is named after the agent: the pod of the template is, and each of these is not.
+fn own_pods(params: &Params) -> Vec<Case> {
+    if !params.own_pods_only {
+        return Vec::new();
+    }
+    let agent = params.account.rsplit(':').next().unwrap_or_default();
+    [
+        ("another agent's run pod", "other-0123456789ab".to_owned()),
+        (
+            "the run pod of an agent whose name begins with this one's",
+            format!("{agent}-b-0123456789ab"),
+        ),
+        ("a pod with no hash in its name", format!("{agent}-probe")),
+    ]
+    .into_iter()
+    .map(|(name, pod)| denied(name, OWN_PODS, set("/metadata/name", json!(pod))))
+    .collect()
 }
 
 /// What the coder sets, and the policy and the quota's class select by.
@@ -587,6 +608,7 @@ mod tests {
             runtime_class: None,
             node_types: node_types.map(|(key, value)| (key.into(), vec![value.into()])),
             node_rule,
+            own_pods_only: true,
             prefixes: prefixes.iter().map(|p| (*p).into()).collect(),
         }
     }
@@ -629,7 +651,7 @@ mod tests {
             seen.push(case.name);
         }
         // run-pods-e2e asks for 40 at least.
-        assert_eq!(seen.len(), 57);
+        assert_eq!(seen.len(), 60);
     }
 
     #[test]

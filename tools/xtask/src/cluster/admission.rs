@@ -33,6 +33,8 @@ struct Params {
     node_types: Option<(String, Vec<String>)>,
     /// Whether the policy has a rule on node types: it does exactly when the chart names some.
     node_rule: bool,
+    /// Whether the chart keeps every agent to the pods named after itself (`runPods.ownPodsOnly`).
+    own_pods_only: bool,
     /// The image prefixes the run container may use, from the coder's own environment.
     prefixes: Vec<String>,
 }
@@ -63,6 +65,7 @@ impl Params {
             node_types: value("nodeTypeKey")
                 .map(|key| (key.into(), lines(value("nodeTypeAdmitted").unwrap_or("")))),
             node_rule: false,
+            own_pods_only: false,
             prefixes: Vec::new(),
         })
     }
@@ -74,7 +77,7 @@ fn build(template: &str, namespace: &str, service: &str, params: &Params) -> Res
     let mut pod: Value =
         serde_json::from_str(template).context("the template is not a Pod in JSON")?;
     let metadata = &mut pod["metadata"];
-    metadata["name"] = json!("rp-admission-probe");
+    metadata["name"] = json!(format!("{service}-0123456789ab"));
     metadata["namespace"] = json!(namespace);
     metadata["labels"]["app.kubernetes.io/managed-by"] = json!(params.managed_by);
     metadata["labels"]["app.kubernetes.io/instance"] = json!(service);
@@ -95,11 +98,10 @@ fn build(template: &str, namespace: &str, service: &str, params: &Params) -> Res
     Ok(pod)
 }
 
-/// Whether the policy in the cluster has the rule on node types.
-fn has_node_rule() -> Result<bool> {
+/// Whether an admission policy in the cluster says `rule`.
+fn has_rule(rule: &str) -> Result<bool> {
     let policies =
         find(&["validatingadmissionpolicy"])?.context("the admission policies cannot be read")?;
-    let rule = "a run pod is pinned to the node types";
     Ok(policies["items"]
         .as_array()
         .into_iter()
@@ -199,7 +201,8 @@ pub fn run(namespace: &str, service: &str) -> Result<()> {
         )
     })?;
     let mut params = Params::read(&guard)?;
-    params.node_rule = has_node_rule()?;
+    params.node_rule = has_rule(cases::NODE_TYPES)?;
+    params.own_pods_only = has_rule(cases::OWN_PODS)?;
     if let Some(workloads) = find(&["-n", namespace, "statefulset,deployment"])? {
         params.prefixes = prefixes(&workloads, service);
     }
@@ -290,6 +293,7 @@ mod tests {
         let params = Params::read(&guard()).unwrap();
         let template = r#"{"metadata": {"labels": {"kept": "1"}}, "spec": {"containers": [{"volumeMounts": [{"name": "work"}, {"name": "tmp"}]}]}}"#;
         let pod = build(template, "n", "s", &params).unwrap();
+        assert_eq!(pod["metadata"]["name"], "s-0123456789ab");
         assert_eq!(pod["metadata"]["labels"]["kept"], "1");
         assert_eq!(
             pod["metadata"]["labels"]["adam.vymalo.com/run"],
