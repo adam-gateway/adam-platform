@@ -605,14 +605,14 @@ async fn a_flow_is_finished_only_for_the_person_who_began_it() {
     let start = w.flow.start("alice", AppScope::Person, None).unwrap();
     let refused = w
         .flow
-        .complete_for("mallory", "good", &start.state)
+        .complete_for("mallory", &AppScope::Person, "good", &start.state)
         .await
         .unwrap_err();
     assert!(matches!(refused, FlowError::BadState));
     assert_eq!(w.hits.load(Ordering::SeqCst), 0, "GitHub was not asked");
     let done = w
         .flow
-        .complete_for("alice", "good", &start.state)
+        .complete_for("alice", &AppScope::Person, "good", &start.state)
         .await
         .unwrap();
     assert_eq!(done.record.person, "alice");

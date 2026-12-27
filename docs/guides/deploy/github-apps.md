@@ -66,10 +66,10 @@ Set `returnUrl` to a page of the app the person uses. GitHub then sends the brow
 
 | Route on the workload listener | Does |
 |---|---|
-| `POST /v1/github-apps/flows` `{person, org?}` | starts: `{manifest, postUrl}` |
-| `POST /v1/github-apps/flows/complete` `{person, code, state}` | finishes. A `state` that another person's flow made is refused |
-| `GET /v1/github-apps/of?person=` | the App and its install page, or `404` |
-| `DELETE /v1/github-apps/of?person=` | removes the keys and forgets the App. The person deletes the App itself on GitHub |
+| `POST /v1/github-apps/flows` `{person, kombi?, org?}` | starts: `{manifest, postUrl}` |
+| `POST /v1/github-apps/flows/complete` `{person, kombi?, code, state}` | finishes. A `state` that another person's flow made, or one of another scope, is refused |
+| `GET /v1/github-apps/of?person=&kombi=` | the App and its install page, or `404` |
+| `DELETE /v1/github-apps/of?person=&kombi=` | removes the keys and forgets the App. The person deletes the App itself on GitHub |
 
 The `person` is the account of their agents (`spec.account`). No public address of the Platform API is needed.
 

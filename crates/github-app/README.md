@@ -16,7 +16,7 @@ which App belongs to whom. The agent then commits and opens pull requests as `<s
 `scope` is the person's choice: `person` (one App for every Kombi of theirs) or `kombi` (one App for that
 Kombi). `resolve` gives a Kombi its own App if it has one, else the person's.
 
-`GithubAppFlow::complete_for` finishes a flow for a person the caller has signed in, and refuses the `state` of another person's flow. `forget` drops the record of an App. The API serves both to the orchestrator on the workload listener (`/v1/github-apps/...`, `bin/api`). With `FlowConfig::return_url` GitHub sends the browser to a page of the person's client, after the App is made and after it is installed. `FlowConfig::app_label` is the public word in the App's name.
+`GithubAppFlow::complete_for` finishes a flow for a person the caller has signed in, and refuses the `state` of another person's flow or of another scope. `forget` drops the record of an App. The API serves both to the orchestrator on the workload listener (`/v1/github-apps/...`, `bin/api`). With `FlowConfig::return_url` GitHub sends the browser to a page of the person's client, after the App is made and after it is installed. `FlowConfig::app_label` is the public word in the App's name.
 
 ## Seams
 
