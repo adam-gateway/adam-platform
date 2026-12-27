@@ -62,7 +62,7 @@ reference: [`operator.yml`](.github/workflows/operator.yml) and [`operator-image
 
 To spare the shared runner queue, the release-please pull request (head branch `release-please--*`) skips every job of `operator.yml`, `operator-image.yml` and `gvisor-k3d.yml` except the `scripts` job. That job holds `cargo xtask check release-version` and a `cargo metadata --locked` check of the lock file. The pull request only moves versions, and main's push run already tested the code.
 
-The skip applies only to a pull request that the release App, `vaam-apps[bot]`, opened from a branch of this repository. **That App must also have triggered the run.** A fork's pull request runs every job. So does a person's branch that only borrows the name, and a person's push to the App's own branch. `governance.yml` cancels its older run for the same pull request.
+The skip applies only to a pull request that the release App, `vaam-apps[bot]`, opened from a branch of this repository. **That App must also have triggered the run.** A fork's pull request runs every job. So does a person's branch that only borrows the name, and a person's push to the App's own branch. `governance.yml` cancels its older run for the same pull request. When a pull request closes or merges, every workflow stops the runs it still has.
 
 ## Conventions
 
