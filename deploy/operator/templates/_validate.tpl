@@ -1110,8 +1110,18 @@ for each tested shape (cargo xtask chart api-shapes) to find such a value before
 {{- /* The configuration file: the keys the chart owns, and the ones the binary requires. */ -}}
 {{- $c := $api.config -}}
 {{- range $k, $v := $c -}}
-{{- if not (has $k (list "oidc" "auth" "cors" "defaults")) -}}
-{{- fail (printf "api.config.%s is not a setting of the chart: oidc, auth, cors or defaults (listen, healthListen and metricsListen are api.port, api.healthPort and api.metrics.port)" $k) -}}
+{{- if not (has $k (list "oidc" "auth" "cors" "defaults" "githubApp")) -}}
+{{- fail (printf "api.config.%s is not a setting of the chart: oidc, auth, cors, defaults or githubApp (listen, healthListen and metricsListen are api.port, api.healthPort and api.metrics.port)" $k) -}}
+{{- end -}}
+{{- end -}}
+{{- /* The GitHub App flow (ADR 0131): the binary reads the section, the chart gives the rights. A section without its right would fail at the
+first person who connects, not at start. */ -}}
+{{- with $c.githubApp -}}
+{{- if not $api.githubApp.registry -}}
+{{- fail "api.config.githubApp needs api.githubApp.registry: true, the right to keep the record of each App" -}}
+{{- end -}}
+{{- if and .keyCopies (not $api.githubApp.keyCopies) -}}
+{{- fail "api.config.githubApp.keyCopies needs api.githubApp.keyCopies: true, the right to make the ExternalSecrets" -}}
 {{- end -}}
 {{- end -}}
 {{- $oidc := default (dict) $c.oidc -}}

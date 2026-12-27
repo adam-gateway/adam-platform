@@ -71,6 +71,10 @@ api.port and api.healthPort, which the probes and the Service use) and `defaults
 {{- if $c.auth -}}
 {{- $_ := set $cfg "auth" $c.auth -}}
 {{- end -}}
+{{- /* The GitHub App flow (ADR 0131): the section as given, only when there is one. */ -}}
+{{- if $c.githubApp -}}
+{{- $_ := set $cfg "githubApp" $c.githubApp -}}
+{{- end -}}
 {{- /* Only when the metrics port is exposed: otherwise the file is what it was and the binary's default (9090) stands. */ -}}
 {{- if include "aap.api.metricsExposed" . -}}
 {{- $_ := set $cfg "metricsListen" (printf "0.0.0.0:%d" (int .Values.api.metrics.port)) -}}

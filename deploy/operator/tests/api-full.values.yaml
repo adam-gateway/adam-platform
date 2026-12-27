@@ -31,6 +31,25 @@ api:
         - http://[::1]:3000
         - tauri://localhost
         - http://tauri.localhost
+    # Every key of the binary's `githubApp` (bin/api/config.example.yaml).
+    githubApp:
+      publicUrl: https://api.agents.example.com
+      returnUrl: https://app.example.com/settings/github
+      appLabel: coder
+      hooksUrl: https://hooks.example.com
+      githubUrl: https://github.example.com
+      githubApiUrl: https://api.github.example.com
+      namespace: agents
+      stateKeyFile: /etc/aap-api-ca/state-key
+      openbao:
+        addr: https://openbao.example.com:8200
+        mount: github
+        caFile: /etc/aap-api-ca/ca-bundle.crt
+        kubernetes:
+          role: github-apps-writer
+      keyCopies:
+        namespaces: [agents]
+        store: { kind: ClusterSecretStore, name: github-apps }
     # Every key of aap_forms::Defaults (bin/api/config.example.yaml), with other values than the example's.
     defaults:
       namespace: agents
@@ -86,6 +105,9 @@ api:
             cpu: 200m
             memory: 512Mi
       allowedImageRegistries: [ghcr.io, registry.example.com:5000, localhost:5000]
+  githubApp:
+    registry: true
+    keyCopies: true
   serviceAccount:
     create: true
     name: dashboard-api

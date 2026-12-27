@@ -125,9 +125,35 @@ pub const CASES: &[Case] = &[
         &["api.config.oidc.rolesClam=x"],
     ),
     refused(
-        "a key of api.config that is not oidc, cors or defaults is refused (listen is api.port)",
+        "a key of api.config that is not one of the chart's is refused (listen is api.port)",
         "api.config.listen is not a setting of the chart",
         &["api.config.listen=0.0.0.0:9"],
+    ),
+    omits(
+        "api on: no githubApp section unless the values say one",
+        "githubApp:",
+        &[],
+    ),
+    writes(
+        "api on: githubApp is written into the API's file as given",
+        &["githubApp:", "publicUrl: https://api.example.com"],
+        &[
+            "api.githubApp.registry=true",
+            "api.config.githubApp.publicUrl=https://api.example.com",
+        ],
+    ),
+    refused(
+        "a githubApp with no right to keep its records is refused",
+        "api.config.githubApp needs api.githubApp.registry",
+        &["api.config.githubApp.publicUrl=https://api.example.com"],
+    ),
+    refused(
+        "key copies with no right to make them are refused",
+        "api.config.githubApp.keyCopies needs api.githubApp.keyCopies",
+        &[
+            "api.githubApp.registry=true",
+            "api.config.githubApp.keyCopies.store.name=github-apps",
+        ],
     ),
     omits(
         "api on: no auth section unless the values say one (DPoP is off)",
