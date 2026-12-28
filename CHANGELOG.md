@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.28.0](https://github.com/vymalo/another-agentic-platform/compare/v0.27.1...v0.28.0) (2026-12-28)
+
+
+### Features
+
+* **operator:** a folder agent uses the GitHub App of its person ([#462](https://github.com/vymalo/another-agentic-platform/issues/462)) ([af4e27b](https://github.com/vymalo/another-agentic-platform/commit/af4e27bdfc8b84c666d25a1ec683ccd7c4eb9df0))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-03ecaed ([85a352c](https://github.com/vymalo/another-agentic-platform/commit/85a352c152f6af085908e417f939675033b46a51))
+
 ## [0.27.1](https://github.com/vymalo/another-agentic-platform/compare/v0.27.0...v0.27.1) (2026-12-28)
 
 
