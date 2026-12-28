@@ -596,6 +596,17 @@ impl Deployment {
         }
         self.without_referenced(new)
     }
+
+    /// This part with the variables and the folder files of `fresh` ([`Defaults::deployment_for`]): what a save of a
+    /// service that makes agents for people writes. No person edits those, so an agent made earlier takes what a
+    /// new one gets, and loses what the deployment dropped. The rest stays: its store is where its data is.
+    #[must_use]
+    pub fn with_variables_of(mut self, fresh: &Self) -> Self {
+        self.extra_env.clone_from(&fresh.extra_env);
+        self.secret_env.clone_from(&fresh.secret_env);
+        self.folder_files.clone_from(&fresh.folder_files);
+        self
+    }
 }
 
 /// The coder-only part of a [`Deployment`].

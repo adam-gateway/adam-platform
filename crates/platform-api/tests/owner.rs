@@ -561,3 +561,58 @@ async fn an_account_that_is_not_an_opaque_id_is_a_422_on_the_field() {
         "the value is never quoted"
     );
 }
+
+/// What the deployment gives every agent of a kind reaches an agent made before it at the orchestrator's next save, and a
+/// variable the deployment dropped goes. A save through the broad route keeps what the agent holds.
+#[tokio::test]
+async fn a_save_of_the_orchestrator_brings_the_variables_the_deployment_gives_now() {
+    let (api, admin) = Api::seeded().await;
+    let deployed = |pairs: &[(&str, &str)]| {
+        let mut defaults = defaults();
+        defaults.folder.extra_env = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        // the same agents and tokens, behind the deployment's configuration of that time
+        Api::over(
+            api.objects.clone(),
+            api.auth.clone(),
+            defaults,
+            aap_platform_api::CorsOrigins::none(),
+        )
+    };
+    let held = |r: &Reply| r.json()["representation"]["form"]["deployment"]["extraEnv"].clone();
+
+    let before = deployed(&[("GONE", "1"), ("KEPT", "old")]);
+    let orch = before.token("orchestrator", OWN);
+    let r = make(&before, &orch, "alice", "mine").await;
+    assert_eq!(r.code(), 201, "{}", r.text());
+    assert_eq!(held(&r), json!({"GONE": "1", "KEPT": "old"}));
+    let tag = r.etag();
+
+    let now = deployed(&[("KEPT", "new"), ("NEW", "1")]);
+    let mut form = folder_body("mine");
+    form["owner"] = json!("alice");
+    form["title"] = json!("A person's edit");
+    let r = now
+        .put("/v1/agents/mine")
+        .token(&admin)
+        .replace(&tag)
+        .json(&form)
+        .send()
+        .await;
+    assert_eq!(r.code(), 200, "{}", r.text());
+    assert_eq!(held(&r), json!({"GONE": "1", "KEPT": "old"}));
+    let tag = r.etag();
+
+    form["title"] = json!("The orchestrator's save");
+    let r = now
+        .put("/v1/owners/alice/agents/mine")
+        .token(&orch)
+        .replace(&tag)
+        .json(&form)
+        .send()
+        .await;
+    assert_eq!(r.code(), 200, "{}", r.text());
+    assert_eq!(held(&r), json!({"KEPT": "new", "NEW": "1"}));
+}
