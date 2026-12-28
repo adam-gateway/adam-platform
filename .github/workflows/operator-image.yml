@@ -197,6 +197,10 @@ env:
   # The Kubernetes version the rendered manifests are validated against.
   KUBERNETES_VERSION: 1.37.0
 
+# The release commit skips the end-to-ends that do not gate the push (the eight that `push` does not need). It only moves versions, the
+# run of the merge before it had them, and here they stood in the same queue as the jobs its release waits for: on 2026-12-28 those waited
+# up to 85 minutes for a runner and worked for 4.
+#
 # A pull request run is replaced by the next push to its branch. A manual dispatch and the release commit (release-please's squash,
 # "chore: release main (#N)") each have a group of their own, their sha. Every other push to main shares one group and skips to the
 # newest. A group holds one running and one pending run, and a newer pending run cancels the older pending one even with
@@ -756,7 +760,7 @@ jobs:
 
   chain-e2e:
     # ANR-1206: the release pull request only moves version strings and main's own push run already tested this code; skipped here to spare the shared runner queue (a skipped job satisfies a required check).
-    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' }}
+    if: "${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: release')) }}"
     name: chain-e2e
     needs: [changes, image, api-image]
     runs-on: ubuntu-latest
@@ -841,7 +845,7 @@ jobs:
 
   run-pods-e2e:
     # ANR-1206: the release pull request only moves version strings and main's own push run already tested this code; skipped here to spare the shared runner queue (a skipped job satisfies a required check).
-    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' }}
+    if: "${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: release')) }}"
     name: run-pods-e2e
     needs: [changes, image]
     runs-on: ubuntu-latest
@@ -883,7 +887,7 @@ jobs:
 
   meter-e2e:
     # ANR-1206: the release pull request only moves version strings and main's own push run already tested this code; skipped here to spare the shared runner queue (a skipped job satisfies a required check).
-    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' }}
+    if: "${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: release')) }}"
     name: meter-e2e
     needs: [changes, image]
     runs-on: ubuntu-latest
@@ -964,7 +968,7 @@ jobs:
 
   cpuguard-coder-e2e:
     # ANR-1206: the release pull request only moves version strings and main's own push run already tested this code; skipped here to spare the shared runner queue (a skipped job satisfies a required check).
-    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' }}
+    if: "${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: release')) }}"
     name: cpuguard-coder-e2e
     needs: [changes, image]
     runs-on: ubuntu-latest
@@ -1006,7 +1010,7 @@ jobs:
 
   sleep-e2e:
     # ANR-1206: the release pull request only moves version strings and main's own push run already tested this code; skipped here to spare the shared runner queue (a skipped job satisfies a required check).
-    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' }}
+    if: "${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: release')) }}"
     name: sleep-e2e
     needs: [changes, image]
     runs-on: ubuntu-latest
@@ -1050,7 +1054,7 @@ jobs:
 
   k10-e2e:
     # ANR-1206: the release pull request only moves version strings and main's own push run already tested this code; skipped here to spare the shared runner queue (a skipped job satisfies a required check).
-    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' }}
+    if: "${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: release')) }}"
     name: k10-e2e
     needs: [changes, image]
     runs-on: ubuntu-latest
@@ -1136,7 +1140,7 @@ jobs:
 
   shared-kinds-e2e:
     # ANR-1206: the release pull request only moves version strings and main's own push run already tested this code; skipped here to spare the shared runner queue (a skipped job satisfies a required check).
-    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' }}
+    if: "${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: release')) }}"
     name: shared-kinds-e2e
     needs: [changes, image]
     runs-on: ubuntu-latest
@@ -1177,7 +1181,7 @@ jobs:
 
   shared-postgres-e2e:
     # ANR-1206: the release pull request only moves version strings and main's own push run already tested this code; skipped here to spare the shared runner queue (a skipped job satisfies a required check).
-    if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' }}
+    if: "${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && needs.changes.outputs.e2e == 'true' && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: release')) }}"
     name: shared-postgres-e2e
     needs: [changes, image]
     runs-on: ubuntu-latest
