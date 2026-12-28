@@ -294,6 +294,11 @@ pub struct CoderSettings {
     /// adam's own default (on), and absent on the wire when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language_servers: Option<bool>,
+    /// How long the files of a conversation stay on the coder's disk (`coder.keepFiles`): `30d`, a number of days after its
+    /// last task (1 to 3650), then they go with work that was never pushed; or `always`, until the conversation is erased.
+    /// Absent: adam's own rule, and absent on the wire when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep_files: Option<String>,
     /// The commands of a run in pods of their own (`coder.runPods.sizeClass`, slice D15): a size class of the
     /// operator's chart, offered by `GET /v1/info` (`runPodSizeClasses`). Absent: no run pods, and a GitHub App coder
     /// runs its commands next to the App's private key (the access tiers are no boundary against a command).

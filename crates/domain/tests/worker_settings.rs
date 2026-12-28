@@ -200,6 +200,39 @@ fn language_servers_are_the_coders_alone_and_the_workers_of_it() {
 }
 
 #[test]
+fn the_files_of_a_conversation_stay_for_days_or_for_as_long_as_the_conversation() {
+    for (keep, days, removes) in [
+        ("30d", "30", Some("all")),
+        ("1d", "1", Some("all")),
+        ("3650d", "3650", Some("all")),
+        ("always", "never", None),
+    ] {
+        let r = must_resolve("coder", |_, c| {
+            set(c, "/spec/harness/adam/coder/keepFiles", json!(keep))
+        });
+        let w = workload(&r, "coder");
+        assert_eq!(lit(w, env::WORKSPACE_IDLE_DAYS).as_deref(), Some(days));
+        assert_eq!(lit(w, env::WORKSPACE_IDLE_REMOVES).as_deref(), removes);
+    }
+    let bare = must_resolve("coder", |_, _| {});
+    for name in [env::WORKSPACE_IDLE_DAYS, env::WORKSPACE_IDLE_REMOVES] {
+        assert!(value(workload(&bare, "coder"), name).is_none(), "{name}");
+        let found = issues("coder", |_, c| {
+            set(c, &format!("/spec/extraEnv/{name}"), json!("1"))
+        });
+        assert_issue(&found, &format!("spec.extraEnv.{name}"), "");
+    }
+    for bad in [
+        "", "0d", "030d", "3651d", "30", "30h", "+3d", "never", "Always",
+    ] {
+        let found = issues("coder", |_, c| {
+            set(c, "/spec/harness/adam/coder/keepFiles", json!(bad))
+        });
+        assert_issue(&found, "spec.harness.adam.coder.keepFiles", "such as 30d");
+    }
+}
+
+#[test]
 fn a_folder_agent_has_no_coder_block_so_no_language_servers() {
     let found = issues("chat", |_, c| {
         set(

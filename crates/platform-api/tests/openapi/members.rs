@@ -359,6 +359,7 @@ fn coder(references: ReferencesForm) -> AgentKindForm {
         opencode_model: Some(text("coding-model")),
         max_access_tier: Some(from(json!("auto"))),
         language_servers: Some(true),
+        keep_files: Some(text("30d")),
         run_pod_size_class: Some(text("standard")),
         references: Some(references),
     })

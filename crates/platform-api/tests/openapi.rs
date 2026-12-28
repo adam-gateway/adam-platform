@@ -1658,6 +1658,7 @@ const MAY_BE_ABSENT: &[&str] = &[
     "CardSigningForm/keyId",
     "CardSigningForm/jku",
     "CoderSettings/languageServers",
+    "CoderSettings/keepFiles",
     // A shared object has no status before the operator wrote one (`skip_serializing_if`).
     "ModelDetail/status",
     "ToolServerDetail/status",

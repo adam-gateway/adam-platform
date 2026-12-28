@@ -115,6 +115,7 @@ Other worker settings have typed fields too (#72). The bounds are adam's: a valu
 | `harness.adam.sessions.idleDays` | `SESSION_IDLE_DAYS` | 1 to 365 |
 | `model.promptCacheKey` | `MODEL_PROMPT_CACHE_KEY` | `off` or `conversation` |
 | `model.inputModalities` | `MODEL_INPUT_MODALITIES` | `text`, or `text` and `image`; written as `text` or `text,image` |
+| `harness.adam.coder.keepFiles` | `WORKSPACE_IDLE_DAYS`, `WORKSPACE_IDLE_REMOVES` | `30d` is `30` and `all`; `always` is `never` alone; the coder only |
 | `harness.adam.coder.languageServers` | `LANGUAGE_SERVERS` | a boolean, written `on` or `off`; the coder only |
 
 `MAX_PARALLEL_TOOL_CALLS` and `SESSION_*` go to every role of an agent; the others go to the workers. Each is a variable the operator sets, so `extraEnv` may not name it.

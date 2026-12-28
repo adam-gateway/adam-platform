@@ -1,0 +1,31 @@
+# Refused: coder.keepFiles is not a number of days or `always`.
+# expect: coder.keepFiles is `always`, or a number of days from 1d to 3650d, such as 30d
+apiVersion: agents.vymalo.com/v1alpha1
+kind: AgentConfig
+metadata:
+  name: invalid-coder-keep-files
+  namespace: another-agentic-system
+spec:
+  harness:
+    type: adam-rs
+    adam:
+      binary: adam-agent
+      agent:
+        embedded: {}
+      coder:
+        keepFiles: 30h
+        github:
+          token:
+            secretRef:
+              name: gh
+              key: GITHUB_TOKEN
+  model:
+    model: m
+    baseUrl:
+      value: https://gateway.example.invalid/v1
+    apiKeySecretRef:
+      name: s
+      key: MODEL_API_KEY
+  environment:
+    image:
+      ref: ghcr.io/vymalo/another-adam-rs/coder:sha-0391809
