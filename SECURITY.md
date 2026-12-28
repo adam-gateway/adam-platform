@@ -23,9 +23,15 @@ not read or change other people's data.
 
 ## Scope
 
-In scope: the code in this repository, the operator and Platform API images, and the charts in `deploy/`. Of particular
-interest: a way past the Platform API's authorization table, a secret value in an answer, a log or a file, an operator
-action beyond its `Role`, and an agent visible to someone outside its audience. A weakness in a third-party component
+In scope: the code in this repository, the operator and Platform API images, and the charts in `deploy/`. These are of
+particular interest:
+
+- a way past the Platform API's authorization table
+- a secret value in an answer, a log or a file
+- an operator action beyond its `Role`
+- an agent visible to someone outside its audience
+
+A weakness in a third-party component
 we use is best reported to that project; tell us too if our configuration makes it worse.
 
 ## Known limitations need no report
@@ -44,3 +50,11 @@ ordinary issue or pull request.
 ## Supported versions
 
 Fixes land on `main`, and the images are rebuilt from it. No older branch is maintained.
+
+## How we check this repository
+
+GitHub CodeQL and OpenSSF Scorecard run once a week ([`security.yml`](.github/workflows/security.yml)). The "Security scan" badge
+says that the last scan finished. It does not say that the scan found nothing.
+
+We are preparing for ISO/IEC 27001 and have no certificate. That standard certifies how a company manages information
+security, never a repository or a product.

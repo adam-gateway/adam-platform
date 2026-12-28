@@ -1,5 +1,8 @@
 # another-agentic-platform
 
+[![Security scan](https://github.com/vymalo/another-agentic-platform/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/vymalo/another-agentic-platform/actions/workflows/security.yml)
+[![ISO/IEC 27001: in preparation](https://img.shields.io/badge/ISO%2FIEC%2027001-in%20preparation-lightgrey)](SECURITY.md#how-we-check-this-repository)
+
 A Kubernetes-native platform for running **durable, versioned, independently
 addressable AI agent services on disposable compute**.
 
