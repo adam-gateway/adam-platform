@@ -482,7 +482,13 @@ where
                 }
                 // What the form no longer shares comes from the defaults, as for a new agent.
                 let fresh = state.defaults.deployment_for(form.kind(), &form.name);
-                view.deployment.replaced(&view.form, &form, &fresh)
+                let held = view.deployment.replaced(&view.form, &form, &fresh);
+                // The owner's route is the orchestrator's: it repeats its saves to bring a changed deployment to the agents
+                // made before it. An administrator's save keeps what the agent holds.
+                match &scope {
+                    Some(_) => held.with_variables_of(&fresh),
+                    None => held,
+                }
             }
             Representation::YamlOnly(reasons) => return Err(Problem::yaml_only(&reasons)),
         },
