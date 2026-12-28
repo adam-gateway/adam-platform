@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.29.0](https://github.com/vymalo/another-agentic-platform/compare/v0.28.0...v0.29.0) (2026-12-28)
+
+
+### Features
+
+* **operator:** a coder keeps the files of a conversation for days or for good ([#464](https://github.com/vymalo/another-agentic-platform/issues/464)) ([4876287](https://github.com/vymalo/another-agentic-platform/commit/4876287f4ce46c29e0ec78ec8eabeced4b4d46d4))
+
+
+### Continuous Integration
+
+* a release commit skips the end-to-ends that gate nothing ([#465](https://github.com/vymalo/another-agentic-platform/issues/465)) ([46fb4a0](https://github.com/vymalo/another-agentic-platform/commit/46fb4a0dcbac4eb881f0bde057176df8b205e1c0))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-cff8fb8 ([79e1a3e](https://github.com/vymalo/another-agentic-platform/commit/79e1a3e00ec5fb4d8cbc1438265b73c522e640a9))
+
 ## [0.28.0](https://github.com/vymalo/another-agentic-platform/compare/v0.27.1...v0.28.0) (2026-12-28)
 
 
