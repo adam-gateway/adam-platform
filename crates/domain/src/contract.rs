@@ -157,6 +157,10 @@ pub mod env {
     pub const MODEL_INPUT_MODALITIES: &str = "MODEL_INPUT_MODALITIES";
     /// `on` or `off`: the coder's language-server tools (`coder.languageServers`).
     pub const LANGUAGE_SERVERS: &str = "LANGUAGE_SERVERS";
+    /// How many days the files of a conversation stay after its last task, or `never` (`coder.keepFiles`).
+    pub const WORKSPACE_IDLE_DAYS: &str = "WORKSPACE_IDLE_DAYS";
+    /// What goes after [`WORKSPACE_IDLE_DAYS`]: `pushed` or `all` (`coder.keepFiles`).
+    pub const WORKSPACE_IDLE_REMOVES: &str = "WORKSPACE_IDLE_REMOVES";
     /// Push notifications (`interfaces.a2a.push`, adam-rs ADR 0030): the webhooks a client may name, comma-joined. On
     /// when set.
     pub const A2A_PUSH_ALLOWED_URLS: &str = "A2A_PUSH_ALLOWED_URLS";
@@ -237,6 +241,8 @@ pub mod env {
         MODEL_PROMPT_CACHE_KEY,
         MODEL_INPUT_MODALITIES,
         LANGUAGE_SERVERS,
+        WORKSPACE_IDLE_DAYS,
+        WORKSPACE_IDLE_REMOVES,
         A2A_PUSH_ALLOWED_URLS,
         A2A_PUSH_GIVE_UP_AFTER_SECS,
         A2A_PUSH_REQUEST_TIMEOUT_SECS,

@@ -191,6 +191,7 @@ pub fn to_resources(form: &AgentForm, deployment: &Deployment, namespace: &str) 
                     create_repo_owners: c.create_repo_owners.clone(),
                     opencode_model: c.opencode_model.clone(),
                     language_servers: c.language_servers,
+                    keep_files: c.keep_files.clone(),
                     max_access_tier: c.max_access_tier,
                     run_pods: c.run_pod_size_class.as_ref().map(|size_class| RunPods {
                         size_class: size_class.clone(),
@@ -482,6 +483,7 @@ fn extract(
                     pr_draft: coder.and_then(|c| c.pr_draft),
                     opencode_model: coder.and_then(|c| c.opencode_model.clone()),
                     language_servers: coder.and_then(|c| c.language_servers),
+                    keep_files: coder.and_then(|c| c.keep_files.clone()),
                     max_access_tier: coder.and_then(|c| c.max_access_tier),
                     run_pod_size_class: coder
                         .and_then(|c| c.run_pods.as_ref())

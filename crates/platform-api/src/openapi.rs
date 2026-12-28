@@ -586,11 +586,12 @@ fn schemas() -> Value {
             "prDraft": nullable(&["boolean"]),
             "opencodeModel": nullable(&["string"]),
             "languageServers": { "type": "boolean", "description": "The coder's language-server tools (LANGUAGE_SERVERS): true is on, false off. Absent: adam's default (on)." },
+            "keepFiles": { "type": "string", "pattern": "^(always|[1-9][0-9]{0,3}d)$", "description": "How long the files of a conversation stay on the coder's disk for its next message: a number of days after its last task, 1d to 3650d, and then they are removed with work that was never pushed; or always, until the conversation is erased. Absent: a checkout goes with its run once its work is pushed. Needs an adam image that knows WORKSPACE_IDLE_DAYS." },
             "maxAccessTier": { "type": "string", "enum": ["plan", "edits", "auto", "bypass"] },
             "runPodSizeClass": { "type": "string", "description": "One of Info.runPodSizeClasses." },
             "references": { "oneOf": [schema("ReferencesConfigMap"), schema("ReferencesSecret")],
                             "description": "Where the file of references is: repositories the coder may read beside the one a run works on and never write (`ADAM_REFERENCES_FILE`), discriminated by `from`. The file is `{\"references\": [{\"name\", \"url\", \"branch\"?, \"description\"}]}`; the coder refuses it at start when it is not that, and a change of its content needs a restart of the pods. Absent: only the agent's own references." },
-        }), &["github", "githubAccount", "files", "createRepoOwners", "workers", "prDraft", "opencodeModel", "languageServers", "maxAccessTier", "runPodSizeClass", "references"]),
+        }), &["github", "githubAccount", "files", "createRepoOwners", "workers", "prDraft", "opencodeModel", "languageServers", "keepFiles", "maxAccessTier", "runPodSizeClass", "references"]),
         "ReferencesConfigMap": object(json!({
             "from": { "const": "configMap" },
             "name": { "type": "string", "minLength": 1, "description": "A ConfigMap of the agent's namespace." },

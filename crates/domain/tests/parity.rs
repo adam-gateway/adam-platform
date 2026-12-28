@@ -1222,6 +1222,9 @@ fn every_variable_of_the_contract_is_covered_by_a_golden_or_a_test() {
             &"GITHUB_ONLY_FOR",
             &"ACTIVITY_LISTEN_ADDR",
             &"ACTIVITY_BEARER_TOKENS",
+            // `coder.keepFiles`, adam-rs's `workspace.idleDays`, newer than the goldens: tests/worker_settings.rs covers both.
+            &"WORKSPACE_IDLE_DAYS",
+            &"WORKSPACE_IDLE_REMOVES",
             // The tools that wait for a yes are newer than the pin too: tests/require_approval.rs sets them.
             &"APPROVAL_TOOLS",
         ],

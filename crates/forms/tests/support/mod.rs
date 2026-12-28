@@ -200,6 +200,7 @@ pub fn coder_form(name: &str) -> AgentForm {
             pr_draft: Some(true),
             opencode_model: Some("coding-model".to_owned()),
             language_servers: None,
+            keep_files: None,
             max_access_tier: None,
             run_pod_size_class: None,
             references: None,
@@ -579,7 +580,13 @@ fn arb_coder_settings() -> impl Strategy<Value = CoderSettings> {
         prop::option::of(alias()),
         prop::option::of(prop::sample::select(&TIERS[..])),
         prop::option::of(prop::sample::select(&RUN_POD_CLASSES[..]).prop_map(str::to_owned)),
-        prop::option::of(any::<bool>()),
+        (
+            prop::option::of(any::<bool>()),
+            prop::option::of(prop_oneof![
+                Just("always".to_owned()),
+                (1u16..=3650).prop_map(|days| format!("{days}d")),
+            ]),
+        ),
         prop::option::of(prop_oneof![
             ("[a-z][a-z0-9-]{0,10}", "[A-Za-z0-9][A-Za-z0-9._-]{0,10}")
                 .prop_map(|(name, key)| aap_forms::ReferencesForm::ConfigMap { name, key }),
@@ -598,7 +605,7 @@ fn arb_coder_settings() -> impl Strategy<Value = CoderSettings> {
                 opencode_model,
                 max_access_tier,
                 run_pod_size_class,
-                language_servers,
+                (language_servers, keep_files),
                 references,
                 (github_account, files),
             )| {
@@ -622,6 +629,7 @@ fn arb_coder_settings() -> impl Strategy<Value = CoderSettings> {
                     pr_draft,
                     opencode_model,
                     language_servers,
+                    keep_files,
                     max_access_tier,
                     run_pod_size_class,
                     references,

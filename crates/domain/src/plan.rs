@@ -35,6 +35,32 @@ pub fn placement(config: &AgentConfig) -> String {
         .to_ascii_lowercase()
 }
 
+/// How long the files of a conversation stay on a coder's disk (`coder.keepFiles`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeepFiles {
+    /// Until the conversation is erased.
+    Always,
+    /// So many days after its last task.
+    Days(u16),
+}
+
+/// The most days `coder.keepFiles` may name.
+const KEEP_FILES_MAX_DAYS: u16 = 3650;
+
+/// What `coder.keepFiles` says, or `None` when it is absent or no such value (which `validate` refuses).
+pub fn keep_files(coder: &aap_api::Coder) -> Option<KeepFiles> {
+    let text = coder.keep_files.as_deref()?;
+    if text == "always" {
+        return Some(KeepFiles::Always);
+    }
+    let digits = text.strip_suffix('d')?;
+    if digits.starts_with('0') || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let days = digits.parse().ok()?;
+    (days <= KEEP_FILES_MAX_DAYS).then_some(KeepFiles::Days(days))
+}
+
 /// Whether the placement pins a run to the worker that first claimed it (`WORKER_ID` is then the pod
 /// name, and a restart must not change it).
 pub fn pins_runs(placement: &str) -> bool {

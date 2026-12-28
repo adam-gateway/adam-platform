@@ -158,6 +158,11 @@ const SPEC_RULES: &[(&str, &str)] = &[
         "!has(self.github) || (self.binary == 'adam-agent' && has(self.agent.folder))",
         "github is for an agent folder; the coder has coder.github",
     ),
+    // how long a coder keeps the files of a conversation
+    (
+        "self.matches('^(always|[1-9][0-9]{0,2}d|[12][0-9]{3}d|3[0-5][0-9]{2}d|36[0-4][0-9]d|3650d)$')",
+        "coder.keepFiles is `always`, or a number of days from 1d to 3650d, such as 30d",
+    ),
     // scaling.front only with topology: split
     (
         "!has(self.front) || self.topology == 'split'",

@@ -94,6 +94,15 @@ pub(super) fn check_coder(v: &mut Issues, cfg: &AgentConfig, coder: &aap_api::Co
         _ => {}
     }
 
+    if let Some(text) = &coder.keep_files
+        && plan::keep_files(coder).is_none()
+    {
+        v.add(
+            format!("{me} {base}.keepFiles"),
+            format!("{text:?}: always, or a number of days from 1d to 3650d, such as 30d"),
+        );
+    }
+
     for (field, ok, what) in [
         (
             "workers",

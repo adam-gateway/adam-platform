@@ -791,6 +791,7 @@ fn config_field(form: &AgentForm, path: &str) -> String {
             "spec.harness.adam.coder.languageServers",
             "agent.languageServers",
         ),
+        ("spec.harness.adam.coder.keepFiles", "agent.keepFiles"),
         (
             "spec.harness.adam.coder.maxAccessTier",
             "agent.maxAccessTier",
@@ -1507,6 +1508,7 @@ impl Defaults {
                 pr_draft: None,
                 opencode_model: None,
                 language_servers: None,
+                keep_files: None,
                 max_access_tier: None,
                 run_pod_size_class: None,
                 references: None,

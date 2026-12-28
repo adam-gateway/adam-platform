@@ -1430,6 +1430,14 @@ impl<'a> Cx<'a> {
             {
                 e.push(lit(env::LANGUAGE_SERVERS, if on { "on" } else { "off" }));
             }
+            match self.coder.and_then(plan::keep_files) {
+                Some(plan::KeepFiles::Always) => e.push(lit(env::WORKSPACE_IDLE_DAYS, "never")),
+                Some(plan::KeepFiles::Days(days)) => {
+                    e.push(lit(env::WORKSPACE_IDLE_DAYS, days.to_string()));
+                    e.push(lit(env::WORKSPACE_IDLE_REMOVES, "all"));
+                }
+                None => {}
+            }
             if let Some(c) = self.coder {
                 for (name, value) in [
                     (env::WORKERS, c.workers.map(i64::from)),

@@ -371,7 +371,7 @@ pub struct Folder {
 }
 
 /// The settings of the coder profile. A field left out is not set, so the binary's own default applies.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, KubeSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Coder {
     /// Runs advanced at once, per process (`WORKERS`).
@@ -393,6 +393,15 @@ pub struct Coder {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1))]
     pub workspace_sweep_secs: Option<i64>,
+
+    /// How long the files of a conversation stay on the coder's disk for its next message: the checkouts, what git ignores
+    /// in them and the scratch projects. A number of days after its last task, such as `30d` (1 to 3650), and then they are
+    /// removed, **with work that was never pushed** (`WORKSPACE_IDLE_DAYS`, `WORKSPACE_IDLE_REMOVES=all`); or `always`: they
+    /// stay until the conversation is erased (`WORKSPACE_IDLE_DAYS=never`). Unset: adam's own rule, where a checkout goes
+    /// with its run once its work is pushed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[x_kube(validation = Rule::new("self.matches('^(always|[1-9][0-9]{0,2}d|[12][0-9]{3}d|3[0-5][0-9]{2}d|36[0-4][0-9]d|3650d)$')").message("coder.keepFiles is `always`, or a number of days from 1d to 3650d, such as 30d"))]
+    pub keep_files: Option<String>,
 
     /// `WORKSPACE_PLACEMENT`: `""`, `shared`, `affinity` or `isolated`. Checked by the reconciler,
     /// which mirrors the adam-rs chart's rules.

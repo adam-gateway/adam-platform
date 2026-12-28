@@ -2209,3 +2209,24 @@ fn a_folder_agent_uses_its_persons_github_as_its_form_says_and_the_form_reads_ba
         assert_eq!(loaded.form().expect("a form can say it").form, form);
     }
 }
+
+#[test]
+fn a_coder_keeps_the_files_of_a_conversation_as_its_form_says_and_the_form_reads_back() {
+    for keep in [None, Some("30d"), Some("always")] {
+        let mut form = coder_form("coder");
+        coder_settings(&mut form).keep_files = keep.map(str::to_owned);
+        let resources = check(&form).expect("valid");
+        let adam = resources.config.spec.harness.adam.as_ref().unwrap();
+        assert_eq!(adam.coder.as_ref().unwrap().keep_files.as_deref(), keep);
+        let wire = serde_json::to_value(&form).unwrap();
+        assert_eq!(
+            wire["agent"].get("keepFiles").and_then(|v| v.as_str()),
+            keep
+        );
+        let loaded = load_agent(&agent_of(&resources, true));
+        assert_eq!(loaded.form().expect("a form can say it").form, form);
+    }
+    let mut form = coder_form("coder");
+    coder_settings(&mut form).keep_files = Some("0d".to_owned());
+    assert_eq!(fields(check(&form)), ["agent.keepFiles"]);
+}
