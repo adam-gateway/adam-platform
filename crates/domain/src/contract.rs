@@ -92,6 +92,10 @@ pub mod env {
     pub const GITHUB_APP_OWNERS: &str = "GITHUB_APP_OWNERS";
     /// App mode: the key's file.
     pub const GITHUB_APP_PRIVATE_KEY_PATH: &str = "GITHUB_APP_PRIVATE_KEY_PATH";
+    /// `read`, `ask` or `write`: what a folder agent may do on GitHub (adam-rs#1143).
+    pub const GITHUB_ACCESS: &str = "GITHUB_ACCESS";
+    /// The A2A caller whose messages may use a folder agent's GitHub: the agent's account (adam-rs#1143).
+    pub const GITHUB_ONLY_FOR: &str = "GITHUB_ONLY_FOR";
     /// Token mode (a Secret).
     pub const GITHUB_TOKEN: &str = "GITHUB_TOKEN";
     /// Open pull requests as drafts.
@@ -217,6 +221,8 @@ pub mod env {
         GITHUB_APP_INSTALLATION_ID,
         GITHUB_APP_OWNERS,
         GITHUB_APP_PRIVATE_KEY_PATH,
+        GITHUB_ACCESS,
+        GITHUB_ONLY_FOR,
         GITHUB_TOKEN,
         PR_DRAFT,
         GIT_AUTHOR_NAME,
@@ -444,6 +450,22 @@ pub mod sidecar {
             "bash".to_owned(),
             "-c".to_owned(),
             format!("exec 3<>/dev/tcp/127.0.0.1/{port}"),
+        ]
+    }
+
+    /// The command beside a folder agent: the coder's, and without `--read-only` when the agent may change something.
+    pub fn folder_command_and_args(port: u16, read_only: bool) -> (Vec<String>, Vec<String>) {
+        let (command, mut args) = command_and_args(port);
+        args.retain(|a| read_only || a != "--read-only");
+        (command, args)
+    }
+
+    /// The same probe in the slim image, which has no shell: the agent's own binary asks the port (adam-rs#1143).
+    pub fn folder_startup_probe_command(port: u16) -> Vec<String> {
+        vec![
+            "adam-agent".to_owned(),
+            "probe".to_owned(),
+            format!("127.0.0.1:{port}"),
         ]
     }
 }

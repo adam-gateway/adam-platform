@@ -276,6 +276,8 @@ struct Cx<'a> {
     agent_runtime_class: Option<String>,
     /// The activity listener this agent gets, when it gets one (AD-058, ANR-1030a; see [`plan::activity`]).
     activity: Option<&'a ActivityExternals>,
+    /// The GitHub of an agent folder, once its person has an App (see [`plan::folder_github`]).
+    folder_github: Option<plan::FolderGithub<'a>>,
 }
 
 /// The model's profile file (adam-rs ADR 0063 and 0064, `MODEL_ALIASES_FILE`), or `None` when there is none to write: the agent's
@@ -329,6 +331,66 @@ pub(crate) fn model_profiles(
     Some(text)
 }
 
+/// The GitHub MCP server beside an agent, on loopback and with no credential: the agent sends those of each call.
+fn github_sidecar(
+    image: String,
+    (command, args): (Vec<String>, Vec<String>),
+    probe: Vec<String>,
+    env: Vec<EnvVar>,
+) -> Container {
+    Container {
+        name: sidecar::NAME.to_owned(),
+        image,
+        command,
+        args,
+        env,
+        port: None,
+        mounts: Vec::new(),
+        probes: Probes {
+            startup: Some(Probe {
+                action: ProbeAction::Exec { command: probe },
+                period_secs: sidecar::STARTUP_PERIOD,
+                timeout_secs: None,
+                failure_threshold: Some(sidecar::STARTUP_FAILURES),
+            }),
+            liveness: None,
+            readiness: None,
+        },
+        resources: Resources {
+            requests: BTreeMap::from([
+                ("cpu".to_owned(), sidecar::REQUEST_CPU.to_owned()),
+                ("memory".to_owned(), sidecar::REQUEST_MEMORY.to_owned()),
+            ]),
+            limits: BTreeMap::from([("memory".to_owned(), sidecar::LIMIT_MEMORY.to_owned())]),
+        },
+        read_only_root_filesystem: false,
+        activity_port: None,
+    }
+}
+
+/// The variables of a GitHub App: its id, where it may act and the file of its key.
+fn github_app_env(app: &aap_api::GithubApp) -> Vec<EnvVar> {
+    let mut e = Vec::new();
+    e.push(lit(env::GITHUB_APP_ID, app.id.trim()));
+    match (&app.installation_id, &app.owners) {
+        (Some(id), _) => e.push(lit(env::GITHUB_APP_INSTALLATION_ID, id.to_string())),
+        (None, Some(owners)) => {
+            let names: Vec<&str> = owners.iter().map(|o| o.trim()).collect();
+            e.push(lit(env::GITHUB_APP_OWNERS, names.join(",")));
+        }
+        (None, None) => {}
+    }
+    e.push(lit(
+        env::GITHUB_APP_PRIVATE_KEY_PATH,
+        format!(
+            "{}/{}",
+            contract::GITHUB_APP_DIR,
+            contract::GITHUB_APP_KEY_FILE
+        ),
+    ));
+    e
+}
+
 /// What the config asks of run pods and the deployment gives: the settings, and the class chosen.
 struct Run<'a> {
     settings: &'a RunPodSettings,
@@ -357,6 +419,7 @@ impl<'a> Cx<'a> {
             model_profiles: adam.and_then(|_| model_profiles(config, origins, externals)),
             agent_runtime_class: externals.agent_runtime_class.clone(),
             activity: plan::activity(config, externals),
+            folder_github: plan::folder_github(service, config, externals),
             service,
             config,
             origins,
@@ -968,25 +1031,27 @@ impl<'a> Cx<'a> {
                     sub_path: None,
                 });
             }
-            if let Some(app) = self.github_app() {
-                volumes.push(VolumeSpec {
-                    name: contract::GITHUB_APP_VOLUME.to_owned(),
-                    source: VolumeSource::SecretFile {
-                        secret: SecretRef::new(
-                            &app.private_key_secret_ref.name,
-                            &app.private_key_secret_ref.key,
-                        ),
-                        file: contract::GITHUB_APP_KEY_FILE.to_owned(),
-                        mode: contract::KEY_MODE,
-                    },
-                });
-                mounts.push(Mount {
-                    volume: contract::GITHUB_APP_VOLUME.to_owned(),
-                    path: contract::GITHUB_APP_DIR.to_owned(),
-                    read_only: true,
-                    sub_path: None,
-                });
-            }
+        }
+
+        // The key of the GitHub App, in the processes that call GitHub.
+        if runs_workers && let Some(app) = self.github_app() {
+            volumes.push(VolumeSpec {
+                name: contract::GITHUB_APP_VOLUME.to_owned(),
+                source: VolumeSource::SecretFile {
+                    secret: SecretRef::new(
+                        &app.private_key_secret_ref.name,
+                        &app.private_key_secret_ref.key,
+                    ),
+                    file: contract::GITHUB_APP_KEY_FILE.to_owned(),
+                    mode: contract::KEY_MODE,
+                },
+            });
+            mounts.push(Mount {
+                volume: contract::GITHUB_APP_VOLUME.to_owned(),
+                path: contract::GITHUB_APP_DIR.to_owned(),
+                read_only: true,
+                sub_path: None,
+            });
         }
 
         // The private CA's certificates, in every role: a worker calls tool servers with them, a server checks signed calls.
@@ -1105,52 +1170,37 @@ impl<'a> Cx<'a> {
         if runs_workers && let Some(run) = &self.run {
             sidecars.push(self.run_service(run)?.git_sandbox(&image));
         }
-        sidecars.extend(match &spec.tools.github_mcp {
-            Some(g) if g.sidecar && runs_workers => {
-                let port = u16::try_from(g.port).unwrap_or(sidecar::DEFAULT_PORT);
-                let (command, args) = sidecar::command_and_args(port);
-                let env = g
-                    .host
-                    .as_deref()
-                    .filter(|h| !h.is_empty())
-                    .map(|h| vec![EnvVar::literal(env::GITHUB_HOST, h)])
-                    .unwrap_or_default();
-                vec![Container {
-                    name: sidecar::NAME.to_owned(),
-                    image,
-                    command,
-                    args,
-                    env,
-                    port: None,
-                    mounts: Vec::new(),
-                    probes: Probes {
-                        startup: Some(Probe {
-                            action: ProbeAction::Exec {
-                                command: sidecar::startup_probe_command(port),
-                            },
-                            period_secs: sidecar::STARTUP_PERIOD,
-                            timeout_secs: None,
-                            failure_threshold: Some(sidecar::STARTUP_FAILURES),
-                        }),
-                        liveness: None,
-                        readiness: None,
-                    },
-                    resources: Resources {
-                        requests: BTreeMap::from([
-                            ("cpu".to_owned(), sidecar::REQUEST_CPU.to_owned()),
-                            ("memory".to_owned(), sidecar::REQUEST_MEMORY.to_owned()),
-                        ]),
-                        limits: BTreeMap::from([(
-                            "memory".to_owned(),
-                            sidecar::LIMIT_MEMORY.to_owned(),
-                        )]),
-                    },
-                    read_only_root_filesystem: false,
-                    activity_port: None,
-                }]
-            }
-            _ => Vec::new(),
-        });
+        if runs_workers {
+            let coders = spec.tools.github_mcp.as_ref().filter(|g| g.sidecar);
+            sidecars.extend(match (coders, self.folder_github) {
+                (Some(g), _) => {
+                    let port = u16::try_from(g.port).unwrap_or(sidecar::DEFAULT_PORT);
+                    let env = g
+                        .host
+                        .as_deref()
+                        .filter(|h| !h.is_empty())
+                        .map(|h| vec![EnvVar::literal(env::GITHUB_HOST, h)])
+                        .unwrap_or_default();
+                    Some(github_sidecar(
+                        image,
+                        sidecar::command_and_args(port),
+                        sidecar::startup_probe_command(port),
+                        env,
+                    ))
+                }
+                (None, Some(g)) => {
+                    let port = sidecar::DEFAULT_PORT;
+                    let read_only = g.access == aap_api::GithubAccess::Read;
+                    Some(github_sidecar(
+                        image,
+                        sidecar::folder_command_and_args(port, read_only),
+                        sidecar::folder_startup_probe_command(port),
+                        Vec::new(),
+                    ))
+                }
+                (None, None) => None,
+            });
+        }
 
         let front_replicas = role == Role::ControlPlane && replicas > 1;
         Ok(Workload {
@@ -1186,7 +1236,7 @@ impl<'a> Cx<'a> {
     fn github_app(&self) -> Option<&'a aap_api::GithubApp> {
         match self.coder.map(|c| &c.github) {
             Some(Github { app: Some(app), .. }) => Some(app),
-            _ => None,
+            _ => self.folder_github.map(|g| g.app),
         }
     }
 
@@ -1423,6 +1473,15 @@ impl<'a> Cx<'a> {
                     format!("http://127.0.0.1:{}", g.port),
                 ));
             }
+            if let Some(g) = &self.folder_github {
+                e.push(lit(
+                    env::GITHUB_MCP_URL,
+                    format!("http://127.0.0.1:{}", sidecar::DEFAULT_PORT),
+                ));
+                e.extend(github_app_env(g.app));
+                e.push(lit(env::GITHUB_ACCESS, g.access.as_str()));
+                e.push(lit(env::GITHUB_ONLY_FOR, g.account));
+            }
             if let Some(c) = self.coder {
                 if !c.allowed_repo_hosts.is_empty() {
                     e.push(lit(env::ALLOWED_REPO_HOSTS, c.allowed_repo_hosts.join(",")));
@@ -1437,25 +1496,7 @@ impl<'a> Cx<'a> {
                     e.push(lit(env::GITHUB_AUTH, "none"));
                 }
                 if let Some(app) = &c.github.app {
-                    e.push(lit(env::GITHUB_APP_ID, app.id.trim()));
-                    match (&app.installation_id, &app.owners) {
-                        (Some(id), _) => {
-                            e.push(lit(env::GITHUB_APP_INSTALLATION_ID, id.to_string()))
-                        }
-                        (None, Some(owners)) => {
-                            let names: Vec<&str> = owners.iter().map(|o| o.trim()).collect();
-                            e.push(lit(env::GITHUB_APP_OWNERS, names.join(",")));
-                        }
-                        (None, None) => {}
-                    }
-                    e.push(lit(
-                        env::GITHUB_APP_PRIVATE_KEY_PATH,
-                        format!(
-                            "{}/{}",
-                            contract::GITHUB_APP_DIR,
-                            contract::GITHUB_APP_KEY_FILE
-                        ),
-                    ));
+                    e.extend(github_app_env(app));
                 }
                 if let Some(draft) = c.pr_draft {
                     e.push(lit(env::PR_DRAFT, draft.to_string()));

@@ -212,6 +212,7 @@ pub struct A2aEnv {
 #[serde(rename_all = "camelCase")]
 #[x_kube(validation = Rule::new("self.binary != 'adam-agent' || (has(self.agent.folder) && !has(self.coder)) || (has(self.agent.embedded) && has(self.coder))").message("binary adam-agent needs agent.folder and no coder block (a folder agent), or agent.embedded and the coder block (the coder profile)"))]
 #[x_kube(validation = Rule::new("!has(self.maxAccessTier) || (self.binary == 'adam-agent' && has(self.agent.folder))").message("maxAccessTier is for an agent folder; the coder has coder.maxAccessTier"))]
+#[x_kube(validation = Rule::new("!has(self.github) || (self.binary == 'adam-agent' && has(self.agent.folder))").message("github is for an agent folder; the coder has coder.github"))]
 pub struct Adam {
     /// The binary the container runs. Since adam-rs v0.18 the image has one binary, `adam-agent`: with `agent.folder` it
     /// serves the folder (profile `chat`), with `agent.embedded` and the `coder` block it runs the coder (`ADAM_PROFILE=coder`).
@@ -248,6 +249,46 @@ pub struct Adam {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1, max = 268_435_456))]
     pub uploads_inline_max_bytes: Option<i64>,
+
+    /// The GitHub of the agent's person, for an agent that is a **folder** (adam-rs#1143): the operator finds the App that the
+    /// person in `spec.account` of the `AgentService` made for this agent, else the one they made for all their agents, mounts
+    /// its key and runs the GitHub MCP server beside the agent. Only that person's own messages may use it. With no App or no
+    /// account the agent runs without it. It names nobody, so a config cannot name someone else's App. Unset: no GitHub.
+    /// The coder has its own, `coder.github`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub github: Option<FolderGithub>,
+}
+
+/// What an agent folder does with its person's GitHub.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderGithub {
+    /// What it may do there (`GITHUB_ACCESS`).
+    pub access: GithubAccess,
+}
+
+/// What an agent may do on GitHub, lowest first. No level merges, deletes or changes the settings of a repository.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum GithubAccess {
+    /// Read repositories, issues and pull requests.
+    Read,
+    /// Also open and edit them, comment and commit files, each only after the person's yes (`approvals/v1`).
+    Ask,
+    /// The same with no question.
+    Write,
+}
+
+impl GithubAccess {
+    /// The value of `GITHUB_ACCESS`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Ask => "ask",
+            Self::Write => "write",
+        }
+    }
 }
 
 /// The adam's own default of `SESSION_MAX_OPEN`: the largest `maxWorking` that a `sessions` which names no `maxOpen` allows.

@@ -2336,6 +2336,15 @@
             "description": "The folder inline: relative path to content. `instructions.md` is in it; no `mcp.json`; at most 1 MiB in all.",
             "type": "object"
           },
+          "githubAccess": {
+            "description": "What the agent may do with the GitHub App its person (`account`) connected (GITHUB_ACCESS): read; also change issues, pull requests and files, each after a yes; the same with no question. Only that person's messages use it, and with no App the agent runs without GitHub. Absent: no GitHub.",
+            "enum": [
+              "read",
+              "ask",
+              "write"
+            ],
+            "type": "string"
+          },
           "kind": {
             "const": "folder"
           },

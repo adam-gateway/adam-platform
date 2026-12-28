@@ -128,7 +128,7 @@ Other worker settings have typed fields too (#72). The bounds are adam's: a valu
 
 *Verified 2026-12-05.* At the pin `b5d1c7e`, `adam-agent` reads the uploads variable and ignores `MAX_ACCESS_TIER`. Adam-rs#274 (pull request 819) adds it. Until the image has it, the tier of a folder agent is not enforced.
 
-`ModelEndpoint.spec.reasoning.<alias>` is the model's profile: `efforts`, `wire` (`reasoning_effort`, `reasoning_object`, `thinking_budget`) and, for `thinking_budget`, `budgets` (at least 1 token per level but `none`). With a `wire`, the operator writes adam's `{"profiles": {"<model>": {...}}}` file with the agent's `model.reasoningEffort`. It mounts the file at `/etc/adam/model-profiles.json` in worker pods and sets `MODEL_ALIASES_FILE`. Adam's rules apply, and the agent's level needs a wire on the endpoint.
+`harness.adam.github` gives a folder agent the GitHub of its person: [GitHub of a folder agent](docs/folder-github.md).
 
 ## Push notifications and the signed card (#75, adam-rs ADR 0030)
 

@@ -7,7 +7,8 @@ mod support;
 use aap_forms::{
     AgentForm, AgentKind, AgentKindForm, BaseUrlForm, Deployment, FormError, FormTarget,
     HeaderForm, ImagePolicy, ModelChoice, ModelEndpointForm, OfferedKeys, Referents, SecretPick,
-    ToolServerForm, from_object_errors, validate_agent, validate_model, validate_tool_server,
+    ToolServerForm, from_object_errors, load_agent, validate_agent, validate_model,
+    validate_tool_server,
 };
 use aap_ports::{FieldError, Kind, OfferedSecret};
 use proptest::prelude::*;
@@ -2183,4 +2184,28 @@ fn a_model_profile_is_a_wire_and_its_errors_name_the_alias() {
         got.contains(&"reasoningBudgets[coding-model]".to_owned()),
         "{got:?}"
     );
+}
+
+#[test]
+fn a_folder_agent_uses_its_persons_github_as_its_form_says_and_the_form_reads_back() {
+    use aap_api::GithubAccess::{Ask, Read, Write};
+    for access in [None, Some(Read), Some(Ask), Some(Write)] {
+        let mut form = folder_form("chat");
+        form.account = Some("account-1".to_owned());
+        match &mut form.agent {
+            AgentKindForm::Folder(f) => f.github_access = access,
+            _ => unreachable!(),
+        }
+        assert!(!form.names_a_secret(), "a person needs no secrets.pick");
+        let resources = check(&form).expect("valid");
+        let adam = resources.config.spec.harness.adam.as_ref().unwrap();
+        assert_eq!(adam.github.as_ref().map(|g| g.access), access);
+        let wire = serde_json::to_value(&form).unwrap();
+        assert_eq!(
+            wire["agent"].get("githubAccess").and_then(|v| v.as_str()),
+            access.map(aap_api::GithubAccess::as_str)
+        );
+        let loaded = load_agent(&agent_of(&resources, true));
+        assert_eq!(loaded.form().expect("a form can say it").form, form);
+    }
 }

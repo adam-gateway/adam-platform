@@ -365,6 +365,10 @@ pub struct FolderSettings {
     /// `access-tier/v1`): `plan`, `edits`, `auto` or `bypass`. Absent: `auto`, and absent on the wire when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_access_tier: Option<aap_api::AccessTierCap>,
+    /// What the agent may do with the GitHub of its person (`harness.adam.github.access`, `GITHUB_ACCESS`): `read`, `ask` or
+    /// `write`. It names nobody and no key, so it needs no `platform:secrets.pick`. Absent: no GitHub, and absent on the wire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub github_access: Option<aap_api::GithubAccess>,
 }
 
 /// What an image that serves A2A itself has of its own (§60a, *A2A image*; AD-054, K11b): the image, where

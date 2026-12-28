@@ -820,6 +820,7 @@ fn outside_validate(file_name: &str) -> bool {
         || file_name == "model-auth-unknown.yaml"
         // The tier is a closed enum: the types cannot read `root`.
         || file_name == "max-access-tier-unknown.yaml"
+        || file_name == "github-access-unknown.yaml"
         || file_name == "mcp-servers-too-many.yaml"
         // A provider's `type` and `transport` are closed enums (the types cannot read `openapi` or
         // `stdio`); `visibility.externalMcp` is a CEL rule of the schema alone.
@@ -968,6 +969,7 @@ fn the_shape_rules_of_the_crd_hold_without_an_api_server() {
             "environment-tokens-too-many.yaml",
             "environment-volumes-too-many.yaml",
             "extra-body-too-many.yaml",
+            "github-access-unknown.yaml",
             "max-access-tier-unknown.yaml",
             "mcp-servers-too-many.yaml",
             "model-auth-unknown.yaml",

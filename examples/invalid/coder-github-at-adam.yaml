@@ -1,0 +1,32 @@
+# Refused: the coder's GitHub is coder.github; harness.adam.github is for an agent folder.
+# expect: github is for an agent folder; the coder has coder.github
+apiVersion: agents.vymalo.com/v1alpha1
+kind: AgentConfig
+metadata:
+  name: invalid-coder-github-at-adam
+  namespace: another-agentic-system
+spec:
+  harness:
+    type: adam-rs
+    adam:
+      binary: adam-agent
+      agent:
+        embedded: {}
+      github:
+        access: read
+      coder:
+        github:
+          token:
+            secretRef:
+              name: gh
+              key: GITHUB_TOKEN
+  model:
+    model: m
+    baseUrl:
+      value: https://gateway.example.invalid/v1
+    apiKeySecretRef:
+      name: s
+      key: MODEL_API_KEY
+  environment:
+    image:
+      ref: ghcr.io/vymalo/another-adam-rs/coder:sha-0391809

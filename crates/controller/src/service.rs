@@ -171,21 +171,21 @@ pub(crate) async fn read_externals<R, S>(
     Ok(externals)
 }
 
-/// The App of the agent `svc`, when `config` asks for a GitHub identity (`github.identity`, ADR 0131): the Kombi's own
+/// The App of the agent `svc`, when `config` asks for one (a coder's `github.identity`, ADR 0131, or a folder's
+/// `harness.adam.github`): the Kombi's own
 /// App of the person in `spec.account`, else the person's. `None` when the config asks for none, when the service has
-/// no account (the config is then invalid and says so), or when the person has made no App.
+/// no account (a coder's config is then invalid and says so, and a folder runs without GitHub), or when the person has made no App.
 pub(crate) async fn read_github_app<R, S>(
     svc: &AgentService,
     config: &AgentConfig,
     ctx: &Context<R, S>,
 ) -> Result<Option<aap_api::GithubApp>, Error> {
-    let asks = config
-        .spec
-        .harness
-        .adam
-        .as_ref()
-        .and_then(|a| a.coder.as_ref())
-        .is_some_and(|c| c.github.identity.is_some());
+    let asks = config.spec.harness.adam.as_ref().is_some_and(|a| {
+        a.github.is_some()
+            || a.coder
+                .as_ref()
+                .is_some_and(|c| c.github.identity.is_some())
+    });
     let account = svc
         .spec
         .account

@@ -3829,3 +3829,43 @@ async fn a_refused_create_does_not_stop_the_service() {
     assert_eq!(w.status()["state"], "Ready");
     assert!(revision_names(&w).is_empty());
 }
+
+/// A folder that asks for its person's GitHub: the App is looked up by the account and the agent's own name, and a person who
+/// has none does not block the agent.
+#[tokio::test]
+async fn a_folder_asks_for_the_app_of_its_person_and_runs_without_one() {
+    for app in [Some(app_of_alice()), None] {
+        let connected = app.is_some();
+        let w = World::new("chat");
+        let apps = Arc::new(Apps {
+            app,
+            down: false,
+            asked: Default::default(),
+        });
+        let ctx = Arc::new(
+            Context::new(
+                w.fake.client(),
+                Scripted::wrapping(w.runtime.clone()),
+                w.store.clone(),
+                owner(),
+                Options::default(),
+            )
+            .with_clock(clock())
+            .with_github_apps(apps.clone()),
+        );
+        w.edit_config(|c| c["spec"]["harness"]["adam"]["github"] = json!({"access": "ask"}));
+        w.edit_service(|s| s["spec"]["account"] = json!("alice"));
+        let w = World { ctx, ..w };
+        w.settle().await;
+        let status = w.status();
+        is(&status, "ConfigResolved", "True", "Resolved");
+        let spec = w.runtime.spec(&w.id()).expect("the agent was applied");
+        assert_eq!(
+            format!("{spec:?}").contains("github-app-1001"),
+            connected,
+            "the key is there once the person has an App"
+        );
+        let asked = apps.asked.lock().await.clone();
+        assert_eq!(asked.first(), Some(&("alice".to_owned(), w.name.clone())));
+    }
+}

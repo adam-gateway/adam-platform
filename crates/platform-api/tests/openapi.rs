@@ -1649,6 +1649,8 @@ const MAY_BE_ABSENT: &[&str] = &[
     // AD-087: an agent never sleeps unless the form sets `idleTimeout`.
     "AgentForm/idleTimeout",
     "FolderSettings/maxAccessTier",
+    // An agent has no GitHub unless the form gives it one.
+    "FolderSettings/githubAccess",
     "ModelEndpointForm/reasoningWires",
     "ModelEndpointForm/reasoningBudgets",
     "A2aPushForm/giveUpAfterSecs",

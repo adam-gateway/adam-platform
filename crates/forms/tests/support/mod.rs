@@ -245,6 +245,7 @@ pub fn folder_form(name: &str) -> AgentForm {
         idle_timeout: None,
         agent: AgentKindForm::Folder(FolderSettings {
             max_access_tier: None,
+            github_access: None,
             files: BTreeMap::from([
                 (
                     "instructions.md".to_owned(),
@@ -639,6 +640,7 @@ fn arb_folder_settings() -> impl Strategy<Value = FolderSettings> {
             FolderSettings {
                 files,
                 max_access_tier: None,
+                github_access: None,
             }
         },
     )

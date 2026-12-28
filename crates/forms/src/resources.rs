@@ -10,9 +10,9 @@ use std::collections::BTreeMap;
 use aap_api::{
     A2a, A2aCardSigning, A2aEnv, A2aInterface, A2aPush, Access, Adam, AgentConfig, AgentConfigSpec,
     AgentService, AgentServiceSpec, AgentSource, Authorization, Binary, Coder, ConfigMapKeyRef,
-    DeletionPolicy, Empty, Environment, Folder, Github, GithubApp, GithubIdentity, GithubNone,
-    Harness, HarnessType, Image, Interfaces, McpServer, Model, ModelOauth, NameRef, PushUrl,
-    ReferencesFile, Registry, RunPods, Scaling, Sessions, Tools, UnsupportedInterface,
+    DeletionPolicy, Empty, Environment, Folder, FolderGithub, Github, GithubApp, GithubIdentity,
+    GithubNone, Harness, HarnessType, Image, Interfaces, McpServer, Model, ModelOauth, NameRef,
+    PushUrl, ReferencesFile, Registry, RunPods, Scaling, Sessions, Tools, UnsupportedInterface,
 };
 use aap_ports::{Agent, AgentDraft, Kind, MANAGED_BY_DASHBOARD, MANAGED_BY_LABEL};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
@@ -219,6 +219,7 @@ pub fn to_resources(form: &AgentForm, deployment: &Deployment, namespace: &str) 
                 sessions: sessions_of(form),
                 max_access_tier: None,
                 uploads_inline_max_bytes: form.uploads_inline_max_bytes,
+                github: None,
             }),
             a2a: None,
         },
@@ -246,6 +247,7 @@ pub fn to_resources(form: &AgentForm, deployment: &Deployment, namespace: &str) 
                 sessions: sessions_of(form),
                 max_access_tier: f.max_access_tier,
                 uploads_inline_max_bytes: form.uploads_inline_max_bytes,
+                github: f.github_access.map(|access| FolderGithub { access }),
             }),
             a2a: None,
         },
@@ -515,6 +517,7 @@ fn extract(
                 AgentKindForm::Folder(FolderSettings {
                     files: form_files,
                     max_access_tier: adam.and_then(|a| a.max_access_tier),
+                    github_access: adam.and_then(|a| a.github.as_ref()).map(|g| g.access),
                 })
             }
         },
