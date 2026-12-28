@@ -153,6 +153,11 @@ const SPEC_RULES: &[(&str, &str)] = &[
         "!has(self.maxAccessTier) || (self.binary == 'adam-agent' && has(self.agent.folder))",
         "maxAccessTier is for an agent folder; the coder has coder.maxAccessTier",
     ),
+    // github of an agent folder is not the coder's
+    (
+        "!has(self.github) || (self.binary == 'adam-agent' && has(self.agent.folder))",
+        "github is for an agent folder; the coder has coder.github",
+    ),
     // scaling.front only with topology: split
     (
         "!has(self.front) || self.topology == 'split'",

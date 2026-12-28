@@ -36,6 +36,12 @@ pub(super) fn check_adam(v: &mut Issues, cfg: &AgentConfig, adam: &aap_api::Adam
                 "maxAccessTier is for an agent folder; the coder has coder.maxAccessTier",
             );
         }
+        if adam.github.is_some() {
+            v.add(
+                format!("{me} spec.harness.adam.github"),
+                "github is for an agent folder; the coder has coder.github",
+            );
+        }
     } else if adam.agent.folder.is_none() || coder.is_some() {
         v.add(
             format!("{me} spec.harness.adam"),
@@ -43,6 +49,27 @@ pub(super) fn check_adam(v: &mut Issues, cfg: &AgentConfig, adam: &aap_api::Adam
         );
     }
 
+    // adam names the server it adds `github`, and refuses a second one of the name.
+    if adam.github.is_some() && cfg.spec.tools.mcp_servers.contains_key("github") {
+        v.add(
+            format!("{me} spec.tools.mcpServers[github]"),
+            "the name is taken by the server of spec.harness.adam.github: name this one otherwise, or leave harness.adam.github out",
+        );
+    }
+    // Both would run a server of their own on the same port.
+    if adam.github.is_some()
+        && cfg
+            .spec
+            .tools
+            .github_mcp
+            .as_ref()
+            .is_some_and(|g| g.sidecar)
+    {
+        v.add(
+            format!("{me} spec.tools.githubMcp.sidecar"),
+            "refused beside spec.harness.adam.github, which runs the GitHub server itself: leave one of the two out",
+        );
+    }
     if let Some(folder) = &adam.agent.folder {
         check_folder(v, "AgentConfig spec.harness.adam.agent.folder", folder);
     }

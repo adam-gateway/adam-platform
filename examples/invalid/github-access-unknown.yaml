@@ -1,0 +1,26 @@
+# Refused: harness.adam.github.access is not one of the three.
+# expect: spec.harness.adam.github.access: Unsupported value: "merge": supported values: "read", "ask", "write"
+apiVersion: agents.vymalo.com/v1alpha1
+kind: AgentConfig
+metadata:
+  name: invalid-github-access-unknown
+  namespace: another-agentic-system
+spec:
+  harness:
+    type: adam-rs
+    adam:
+      binary: adam-agent
+      agent:
+        folder:
+          files:
+            instructions.md: |
+              Hello.
+      github:
+        access: merge
+  model:
+    model: m
+    baseUrl:
+      value: https://gateway.example.invalid/v1
+  environment:
+    image:
+      ref: ghcr.io/vymalo/another-adam-rs/coder:sha-0391809

@@ -1155,6 +1155,7 @@ fn probe(
         agent: AgentKindForm::Folder(FolderSettings {
             files: [("instructions.md".to_owned(), "probe\n".to_owned())].into(),
             max_access_tier: None,
+            github_access: None,
         }),
     };
     let r = to_resources(&form, &probe_deployment(), namespace);
@@ -1513,6 +1514,7 @@ impl Defaults {
             sample(AgentKindForm::Folder(FolderSettings {
                 files: [("instructions.md".to_owned(), "sample\n".to_owned())].into(),
                 max_access_tier: None,
+                github_access: None,
             })),
         ];
         // An A2A image (K11b): its own image, no model, and the two ways to give it a variable.

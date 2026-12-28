@@ -103,6 +103,41 @@ pub fn activity<'e>(
         .filter(|_| adam(config).is_some())
 }
 
+/// The GitHub of an agent folder: the App of its person, what it may do there and whose messages may use it.
+#[derive(Clone, Copy, Debug)]
+pub struct FolderGithub<'a> {
+    /// The App the operator found.
+    pub app: &'a aap_api::GithubApp,
+    /// What the config lets the agent do.
+    pub access: aap_api::GithubAccess,
+    /// The person: the `spec.account` of the service.
+    pub account: &'a str,
+}
+
+/// The GitHub this agent folder gets (`harness.adam.github`), or `None`: the config asks for none, the service has no
+/// account, or its person has no App that is installed somewhere. None of these is an error: the agent runs without GitHub.
+pub fn folder_github<'a>(
+    service: &'a aap_api::AgentService,
+    config: &'a AgentConfig,
+    externals: &'a crate::externals::Externals,
+) -> Option<FolderGithub<'a>> {
+    let asked = adam(config)
+        .filter(|a| !a.is_coder())
+        .and_then(|a| a.github.as_ref())?;
+    let account = service.spec.account.as_deref().map(str::trim)?;
+    let app = externals.github_app.as_ref()?;
+    let installed = app.installation_id.is_some()
+        || app
+            .owners
+            .as_ref()
+            .is_some_and(|o| o.iter().any(|o| !o.trim().is_empty()));
+    (installed && !account.is_empty()).then_some(FolderGithub {
+        app,
+        access: asked.access,
+        account,
+    })
+}
+
 /// The default address of the service: `http://<name>.<namespace>.svc:<port>/`.
 pub fn default_public_url(name: &str, namespace: &str, port: u16) -> String {
     format!("http://{name}.{namespace}.svc:{port}/")

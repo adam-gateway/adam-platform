@@ -145,6 +145,18 @@ fn check_activity(
             ),
         );
     }
+    if service.spec.scaling.topology != Topology::Split
+        && plan::adam(cfg).is_some_and(|a| a.github.is_some())
+        && activity.port() == contract::sidecar::DEFAULT_PORT
+    {
+        v.add(
+            "AgentConfig spec.harness.adam.github",
+            format!(
+                "the GitHub server listens on {}, the port of this operator's activity listener in the same pod: give the operator's `activity` another port",
+                contract::sidecar::DEFAULT_PORT
+            ),
+        );
+    }
     // adam exits 78 when a token is in both lists. Only the same Secret key can be seen here: the operator reads no Secret.
     if let Some(r) = &service.spec.interfaces.a2a.bearer_tokens_secret_ref
         && r.name == activity.tokens_secret().name
