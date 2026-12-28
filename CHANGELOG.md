@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.27.1](https://github.com/vymalo/another-agentic-platform/compare/v0.27.0...v0.27.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **api:** an agent made earlier takes the variables the deployment gives now ([#460](https://github.com/vymalo/another-agentic-platform/issues/460)) ([182da8b](https://github.com/vymalo/another-agentic-platform/commit/182da8b04e53d7262f374fbebd3989791e7bfc47))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-6e89dc4 ([89f0dd3](https://github.com/vymalo/another-agentic-platform/commit/89f0dd33559ea6e0773ef0f1ecf597afc61b4bfd))
+
 ## [0.27.0](https://github.com/vymalo/another-agentic-platform/compare/v0.26.0...v0.27.0) (2026-12-27)
 
 
