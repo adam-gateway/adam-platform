@@ -244,3 +244,37 @@ async fn a_retained_database_keeps_its_data_and_a_lost_secret_is_made_again() {
     let purged = w.store.purge(&id).await.unwrap();
     assert!(purged.existed);
 }
+
+#[tokio::test]
+async fn a_database_left_half_made_is_finished_and_public_cannot_connect() {
+    let Some(admin) = admin_uri() else { return };
+    let w = world(admin);
+    let n = unique("half");
+    let id = StoreId::new("agents", &n);
+    let s = spec(&n, DeletionPolicy::Delete);
+    w.store.ensure(&id, &s).await.unwrap();
+    // What a pass that stopped after `CREATE DATABASE` leaves.
+    let admin = connect(&w.admin_uri).await;
+    for sql in [
+        format!("COMMENT ON DATABASE \"{n}\" IS NULL"),
+        format!("GRANT CONNECT ON DATABASE \"{n}\" TO PUBLIC"),
+    ] {
+        admin.batch_execute(&sql).await.unwrap();
+    }
+
+    w.store.ensure(&id, &s).await.unwrap();
+    let row = admin
+        .query_one(
+            "SELECT shobj_description(oid, 'pg_database'), has_database_privilege('pg_monitor', oid, 'CONNECT') FROM pg_database WHERE datname = $1",
+            &[&n],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        row.get::<_, Option<String>>(0).as_deref(),
+        Some("aap-store v1 scope=agents policy=delete")
+    );
+    assert!(!row.get::<_, bool>(1), "PUBLIC may connect");
+    let out = w.store.release(&id, DeletionPolicy::Delete).await.unwrap();
+    assert!(out.existed && !out.retained);
+}

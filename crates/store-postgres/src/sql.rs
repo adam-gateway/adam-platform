@@ -120,6 +120,15 @@ pub fn comment_on_database(db: &str, text: &str) -> Result<String, SqlError> {
     ))
 }
 
+/// `COMMENT ON ROLE "<role>" IS '<text>'`.
+pub fn comment_on_role(role: &str, text: &str) -> Result<String, SqlError> {
+    Ok(format!(
+        "COMMENT ON ROLE {} IS {}",
+        quote_ident(role)?,
+        quote_literal(text)?
+    ))
+}
+
 /// `DROP DATABASE IF EXISTS "<db>" WITH (FORCE)`: the open sessions of the agent are ended, as the agent is gone.
 pub fn drop_database(db: &str) -> Result<String, SqlError> {
     Ok(format!(
@@ -275,6 +284,10 @@ mod tests {
         assert_eq!(
             comment_on_database("coder-me", "x").unwrap(),
             r#"COMMENT ON DATABASE "coder-me" IS 'x'"#
+        );
+        assert_eq!(
+            comment_on_role("coder-me", "x").unwrap(),
+            r#"COMMENT ON ROLE "coder-me" IS 'x'"#
         );
         assert_eq!(
             drop_database("coder-me").unwrap(),
