@@ -326,6 +326,20 @@ pub struct FolderDefaults {
     /// material only (a CA certificate), never a key: the folder is a ConfigMap. At most 64 KiB in all.
     #[serde(default)]
     pub files: BTreeMap<String, String>,
+    /// What one agent gets besides, by the agent's name: a setting that is tried on one before it reaches the rest. An agent
+    /// that is not named, or not there, is not touched. Taking a name out takes its variables from the agent at its next save
+    /// on the owner's route.
+    #[serde(default)]
+    pub agents: BTreeMap<String, FolderAgentDefaults>,
+}
+
+/// What [`FolderDefaults::agents`] holds for one agent.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FolderAgentDefaults {
+    /// Literal variables, as in [`FolderDefaults::extra_env`]: one with the same name wins over that.
+    #[serde(default)]
+    pub extra_env: BTreeMap<String, String>,
 }
 
 /// The most bytes the folder defaults' files may hold, paths and contents together.
@@ -361,6 +375,16 @@ impl FolderDefaults {
             &self.extra_env,
             &self.secret_env,
         ));
+        for (name, agent) in &self.agents {
+            for e in &self.secret_env {
+                if agent.extra_env.contains_key(&e.name) {
+                    out.push(format!(
+                        "defaults.folder.agents[{name}].extraEnv[{}]: also in secretEnv; a variable has one source",
+                        e.name
+                    ));
+                }
+            }
+        }
         out
     }
 }
@@ -500,6 +524,9 @@ impl Defaults {
                 let f = &self.folder;
                 deployment.resources.clone_from(&f.resources);
                 deployment.extra_env = named(&f.extra_env, name);
+                if let Some(own) = f.agents.get(name) {
+                    deployment.extra_env.extend(named(&own.extra_env, name));
+                }
                 deployment.secret_env.clone_from(&f.secret_env);
                 deployment.folder_files.clone_from(&f.files);
             }

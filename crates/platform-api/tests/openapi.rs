@@ -1769,6 +1769,8 @@ const MAY_BE_ABSENT: &[&str] = &[
     "Defaults/folder/extraEnv",
     "Defaults/folder/secretEnv",
     "Defaults/folder/files",
+    "Defaults/folder/agents",
+    "Defaults/folder/agents/additionalProperties/extraEnv",
     "Defaults/a2a/resources",
     "Deployment/security/runAsUser",
     "Deployment/security/runAsGroup",

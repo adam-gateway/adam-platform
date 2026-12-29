@@ -1803,6 +1803,24 @@
           "folder": {
             "additionalProperties": false,
             "properties": {
+              "agents": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "extraEnv": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Literal variables of this agent; they win over the ones of every folder agent.",
+                      "type": "object"
+                    }
+                  },
+                  "required": [],
+                  "type": "object"
+                },
+                "description": "What one folder agent gets besides, by its name.",
+                "type": "object"
+              },
               "extraEnv": {
                 "additionalProperties": {
                   "type": "string"

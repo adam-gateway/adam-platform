@@ -157,6 +157,12 @@ defaults:
     # files:
     #   .mcp-ca.pem: |
     #     -----BEGIN CERTIFICATE-----
+    # `agents` gives one agent, by its name, variables besides: to try a setting on it before the rest get it. They win over
+    # `extraEnv`. An agent made before gets them, or loses them again, at its next save on the owner's route.
+    # agents:
+    #   coder-me:
+    #     extraEnv:
+    #       SI_MEMORY_STORE: database
   # An image that serves A2A itself (K11b) gets the same, and nothing else: the platform gives it no model and no tools.
   a2a:
     resources:

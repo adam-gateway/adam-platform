@@ -38,8 +38,8 @@ pub use agent::{
 };
 pub use defaults::{
     A2aDefaults, CnpgRefDefault, CoderDefaults, CoderDeployment, Defaults, Deployment,
-    FOLDER_DEFAULT_FILES_MAX_BYTES, FolderDefaults, SecretPattern, StoreDefault,
-    is_deployment_file,
+    FOLDER_DEFAULT_FILES_MAX_BYTES, FolderAgentDefaults, FolderDefaults, SecretPattern,
+    StoreDefault, is_deployment_file,
 };
 pub use error::FormError;
 pub use export::{ExportError, export_agent, export_object};
