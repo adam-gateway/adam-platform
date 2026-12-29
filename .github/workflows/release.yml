@@ -32,6 +32,7 @@ name: release
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
 #     --certificate-identity-regexp '^https://github.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'
 #   gh attestation verify oci://ghcr.io/vymalo/another-agentic-platform/operator:X.Y.Z -R vymalo/another-agentic-platform
+# Releases after 0.30.0 are signed with cosign 3. Its `verify` needs `--new-bundle-format=false` for the images of 0.30.0 and older.
 #
 # The charts: a COPY of deploy/operator has `image.tag` and `api.image.tag` set to X.Y.Z and both digests set by
 # `cargo xtask chart release-pin`, and is packaged; git keeps `sha-<7>`, written by `chart bump-tag` only, and main's bump commit is unchanged.
@@ -382,7 +383,7 @@ jobs:
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
-      - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: tag the tested images X.Y.Z (and X.Y), by digest
         run: |
@@ -814,7 +815,7 @@ jobs:
             cat "$dist/SHA256SUMS"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: sign and attach a bundle only where the release has none
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -932,7 +933,7 @@ jobs:
     steps:
       - name: Mint the release App token for the tap
         id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.RELEASE_PLEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}

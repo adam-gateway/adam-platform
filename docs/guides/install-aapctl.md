@@ -62,6 +62,8 @@ The first reads the keyless signature in the `.bundle` beside the tarball: the c
 repository's `release.yml`, at a tag. The second reads the build provenance attestation: which workflow, which commit and
 which run built the file. Both fail loudly, and neither trusts a key this repository publishes.
 
+Use cosign 3 or newer. Releases after 0.30.0 are signed with it, and it also reads the bundles of 0.30.0.
+
 **A release is published once.** If a publish was re-run by hand (`workflow_dispatch`), it keeps the assets the first run
 attached: it compares their `SHA256SUMS` with the one it built, uploads nothing when they are identical, and stops with the tag
 named when they are not — a rebuild is not bit-reproducible, and a formula's checksums already name the published files. A
