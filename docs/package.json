@@ -18,7 +18,11 @@
     "vitepress-mermaid-renderer": "1.2.3",
     "vitepress-openapi": "0.2.21",
     "vitepress-plugin-group-icons": "1.8.2",
-    "vue": "3.5.13",
+    "vue": "3.5.42",
     "yaml": "2.8.1"
+  },
+  "overrides": {
+    "vite": "6.4.6",
+    "esbuild": "0.25.12"
   }
 }

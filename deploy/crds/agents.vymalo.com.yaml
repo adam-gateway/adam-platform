@@ -8,10 +8,8 @@ metadata:
 spec:
   group: agents.vymalo.com
   names:
-    categories: []
     kind: AgentConfig
     plural: agentconfigs
-    shortNames: []
     singular: agentconfig
   scope: Namespaced
   versions:
@@ -1284,10 +1282,8 @@ metadata:
 spec:
   group: agents.vymalo.com
   names:
-    categories: []
     kind: AgentService
     plural: agentservices
-    shortNames: []
     singular: agentservice
   scope: Namespaced
   versions:
@@ -2292,10 +2288,8 @@ metadata:
 spec:
   group: agents.vymalo.com
   names:
-    categories: []
     kind: ModelEndpoint
     plural: modelendpoints
-    shortNames: []
     singular: modelendpoint
   scope: Namespaced
   versions:
@@ -2540,10 +2534,8 @@ metadata:
 spec:
   group: agents.vymalo.com
   names:
-    categories: []
     kind: ToolProvider
     plural: toolproviders
-    shortNames: []
     singular: toolprovider
   scope: Namespaced
   versions:
@@ -2811,10 +2803,8 @@ metadata:
 spec:
   group: agents.vymalo.com
   names:
-    categories: []
     kind: AgentRoute
     plural: agentroutes
-    shortNames: []
     singular: agentroute
   scope: Namespaced
   versions:
@@ -2968,10 +2958,8 @@ metadata:
 spec:
   group: agents.vymalo.com
   names:
-    categories: []
     kind: ToolUniverse
     plural: tooluniverses
-    shortNames: []
     singular: tooluniverse
   scope: Namespaced
   versions:
@@ -3253,10 +3241,8 @@ metadata:
 spec:
   group: agents.vymalo.com
   names:
-    categories: []
     kind: AccessPolicy
     plural: accesspolicies
-    shortNames: []
     singular: accesspolicy
   scope: Namespaced
   versions:
@@ -3410,10 +3396,8 @@ metadata:
 spec:
   group: agents.vymalo.com
   names:
-    categories: []
     kind: SecurityProfile
     plural: securityprofiles
-    shortNames: []
     singular: securityprofile
   scope: Namespaced
   versions:
@@ -3667,10 +3651,8 @@ metadata:
 spec:
   group: agents.vymalo.com
   names:
-    categories: []
     kind: AgentEnvironment
     plural: agentenvironments
-    shortNames: []
     singular: agentenvironment
   scope: Namespaced
   versions:
@@ -3971,10 +3953,8 @@ metadata:
 spec:
   group: agents.vymalo.com
   names:
-    categories: []
     kind: AgentRevision
     plural: agentrevisions
-    shortNames: []
     singular: agentrevision
   scope: Namespaced
   versions:
