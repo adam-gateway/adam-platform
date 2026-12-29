@@ -88,6 +88,13 @@ pub enum Statement {
         /// The comment.
         text: String,
     },
+    /// `COMMENT ON ROLE <role> IS <text>`.
+    CommentRole {
+        /// The role.
+        role: String,
+        /// The comment.
+        text: String,
+    },
     /// `DROP DATABASE IF EXISTS <database> WITH (FORCE)`.
     DropDatabase {
         /// The database.
@@ -111,6 +118,7 @@ impl Statement {
             Self::CreateDatabase { database, owner } => sql::create_database(database, owner),
             Self::RevokeConnect { database } => sql::revoke_connect(database),
             Self::Comment { database, text } => sql::comment_on_database(database, text),
+            Self::CommentRole { role, text } => sql::comment_on_role(role, text),
             Self::DropDatabase { database } => sql::drop_database(database),
             Self::DropRole { role } => sql::drop_role(role),
         }
@@ -127,6 +135,12 @@ pub trait Admin: Send + Sync {
         &self,
         database: &str,
     ) -> impl Future<Output = Result<Option<Option<String>>, AdminError>> + Send;
+
+    /// The comment of the role: `None` when there is no such role, or it has no comment.
+    fn role_comment(
+        &self,
+        role: &str,
+    ) -> impl Future<Output = Result<Option<String>, AdminError>> + Send;
 
     /// Every database that has a comment: its name and the comment.
     fn commented_databases(
@@ -239,6 +253,18 @@ impl Admin for PgAdmin {
             .await
             .map_err(describe)?;
         Ok(rows.first().map(|row| row.get::<_, Option<String>>(0)))
+    }
+
+    async fn role_comment(&self, role: &str) -> Result<Option<String>, AdminError> {
+        let client = self.connect().await?;
+        let rows = client
+            .query(
+                "SELECT shobj_description(oid, 'pg_authid') FROM pg_roles WHERE rolname = $1",
+                &[&role],
+            )
+            .await
+            .map_err(describe)?;
+        Ok(rows.first().and_then(|row| row.get::<_, Option<String>>(0)))
     }
 
     async fn commented_databases(&self) -> Result<Vec<(String, String)>, AdminError> {

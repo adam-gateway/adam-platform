@@ -74,6 +74,7 @@ async fn ensure_makes_the_role_the_database_and_the_secret() {
         h.cluster.log().await,
         [
             "create-role",
+            "comment-role",
             "create-database",
             "revoke-connect",
             "comment"
@@ -444,4 +445,109 @@ async fn a_present_retain_keeps_the_database_that_the_record_says_to_delete() {
         "the database stays"
     );
     assert_eq!(h.store.retained(NS).await.unwrap().len(), 1);
+}
+
+/// The administrator's connection is lost, or the operator stops, between two statements. `CREATE DATABASE` cannot share a
+/// transaction with the comment that says whose the database is, so a database can be there without it.
+#[tokio::test]
+async fn a_database_left_without_its_mark_is_finished_by_the_next_pass() {
+    for step in ["revoke-connect", "comment"] {
+        // The failure is seen: the Secret is taken back.
+        let h = harness();
+        let s = spec("a", DeletionPolicy::Delete);
+        h.cluster.fail_next(step).await;
+        let err = h.store.ensure(&id("a"), &s).await.unwrap_err();
+        assert_eq!(err.class(), ErrorClass::Transient, "{step}: {err}");
+        assert!(h.cluster.database("a").await.unwrap().comment.is_none());
+        let status = h.store.ensure(&id("a"), &s).await.unwrap();
+        assert_eq!(status.state, StoreState::DatabaseReady, "{step}");
+        let db = h.cluster.database("a").await.unwrap();
+        assert!(db.connect_revoked, "{step}: PUBLIC may not connect");
+        assert_eq!(
+            db.comment.as_deref(),
+            Some("aap-store v1 scope=agents policy=delete"),
+            "{step}"
+        );
+
+        // The operator stopped there: the Secret stayed, and its password is the role's.
+        {
+            let mut c = h.cluster.0.lock().await;
+            let db = c.databases.get_mut("a").unwrap();
+            db.comment = None;
+            db.connect_revoked = false;
+        }
+        let password = h.cluster.password_of("a").await;
+        h.store.ensure(&id("a"), &s).await.unwrap();
+        let db = h.cluster.database("a").await.unwrap();
+        assert!(db.connect_revoked && db.comment.is_some(), "{step}");
+        assert_eq!(h.cluster.password_of("a").await, password, "same password");
+    }
+}
+
+#[tokio::test]
+async fn a_database_left_without_its_mark_goes_with_its_service() {
+    let h = harness();
+    h.cluster.fail_next("revoke-connect").await;
+    h.store
+        .ensure(&id("a"), &spec("a", DeletionPolicy::Delete))
+        .await
+        .unwrap_err();
+    let out = h
+        .store
+        .release(&id("a"), DeletionPolicy::Delete)
+        .await
+        .unwrap();
+    assert!(out.existed && !out.retained);
+    assert!(h.cluster.database("a").await.is_none());
+    assert!(h.cluster.password_of("a").await.is_none());
+}
+
+#[tokio::test]
+async fn a_database_without_a_mark_is_not_ours_when_its_role_is_another_namespaces() {
+    let h = harness();
+    h.cluster.fail_next("revoke-connect").await;
+    h.store
+        .ensure(&id("a"), &spec("a", DeletionPolicy::Delete))
+        .await
+        .unwrap_err();
+    let elsewhere = StoreId::new("elsewhere", "a");
+    h.cluster.clear_log().await;
+    let err = h
+        .store
+        .ensure(&elsewhere, &spec("a", DeletionPolicy::Delete))
+        .await
+        .unwrap_err();
+    assert_eq!(err.class(), ErrorClass::Invalid, "{err}");
+    let out = h
+        .store
+        .release(&elsewhere, DeletionPolicy::Delete)
+        .await
+        .unwrap();
+    assert!(!out.existed);
+    assert!(h.cluster.log().await.is_empty(), "nothing was touched");
+}
+
+/// An empty scope is every namespace: what an operator that watches them all asks the retention sweep with.
+#[tokio::test]
+async fn an_empty_scope_lists_the_retained_databases_of_every_namespace() {
+    let h = harness();
+    let other = StoreId::new("others", "b");
+    for id in [&id("a"), &other] {
+        h.store
+            .ensure(id, &spec(id.name(), DeletionPolicy::Retain))
+            .await
+            .unwrap();
+        h.store.release(id, DeletionPolicy::Retain).await.unwrap();
+    }
+    let kept: Vec<_> = h
+        .store
+        .retained("")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|k| k.id)
+        .collect();
+    assert_eq!(kept, [id("a"), other.clone()]);
+    assert!(h.store.purge(&other).await.unwrap().existed);
+    assert_eq!(h.store.retained("").await.unwrap().len(), 1);
 }

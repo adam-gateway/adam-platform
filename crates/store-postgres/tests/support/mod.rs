@@ -21,6 +21,7 @@ pub struct Db {
 #[derive(Debug, Default)]
 pub struct ClusterState {
     pub roles: BTreeMap<String, String>,
+    pub role_comments: BTreeMap<String, String>,
     pub databases: BTreeMap<String, Db>,
     /// The kind of every statement that ran, in order (`create-role`, ...), never a password.
     pub log: Vec<&'static str>,
@@ -38,6 +39,7 @@ fn kind(s: &Statement) -> &'static str {
         Statement::CreateDatabase { .. } => "create-database",
         Statement::RevokeConnect { .. } => "revoke-connect",
         Statement::Comment { .. } => "comment",
+        Statement::CommentRole { .. } => "comment-role",
         Statement::DropDatabase { .. } => "drop-database",
         Statement::DropRole { .. } => "drop-role",
     }
@@ -90,6 +92,10 @@ impl Admin for FakeCluster {
             .databases
             .get(database)
             .map(|d| d.comment.clone()))
+    }
+
+    async fn role_comment(&self, role: &str) -> Result<Option<String>, AdminError> {
+        Ok(self.0.lock().await.role_comments.get(role).cloned())
     }
 
     async fn commented_databases(&self) -> Result<Vec<(String, String)>, AdminError> {
@@ -150,11 +156,18 @@ impl Admin for FakeCluster {
                     d.comment = Some(text);
                 }
             }
+            Statement::CommentRole { role, text } => {
+                if !s.roles.contains_key(&role) {
+                    return Err(AdminError::Unavailable("no such role".into()));
+                }
+                s.role_comments.insert(role, text);
+            }
             Statement::DropDatabase { database } => {
                 s.databases.remove(&database);
             }
             Statement::DropRole { role } => {
                 s.roles.remove(&role);
+                s.role_comments.remove(&role);
             }
         }
         Ok(())

@@ -36,13 +36,17 @@ The store does **not** detect a Secret of that name that it did not make, becaus
 ## The comment is the memory
 
 `aap-store v1 scope=<namespace> policy=retain|delete [retained=<unix seconds>]`, as the comment of the database. A database without it
-is never written to (`InvalidSpec`). Neither is one with another scope. Two namespaces with a service of the same name do not share a database.
+is never written to (`InvalidSpec`), with one exception below. Neither is one with another scope. Two namespaces with a service of the same name do not share a database.
+
+PostgreSQL cannot make a database and comment on it in one transaction. So the store writes the comment on the role first. A pass that
+stops half-way leaves a database with no comment. If its role has our comment for this scope, the next `ensure` finishes the database, and a
+`release` treats it as ours.
 
 | Call | Does |
 |---|---|
 | `release` under `Delete` | `DROP DATABASE ... WITH (FORCE)`, `DROP ROLE`, and the Secret deleted at once |
 | `release` under `Retain` | keeps both, and writes `retained=<now>` once (a second release leaves the mark) |
-| `retained(scope)` | the databases of that scope that carry the mark |
+| `retained(scope)` | the databases of that scope that carry the mark; of every scope when it is empty |
 | `purge(id)` | drops a database that carries the mark; never one a service runs on |
 | `ensure` of a retained database | the mark is cleared with the next comment |
 
@@ -68,8 +72,8 @@ Run `cargo test -p aap-store-postgres`. It runs:
 - the SQL as text;
 - the steps against a fake cluster and fake Secrets (`tests/flow.rs`);
 - the conformance suite of `aap-ports` (`tests/conformance.rs`);
-- two cases against a real server (`tests/postgres.rs`). An agent logs in to its own database and to no other. A second `ensure` keeps the
-  password. `Delete` leaves nothing. `Retain` keeps the data and makes a lost Secret again.
+- three cases against a real server (`tests/postgres.rs`). An agent logs in to its own database and to no other. A second `ensure` keeps the
+  password. `Delete` leaves nothing. `Retain` keeps the data and makes a lost Secret again. `ensure` finishes a half-made database.
 
 The real-server cases need `AAP_TEST_PG_ADMIN_URI`, a superuser's string such as `postgresql://postgres:...@127.0.0.1:5432/postgres`.
 Without it they skip and say so. With `AAP_TEST_REQUIRE_BACKEND=1` (CI job `store-postgres`), a missing variable fails them.

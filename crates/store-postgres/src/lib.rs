@@ -137,9 +137,33 @@ impl<A: Admin, S: Secrets> Shared<A, S> {
             .database_comment(id.name())
             .await
             .map_err(admin_error)?;
-        Ok(comment
-            .flatten()
-            .as_deref()
+        match comment {
+            None => Ok(None),
+            Some(comment) => self.record_of(id, comment.as_deref()).await,
+        }
+    }
+
+    /// Whose the database `name` with this comment is: its record, when it is ours. A database with **no** comment is one a
+    /// pass was stopped at (`CREATE DATABASE` cannot share a transaction with the comment), or somebody else's: the comment
+    /// of its role, written before the database is made, says which.
+    async fn record_of(
+        &self,
+        id: &StoreId,
+        comment: Option<&str>,
+    ) -> Result<Option<Record>, StoreError> {
+        let of_role;
+        let text = match comment {
+            Some(text) => Some(text),
+            None => {
+                of_role = self
+                    .admin
+                    .role_comment(id.name())
+                    .await
+                    .map_err(admin_error)?;
+                of_role.as_deref()
+            }
+        };
+        Ok(text
             .and_then(Record::parse)
             .filter(|r| r.scope == id.scope()))
     }
@@ -185,11 +209,22 @@ impl<A: Admin, S: Secrets> Shared<A, S> {
     }
 
     async fn make_database(&self, name: &str, record: &Record) -> Result<(), StoreError> {
+        // The role says whose the database is until the database does: see `record_of`.
+        self.run(Statement::CommentRole {
+            role: name.to_owned(),
+            text: record.render(),
+        })
+        .await?;
         self.run(Statement::CreateDatabase {
             database: name.to_owned(),
             owner: name.to_owned(),
         })
         .await?;
+        self.finish_database(name, record).await
+    }
+
+    /// What follows `CREATE DATABASE`. Each statement may run again.
+    async fn finish_database(&self, name: &str, record: &Record) -> Result<(), StoreError> {
         self.run(Statement::RevokeConnect {
             database: name.to_owned(),
         })
@@ -215,11 +250,8 @@ impl<A: Admin, S: Secrets> Shared<A, S> {
             .map_err(admin_error)?;
         let database_exists = existing.is_some();
         if let Some(comment) = &existing {
-            let ours = comment
-                .as_deref()
-                .and_then(Record::parse)
-                .is_some_and(|r| r.scope == id.scope());
-            if !ours {
+            let ours = self.record_of(id, comment.as_deref()).await?;
+            if ours.is_none() {
                 return Err(StoreError::InvalidSpec(format!(
                     "a database {name} exists on the shared PostgreSQL cluster and is not this store's for the namespace {}; nothing was changed (rename the service, or remove that database)",
                     id.scope()
@@ -280,9 +312,13 @@ impl<A: Admin, S: Secrets> Shared<A, S> {
         }
 
         // The policy may have changed, and a service that comes back claims its database again: the mark is cleared.
-        let current = existing.flatten();
-        if database_exists && current.as_deref() != Some(record.render().as_str()) {
-            self.comment(name, &record).await?;
+        match existing {
+            // Ours, and left by a pass that was stopped before `PUBLIC` lost its `CONNECT`.
+            Some(None) => self.finish_database(name, &record).await?,
+            Some(Some(current)) if current != record.render() => {
+                self.comment(name, &record).await?;
+            }
+            Some(Some(_)) | None => {}
         }
         Ok(StoreStatus {
             state: StoreState::DatabaseReady,
@@ -413,9 +449,11 @@ impl<A: Admin, S: Secrets> Shared<A, S> {
         Ok(databases
             .into_iter()
             .filter_map(|(name, comment)| {
-                let record = Record::parse(&comment).filter(|r| r.scope == scope)?;
+                // An empty scope is every namespace, as for the other provisioners.
+                let record =
+                    Record::parse(&comment).filter(|r| scope.is_empty() || r.scope == scope)?;
                 Some(RetainedStore {
-                    id: StoreId::new(scope, name),
+                    id: StoreId::new(record.scope, name),
                     retained_at: record.retained_at?,
                 })
             })
