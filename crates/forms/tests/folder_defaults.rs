@@ -40,6 +40,7 @@ fn signed_wire() -> FolderDefaults {
             "-----BEGIN CERTIFICATE-----\nsample\n-----END CERTIFICATE-----\n".to_owned(),
         )]
         .into(),
+        agents: BTreeMap::new(),
     }
 }
 
@@ -136,6 +137,53 @@ fn a_variable_may_name_the_agent_it_is_for() {
         );
         assert_eq!(env["A2A_BINDINGS"], "signed");
     }
+}
+
+/// A setting tried on one agent: that one gets it, over what all of them get, and no other does. Out of the defaults again, the
+/// next save on the owner's route takes it away.
+#[test]
+fn one_agent_may_get_a_variable_that_the_others_do_not() {
+    let before = with_signed_wire();
+    let mut d = before.clone();
+    let own = [
+        ("SI_MEMORY_STORE", "database"),
+        ("IDENTITY_MODE", "off"),
+        ("PERSON_AUDIENCE", "http://{name}.agents.svc"),
+    ];
+    let own = own.map(|(k, v)| (k.to_owned(), v.to_owned()));
+    d.folder.agents.insert(
+        "trial".to_owned(),
+        aap_forms::FolderAgentDefaults {
+            extra_env: BTreeMap::from(own),
+        },
+    );
+    assert!(d.check().is_empty(), "{:?}", d.check());
+    let trial = d.deployment_for(AgentKind::Folder, "trial");
+    assert_eq!(trial.extra_env["SI_MEMORY_STORE"], "database");
+    assert_eq!(trial.extra_env["IDENTITY_MODE"], "off", "its own wins");
+    assert_eq!(
+        trial.extra_env["PERSON_AUDIENCE"],
+        "http://trial.agents.svc"
+    );
+    assert_eq!(trial.extra_env["A2A_BINDINGS"], "signed", "and the shared");
+    let was = |kind, name: &str| before.deployment_for(kind, name);
+    for (kind, name) in [
+        (AgentKind::Folder, "trial-2"),
+        (AgentKind::Coder, "trial"),
+        (AgentKind::A2a, "trial"),
+    ] {
+        assert_eq!(d.deployment_for(kind, name), was(kind, name), "{name}");
+    }
+    let off = was(AgentKind::Folder, "trial");
+    assert_eq!(trial.with_variables_of(&off), off);
+
+    let own = &mut d.folder.agents.get_mut("trial").unwrap().extra_env;
+    own.insert("VERIFY_REDIS_URL".to_owned(), "redis://x".to_owned());
+    let problems = d.check();
+    assert!(
+        problems.iter().any(|p| p.contains("agents[trial]")),
+        "{problems:?}"
+    );
 }
 
 #[test]

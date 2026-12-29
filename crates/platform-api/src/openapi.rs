@@ -432,7 +432,11 @@ fn schemas() -> Value {
                 "extraEnv": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Literal variables every folder agent gets; never a secret." },
                 "secretEnv": secret_env("Variables every folder agent reads from a Secret key: the reference only."),
                 "files": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Files added at the top of every folder agent's folder, each named `.…`; public material only." },
-            }), &["resources", "extraEnv", "secretEnv", "files"]),
+                "agents": { "type": "object", "description": "What one folder agent gets besides, by its name.",
+                    "additionalProperties": object(json!({
+                        "extraEnv": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Literal variables of this agent; they win over the ones of every folder agent." },
+                    }), &["extraEnv"]) },
+            }), &["resources", "extraEnv", "secretEnv", "files", "agents"]),
             "a2a": object(json!({ "resources": { "type": ["object", "null"], "description": "Kubernetes resource requirements of an image that serves A2A itself (K11b)." } }), &["resources"]),
             "allowedImageRegistries": { "type": ["array", "null"], "items": { "type": "string" },
                                         "description": "The registries an agent's own image may come from (an image needs a tag or digest and one of these). null: any registry, with a tag or digest. An empty list: none, so no agent may name its own image." },

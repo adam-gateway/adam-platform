@@ -266,6 +266,12 @@ fn full_defaults() -> Defaults {
             extra_env: map("LOG", text("info")),
             secret_env: vec![secret_env()],
             files: map(".ca.pem", text("public")),
+            agents: map(
+                "chat",
+                aap_forms::FolderAgentDefaults {
+                    extra_env: map("LOG", text("debug")),
+                },
+            ),
         },
         a2a: A2aDefaults {
             resources: Some(Default::default()),
