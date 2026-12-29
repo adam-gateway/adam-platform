@@ -100,6 +100,8 @@ cosign verify ghcr.io/vymalo/another-agentic-platform/charts/aap-operator:X.Y.Z 
   --certificate-identity-regexp '^https://github.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'
 ```
 
+Use cosign 3 or newer. Releases after 0.30.0 are signed with it. For 0.30.0 and older, add `--new-bundle-format=false`.
+
 A values file for a release must not set `image.tag`, `image.digest`, `api.image.tag` or `api.image.digest`: the package's are the release. **In git the
 tags stay `sha-<7>`**, written by `cargo xtask chart bump-tag` only. So this directory at a release tag names the `sha-<7>` of the commit before it. The version of
 `Chart.yaml` is release-please's, marked `# x-release-please-version`. `cargo xtask check release-version` holds it to the workspace's. The goldens show

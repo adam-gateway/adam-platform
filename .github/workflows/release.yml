@@ -32,6 +32,7 @@ name: release
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
 #     --certificate-identity-regexp '^https://github.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'
 #   gh attestation verify oci://ghcr.io/vymalo/another-agentic-platform/operator:X.Y.Z -R vymalo/another-agentic-platform
+# Releases after 0.30.0 are signed with cosign 3. Its `verify` needs `--new-bundle-format=false` for the images of 0.30.0 and older.
 #
 # The charts: a COPY of deploy/operator has `image.tag` and `api.image.tag` set to X.Y.Z and both digests set by
 # `cargo xtask chart release-pin`, and is packaged; git keeps `sha-<7>`, written by `chart bump-tag` only, and main's bump commit is unchanged.
