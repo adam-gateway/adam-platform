@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.30.0](https://github.com/vymalo/another-agentic-platform/compare/v0.29.0...v0.30.0) (2026-12-29)
+
+
+### Features
+
+* **forms:** variables for one folder agent, by its name ([#472](https://github.com/vymalo/another-agentic-platform/issues/472)) ([98eadd1](https://github.com/vymalo/another-agentic-platform/commit/98eadd11a18e43ee8a8f305dc6adb3c39000f8ae))
+
+
+### Bug Fixes
+
+* **controller:** one store that cannot be deleted no longer keeps the others ([#469](https://github.com/vymalo/another-agentic-platform/issues/469)) ([8aae7f6](https://github.com/vymalo/another-agentic-platform/commit/8aae7f6accb7828598ad6f4c8f7488f1444738d4))
+* **deps:** clear the known vulnerabilities that have a fix ([#471](https://github.com/vymalo/another-agentic-platform/issues/471)) ([fedb066](https://github.com/vymalo/another-agentic-platform/commit/fedb066e4915b786221a1135a676bfec634172a0))
+* **store-postgres:** finish a database that a stopped pass left unmarked ([#470](https://github.com/vymalo/another-agentic-platform/issues/470)) ([a106a6d](https://github.com/vymalo/another-agentic-platform/commit/a106a6d294c82b26f829210ab9d52190923f5b97))
+
+
+### Continuous Integration
+
+* name every action by its commit ([#473](https://github.com/vymalo/another-agentic-platform/issues/473)) ([1c8ad09](https://github.com/vymalo/another-agentic-platform/commit/1c8ad09d046305f06c3bb8140abb1851a2301974))
+* **security:** scan the code weekly with CodeQL and Scorecard ([#467](https://github.com/vymalo/another-agentic-platform/issues/467)) ([726d39e](https://github.com/vymalo/another-agentic-platform/commit/726d39e08cccbea22aa9c468804ad8a5f1f251fb))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-470e9ef ([00179ea](https://github.com/vymalo/another-agentic-platform/commit/00179ea9cf1adc2d5fb525ae0bccc49eb6e0af36))
+* **deploy:** bump operator and api to sha-a106a6d ([b5291a7](https://github.com/vymalo/another-agentic-platform/commit/b5291a780e4cf98ac9a525a9d24f3769978fb980))
+
 ## [0.29.0](https://github.com/vymalo/another-agentic-platform/compare/v0.28.0...v0.29.0) (2026-12-28)
 
 
