@@ -235,8 +235,8 @@ jobs:
       # The toolchain of operator.yml, which builds the same workspace (and of the jobs below that define it).
       RUST_TOOLCHAIN: "1.94.1"
     steps:
-      - uses: actions/checkout@v7
-      - uses: azure/setup-helm@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: helm lint
@@ -265,7 +265,7 @@ jobs:
       # the workspace's, built here: the job has no image.
       - name: Install Rust
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update && rustup default "$RUST_TOOLCHAIN"
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Build the operator binary (the file the chart renders is checked by it)
         run: cargo build --locked -p aap-operator
       - uses: ./.github/actions/xtask
@@ -343,8 +343,8 @@ jobs:
     name: lint Dockerfile
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: hadolint/hadolint-action@v3.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
         with:
           dockerfile: docker/operator/Dockerfile
 
@@ -355,8 +355,8 @@ jobs:
     name: lint the API's Dockerfile
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: hadolint/hadolint-action@v3.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
         with:
           dockerfile: docker/api/Dockerfile
 
@@ -369,7 +369,7 @@ jobs:
     name: shell scripts and the bump
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
         run: shellcheck deploy/operator/tests/e2e/*.sh
       - uses: ./.github/actions/xtask
@@ -437,7 +437,7 @@ jobs:
     if: ${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]') && (github.event_name == 'pull_request') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
       - name: What the bump would change on main
         env:
@@ -464,12 +464,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       # Built here, once, and loaded into the local daemon: the smoke test below and the jobs after this one run what is pushed.
       # Fork pull requests cannot write the cache: ignore-error keeps them green.
       - name: Build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: docker/operator/Dockerfile
@@ -532,7 +532,7 @@ jobs:
       # The image that passed travels to the jobs after this one as a file.
       - name: Save the image
         run: docker save operator:smoke -o "$RUNNER_TEMP/operator.tar"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}/operator.tar
@@ -547,14 +547,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
-      - uses: azure/setup-helm@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       # Built here, once, and loaded into the local daemon: the smoke test below and the push after it run what was tested.
       - name: Build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: docker/api/Dockerfile
@@ -648,7 +648,7 @@ jobs:
       # The image that passed travels to the push as a file.
       - name: Save the image
         run: docker save api:smoke -o "$RUNNER_TEMP/api.tar"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: api-image
           path: ${{ runner.temp }}/api.tar
@@ -663,15 +663,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
       # The coder image is 2.9 GB compressed and a good 8 GB on disk once kind has it: make room first (the action frees disk only when the runner is short of it).
       - uses: ./.github/actions/free-disk-space
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the jobs of operator.yml: Kubernetes v1.37.0, the digest of the index of the tag.
@@ -680,7 +680,7 @@ jobs:
           cluster_name: aap-coder
           wait: 120s
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -706,13 +706,13 @@ jobs:
       # The toolchain of operator.yml, which builds the same workspace.
       RUST_TOOLCHAIN: "1.94.1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag.
@@ -722,11 +722,11 @@ jobs:
           wait: 120s
       # The images that passed their smoke tests, loaded into the cluster: the chart runs them with pullPolicy Never. The agent's image is the
       # stand-in of operator.yml's operator-e2e (busybox pinned by digest that answers /healthz on 8080 as adam-agent would).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: api-image
           path: ${{ runner.temp }}
@@ -738,7 +738,7 @@ jobs:
           kind load docker-image operator:smoke api:smoke aap-stub:ci --name aap-api
       - name: Install Rust
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update && rustup default "$RUST_TOOLCHAIN"
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # Test tooling: the testkit's issuer as a program. Nothing ships it (an example of the crate), and it is not in either image.
       - name: Build the test issuer
         run: cargo build --locked -p aap-auth-oidc --example test-issuer --features testkit
@@ -769,13 +769,13 @@ jobs:
       # The toolchain of operator.yml, which builds the same workspace.
       RUST_TOOLCHAIN: "1.94.1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag.
@@ -785,11 +785,11 @@ jobs:
           wait: 120s
       # The images that passed their smoke tests, loaded into the cluster: the chart runs them with pullPolicy Never. The agent's image is the
       # stand-in of operator.yml's operator-e2e. The orchestrator and Postgres are NOT loaded: the kubelet pulls them, by digest (chain-orchestrator.yaml).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: api-image
           path: ${{ runner.temp }}
@@ -801,7 +801,7 @@ jobs:
           kind load docker-image operator:smoke api:smoke aap-stub:ci --name aap-chain
       - name: Install Rust
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update && rustup default "$RUST_TOOLCHAIN"
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # Test tooling: the testkit's issuer as a program. Nothing ships it (an example of the crate), and it is not in either image.
       - name: Build the test issuer
         run: cargo build --locked -p aap-auth-oidc --example test-issuer --features testkit
@@ -851,15 +851,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The coder image is 3 GB compressed and a good 8 GB on disk once kind has it (the run image shares six of its seven layers): make room first (the action frees disk only when the runner is short of it).
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/xtask
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag. Its network plugin, kindnet, enforces NetworkPolicies
@@ -870,7 +870,7 @@ jobs:
           wait: 120s
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never. The coder, the run image and Postgres are NOT
       # loaded: the kubelet pulls them, by digest (run-pods.yaml, the chart's runPods.image, run-pods-support.yaml).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -893,13 +893,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag. Its network plugin, kindnet, enforces NetworkPolicies
@@ -910,7 +910,7 @@ jobs:
           wait: 120s
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never. The run pod's image is the stand-in of
       # bin/operator/tests/stub, built here and loaded too; the stubs of the broker and of the collector are a Node process on the runner.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -934,13 +934,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag.
@@ -950,7 +950,7 @@ jobs:
           wait: 120s
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never. The pods' image is the stand-in of
       # bin/operator/tests/stub, built here and loaded too. metrics-server is pulled by the kubelet (registry.k8s.io).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -975,15 +975,15 @@ jobs:
     # The coder's image pull (as run-pods-e2e), then a stall of 7 minutes and the runs' end.
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
       # The coder image is 3 GB compressed and a good 8 GB on disk once kind has it: make room first (the action frees disk only when the runner is short of it).
       - uses: ./.github/actions/free-disk-space
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag.
@@ -993,7 +993,7 @@ jobs:
           wait: 120s
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never. The coder, the run image, Postgres and
       # metrics-server are NOT loaded: the kubelet pulls them, by digest.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -1016,15 +1016,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
       # The coder image is 3 GB compressed and a good 8 GB on disk once kind has it: make room first (the action frees disk only when the runner is short of it).
       - uses: ./.github/actions/free-disk-space
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0. Its network plugin, kindnet, enforces NetworkPolicies.
@@ -1034,7 +1034,7 @@ jobs:
           wait: 120s
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never. The coder, the run image
       # and Postgres are NOT loaded: the kubelet pulls them, by digest (sleep.yaml, sleep.values.yaml, sleep-support.yaml).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -1060,15 +1060,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
       # The coder image is 3 GB compressed and a good 8 GB on disk once kind has it (the agent and the scripted model both run it): make room first (the action frees disk only when the runner is short of it).
       - uses: ./.github/actions/free-disk-space
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag. Its network plugin, kindnet, enforces
@@ -1080,7 +1080,7 @@ jobs:
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never. The coder's image (the agent and the
       # model), the catalogue's server and Postgres are NOT loaded: the kubelet pulls them, by digest (run-pods.yaml, examples/toolproviders and
       # k10-support.yaml).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -1105,13 +1105,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag.
@@ -1121,7 +1121,7 @@ jobs:
           wait: 120s
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never. The agent's image is the
       # stand-in of operator.yml's operator-e2e (busybox pinned by digest that answers /healthz on 8080 as adam-agent would).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -1146,13 +1146,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag.
@@ -1162,7 +1162,7 @@ jobs:
           wait: 120s
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never. The agent's image is the
       # stand-in of operator.yml's operator-e2e (busybox pinned by digest that answers /healthz on 8080 as adam-agent would).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -1187,13 +1187,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag.
@@ -1203,7 +1203,7 @@ jobs:
           wait: 120s
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never. The agent's image is the
       # stand-in of operator.yml's operator-e2e (busybox pinned by digest that answers /healthz on 8080 as adam-agent would).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -1228,13 +1228,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/xtask
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: ${{ env.HELM_VERSION }}
       - name: Create a kind cluster
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
           version: v0.33.0
           # The same node image as the other jobs: Kubernetes v1.37.0, the digest of the index of the tag.
@@ -1244,7 +1244,7 @@ jobs:
           wait: 120s
       # The image that passed the smoke test, loaded into the cluster: the chart runs it with pullPolicy Never. The agent's image is the
       # stand-in of operator.yml's operator-e2e (busybox pinned by digest that answers /healthz on 8080 as adam-agent would).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
@@ -1286,15 +1286,15 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: operator-image
           path: ${{ runner.temp }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: api-image
           path: ${{ runner.temp }}
@@ -1302,7 +1302,7 @@ jobs:
         run: |
           docker load -i "$RUNNER_TEMP/operator.tar"
           docker load -i "$RUNNER_TEMP/api.tar"
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -1369,7 +1369,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
