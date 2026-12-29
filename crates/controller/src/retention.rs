@@ -41,21 +41,22 @@ pub struct Swept {
     pub databases: Vec<String>,
     /// `namespace/name` of the volumes deleted.
     pub volumes: Vec<String>,
+    /// What could not be deleted or listed, and why.
+    pub failed: Vec<String>,
 }
 
 /// Delete what has been retained for at least `retention` as of `now` (seconds since the Unix epoch) in `scope`
 /// (a namespace; empty for every namespace).
 ///
-/// # Errors
-///
-/// The first failure of a provider (the rest is tried again at the next sweep).
+/// What cannot be deleted is named in [`Swept::failed`] and tried again at the next sweep. The rest is deleted all the
+/// same: one volume that the cluster never lets go must not keep the data of every other deleted agent.
 pub async fn sweep<R, S>(
     runtime: &R,
     store: &S,
     scope: &str,
     now: i64,
     retention: Duration,
-) -> Result<Swept, crate::Error>
+) -> Swept
 where
     R: RuntimeProvider,
     S: StoreProvisioner,
@@ -63,21 +64,33 @@ where
     let limit = i64::try_from(retention.as_secs()).unwrap_or(i64::MAX);
     let due = |at: i64| now.saturating_sub(at) >= limit;
     let mut swept = Swept::default();
-    for kept in store.retained(scope).await? {
-        if due(kept.retained_at) && store.purge(&kept.id).await?.existed {
-            swept
-                .databases
-                .push(format!("{}/{}", kept.id.scope(), kept.id.name()));
+    match store.retained(scope).await {
+        Ok(all) => {
+            for kept in all.into_iter().filter(|kept| due(kept.retained_at)) {
+                let name = format!("{}/{}", kept.id.scope(), kept.id.name());
+                match store.purge(&kept.id).await {
+                    Ok(done) if done.existed => swept.databases.push(name),
+                    Ok(_) => {}
+                    Err(e) => swept.failed.push(format!("the database of {name}: {e}")),
+                }
+            }
         }
+        Err(e) => swept.failed.push(format!("the list of databases: {e}")),
     }
-    for kept in runtime.retained_volumes(scope).await? {
-        if due(kept.retained_at) && runtime.purge_volumes(&kept.id).await?.existed {
-            swept
-                .volumes
-                .push(format!("{}/{}", kept.id.scope(), kept.id.name()));
+    match runtime.retained_volumes(scope).await {
+        Ok(all) => {
+            for kept in all.into_iter().filter(|kept| due(kept.retained_at)) {
+                let name = format!("{}/{}", kept.id.scope(), kept.id.name());
+                match runtime.purge_volumes(&kept.id).await {
+                    Ok(done) if done.existed => swept.volumes.push(name),
+                    Ok(_) => {}
+                    Err(e) => swept.failed.push(format!("the volumes of {name}: {e}")),
+                }
+            }
         }
+        Err(e) => swept.failed.push(format!("the list of volumes: {e}")),
     }
-    Ok(swept)
+    swept
 }
 
 /// Remove what a released store left in an object of someone else, as of `now`, in `scope` (see [`StoreProvisioner::clean_up`]). It
@@ -117,14 +130,13 @@ pub(crate) async fn run<R, S>(
             for scope in &scopes {
                 // With the retention off (`after_delete` is `None`) nothing is purged, but the leftovers are still cleaned.
                 if let Some(after) = retention.after_delete {
-                    match sweep(&runtime, &store, scope, unix_now(), after).await {
-                        Ok(done) => {
-                            for what in done.databases.iter().chain(&done.volumes) {
-                                tracing::info!(retained = %what, "deleted retained data after the retention period");
-                                metrics.inc(name::RETENTION_PURGED, &[]);
-                            }
-                        }
-                        Err(e) => tracing::warn!("retention sweep of {scope:?} failed: {e}"),
+                    let done = sweep(&runtime, &store, scope, unix_now(), after).await;
+                    for what in done.databases.iter().chain(&done.volumes) {
+                        tracing::info!(retained = %what, "deleted retained data after the retention period");
+                        metrics.inc(name::RETENTION_PURGED, &[]);
+                    }
+                    for what in &done.failed {
+                        tracing::warn!("retention sweep of {scope:?} left {what}");
                     }
                 }
                 match clean_up(&store, scope, unix_now()).await {
@@ -185,17 +197,17 @@ mod tests {
 
         // One second short of the period: nothing is deleted.
         let early = 1_000 + i64::try_from(90 * DAY).unwrap() - 1;
-        let swept = sweep(&rt, &store, "ns", early, period).await.unwrap();
+        let swept = sweep(&rt, &store, "ns", early, period).await;
         assert_eq!(swept, Swept::default());
         assert_eq!(store.retained("ns").await.unwrap().len(), 1);
 
         // On the day: it goes, once.
         let due = early + 1;
-        let swept = sweep(&rt, &store, "ns", due, period).await.unwrap();
+        let swept = sweep(&rt, &store, "ns", due, period).await;
         assert_eq!(swept.databases, vec!["ns/a".to_owned()]);
         assert!(store.retained("ns").await.unwrap().is_empty());
         assert_eq!(
-            sweep(&rt, &store, "ns", due, period).await.unwrap(),
+            sweep(&rt, &store, "ns", due, period).await,
             Swept::default()
         );
     }
@@ -213,7 +225,7 @@ mod tests {
         // A century later the agent still runs: it is not retained, and a direct purge is refused.
         let far = i64::MAX / 2;
         assert_eq!(
-            sweep(&rt, &store, "ns", far, period).await.unwrap(),
+            sweep(&rt, &store, "ns", far, period).await,
             Swept::default()
         );
         assert!(!store.purge(&id).await.unwrap().existed);
@@ -229,10 +241,79 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            sweep(&rt, &store, "ns", far, period).await.unwrap(),
+            sweep(&rt, &store, "ns", far, period).await,
             Swept::default()
         );
         assert!(store.spec(&id).is_some());
+    }
+
+    /// A store whose backend never lets go of `ns/a`.
+    struct Stuck(MemoryStore);
+
+    impl StoreProvisioner for Stuck {
+        fn capabilities(&self) -> aap_ports::StoreCapabilities {
+            self.0.capabilities()
+        }
+        async fn ensure(
+            &self,
+            id: &StoreId,
+            spec: &StoreSpec,
+        ) -> Result<aap_ports::StoreStatus, aap_ports::StoreError> {
+            self.0.ensure(id, spec).await
+        }
+        async fn release(
+            &self,
+            id: &StoreId,
+            policy: aap_ports::DeletionPolicy,
+        ) -> Result<aap_ports::ReleaseOutcome, aap_ports::StoreError> {
+            self.0.release(id, policy).await
+        }
+        async fn retained(
+            &self,
+            scope: &str,
+        ) -> Result<Vec<aap_ports::RetainedStore>, aap_ports::StoreError> {
+            self.0.retained(scope).await
+        }
+        async fn purge(
+            &self,
+            id: &StoreId,
+        ) -> Result<aap_ports::ReleaseOutcome, aap_ports::StoreError> {
+            if id.name() == "a" {
+                return Err(aap_ports::StoreError::Unsupported("stuck"));
+            }
+            self.0.purge(id).await
+        }
+    }
+
+    #[tokio::test]
+    async fn one_store_that_cannot_be_deleted_does_not_keep_the_others() {
+        let (rt, store) = (MemoryRuntime::new(), Stuck(MemoryStore::new()));
+        store.0.set_now(0);
+        for name in ["a", "b", "c"] {
+            let id = StoreId::new("ns", name);
+            store
+                .ensure(&id, &cnpg(DeletionPolicy::Retain))
+                .await
+                .unwrap();
+            store
+                .release(&id, aap_ports::DeletionPolicy::Delete)
+                .await
+                .unwrap();
+        }
+        let period = Duration::from_secs(DAY);
+        let now = i64::try_from(DAY).unwrap();
+        let mut swept = sweep(&rt, &store, "ns", now, period).await;
+        swept.databases.sort();
+        assert_eq!(swept.databases, ["ns/b", "ns/c"]);
+        assert_eq!(swept.failed.len(), 1);
+        assert!(
+            swept.failed[0].starts_with("the database of ns/a: "),
+            "{:?}",
+            swept.failed
+        );
+        // The one that is left is tried again.
+        let again = sweep(&rt, &store, "ns", now, period).await;
+        assert_eq!((again.databases.len(), again.failed.len()), (0, 1));
     }
 
     /// A store that records what `clean_up` was asked, and answers with one leftover.
