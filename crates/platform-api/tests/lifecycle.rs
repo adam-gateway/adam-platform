@@ -315,6 +315,7 @@ async fn a_row_of_the_list_has_every_member_and_no_other() {
             "description": "Answers questions about the platform.",
             "kind": "folder",
             "state": "suspended",
+            "startStep": null,
             "conditions": conditions(),
             "suspend": true,
             "tags": ["chat", "docs"],
@@ -342,6 +343,7 @@ async fn a_row_of_an_agent_that_says_little_has_null_and_empty_and_not_a_missing
             "description": null,
             "kind": "folder",
             "state": "saving",
+            "startStep": null,
             "conditions": [],
             "suspend": false,
             "tags": [],
@@ -351,6 +353,30 @@ async fn a_row_of_an_agent_that_says_little_has_null_and_empty_and_not_a_missing
             "configDigest": null,
         })
     );
+}
+
+#[tokio::test]
+async fn a_row_of_an_agent_that_wakes_says_what_it_waits_for() {
+    let (api, token) = Api::seeded().await;
+    create(&api, &token, &folder_body("chat")).await;
+    for (written, said) in [
+        (json!("Machine"), json!("machine")),
+        (json!("Agent"), json!("agent")),
+        (json!(null), json!(null)),
+    ] {
+        api.objects.set_status(
+            Kind::AgentService,
+            "chat",
+            json!({
+                "observedGeneration": 1,
+                "state": "Degraded",
+                "runtime": { "provider": "kubernetes", "phase": "Waking", "replicas": 0, "startStep": written },
+                "conditions": [],
+            }),
+        );
+        let list = api.get("/v1/agents").token(&token).send().await.json();
+        assert_eq!(list["agents"][0]["startStep"], said);
+    }
 }
 
 #[tokio::test]

@@ -16,7 +16,7 @@
 
 use std::collections::BTreeSet;
 
-use aap_ports::{Issue, IssueReason, Phase, Role, RuntimeStatus};
+use aap_ports::{Issue, IssueReason, Phase, Role, RuntimeStatus, StartStep};
 use k8s_openapi::api::apps::v1::{Deployment, StatefulSet};
 use k8s_openapi::api::core::v1::{ContainerStatus, Pod};
 
@@ -115,6 +115,7 @@ pub fn compute(workloads: &[WorkloadObservation], pods: &[Pod]) -> RuntimeStatus
             phase: Phase::Suspended,
             replicas: 0,
             issues: Vec::new(),
+            start: None,
         };
     }
     let replicas = workloads
@@ -127,17 +128,36 @@ pub fn compute(workloads: &[WorkloadObservation], pods: &[Pod]) -> RuntimeStatus
             phase: Phase::Ready,
             replicas,
             issues: Vec::new(),
+            start: None,
         };
     }
     let issues = issues(pods);
+    let starting = issues.is_empty();
     RuntimeStatus {
-        phase: if issues.is_empty() {
+        phase: if starting {
             Phase::Provisioning
         } else {
             Phase::Failed
         },
         replicas,
         issues,
+        start: starting.then(|| start_step(pods)),
+    }
+}
+
+/// What a starting runtime waits for: a machine while no pod exists yet or one has no node, the agent after that.
+/// A pod that is stopping is not waited for.
+fn start_step(pods: &[Pod]) -> StartStep {
+    let mut waited_for = pods
+        .iter()
+        .filter(|p| p.metadata.deletion_timestamp.is_none())
+        .filter(|p| role(p.metadata.labels.as_ref()).is_some())
+        .peekable();
+    let placed = |p: &Pod| p.spec.as_ref().is_some_and(|s| s.node_name.is_some());
+    if waited_for.peek().is_some() && waited_for.all(placed) {
+        StartStep::Agent
+    } else {
+        StartStep::Machine
     }
 }
 
@@ -648,6 +668,41 @@ mod tests {
         let s = compute(&rolling, &[stuck]);
         assert_eq!(s.phase, Phase::Failed);
         assert_eq!(s.issues[0].reason, IssueReason::ConfigRejected);
+    }
+
+    #[test]
+    fn a_start_waits_for_a_machine_until_every_pod_has_one_and_then_for_the_agent() {
+        let rolling = [obs(Role::All, 1, 0, false)];
+        let start = |pods: &[Pod]| compute(&rolling, pods).start;
+        let waiting = pod("agent", json!({"phase": "Pending"}));
+        let mut placed = waiting.clone();
+        placed.spec.as_mut().unwrap().node_name = Some("n1".to_owned());
+        let mut stopping = waiting.clone();
+        stopping.metadata.deletion_timestamp =
+            Some(k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(
+                k8s_openapi::jiff::Timestamp::UNIX_EPOCH,
+            ));
+
+        assert_eq!(start(&[]), Some(StartStep::Machine), "no pod is made yet");
+        assert_eq!(
+            start(std::slice::from_ref(&waiting)),
+            Some(StartStep::Machine)
+        );
+        assert_eq!(start(&[placed.clone(), waiting]), Some(StartStep::Machine));
+        assert_eq!(start(std::slice::from_ref(&placed)), Some(StartStep::Agent));
+        assert_eq!(start(&[placed, stopping]), Some(StartStep::Agent));
+    }
+
+    #[test]
+    fn only_a_runtime_that_is_starting_says_what_it_waits_for() {
+        let stuck = pod("agent", waiting("CrashLoopBackOff", "", Some(78)));
+        assert_eq!(
+            compute(&[obs(Role::All, 1, 0, false)], &[stuck]).start,
+            None
+        );
+        assert_eq!(compute(&[obs(Role::All, 0, 0, true)], &[]).start, None);
+        assert_eq!(compute(&[obs(Role::All, 1, 1, true)], &[]).start, None);
+        assert_eq!(compute(&[], &[]).start, None);
     }
 
     #[test]

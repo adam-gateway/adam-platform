@@ -232,6 +232,8 @@ fn summary_properties() -> Map<String, Value> {
                   "description": "A coder, a folder agent or an image that serves A2A itself; null when the config is missing or is none of them." },
         "state": { "type": "string", "enum": ["saving", "blocked", "degraded", "ready", "suspended", "deleting"],
                    "description": "Where the agent is in the lifecycle the Agents screen draws, read from the two objects (§60a, An agent's lifecycle)." },
+        "startStep": { "type": ["string", "null"], "enum": ["machine", "agent", null],
+                       "description": "What an agent that starts or wakes waits for: `machine` while one is found or made for it, which can take minutes, then `agent` while it starts there. Null when the agent does not start." },
         "conditions": { "type": "array", "items": schema("Condition"),
                         "description": "The conditions the operator wrote, as they are: the first false one is the reason to show." },
         "suspend": { "type": "boolean" },
@@ -994,7 +996,7 @@ fn example_summary() -> Value {
     json!({
         "name": "chat", "title": "Chat", "description": null, "kind": "folder", "state": "ready",
         "conditions": example_conditions(), "suspend": false, "tags": ["chat"], "audience": ["*"],
-        "managedBy": "dashboard", "deleting": false, "configDigest": "sha256:1b2c3d4e5f60718293a4b5c6d7e8f9011b2c3d4e5f60718293a4b5c6d7e8f901",
+        "startStep": null, "managedBy": "dashboard", "deleting": false, "configDigest": "sha256:1b2c3d4e5f60718293a4b5c6d7e8f9011b2c3d4e5f60718293a4b5c6d7e8f901",
     })
 }
 

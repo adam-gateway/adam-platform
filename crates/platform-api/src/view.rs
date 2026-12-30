@@ -32,6 +32,16 @@ pub enum AgentState {
     Deleting,
 }
 
+/// What an agent that starts or wakes waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StartStep {
+    /// A machine is found or made for it, which can take minutes.
+    Machine,
+    /// It has its machine and starts on it.
+    Agent,
+}
+
 fn status_of(stored: &Stored) -> Option<AgentServiceStatus> {
     stored
         .status
@@ -107,6 +117,20 @@ fn kind_of(agent: &Agent) -> Option<AgentKind> {
     }
 }
 
+/// `status.runtime.startStep`, in the API's words. An agent that is being deleted starts no more.
+fn start_step_of(agent: &Agent) -> Option<StartStep> {
+    if agent.deleting() {
+        return None;
+    }
+    status_of(&agent.service)?
+        .runtime?
+        .start_step
+        .map(|step| match step {
+            aap_api::StartStep::Machine => StartStep::Machine,
+            aap_api::StartStep::Agent => StartStep::Agent,
+        })
+}
+
 fn text(v: &Value, pointer: &str) -> Option<String> {
     v.pointer(pointer)
         .and_then(Value::as_str)
@@ -135,6 +159,8 @@ pub struct AgentSummary {
     pub kind: Option<AgentKind>,
     /// Where the agent is in its lifecycle.
     pub state: AgentState,
+    /// What an agent that starts or wakes waits for: a person who waits is told why. `None` when it does not start.
+    pub start_step: Option<StartStep>,
     /// The conditions the operator wrote (`ConfigResolved`, `StoreReady`, `RuntimeReady`, `Listed`, `Ready`), as they are:
     /// the first false one is the reason to show.
     pub conditions: Vec<Value>,
@@ -162,6 +188,7 @@ pub fn summary(agent: &Agent) -> AgentSummary {
         description: text(spec, "/description"),
         kind: kind_of(agent),
         state: state_of(agent),
+        start_step: start_step_of(agent),
         conditions: status
             .and_then(|s| s.get("conditions"))
             .and_then(Value::as_array)

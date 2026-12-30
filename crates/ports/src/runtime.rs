@@ -66,6 +66,16 @@ pub fn is_revision_of(service: &str, name: &str) -> bool {
         })
 }
 
+/// What a runtime that is starting waits for, in the order it happens. It tells a person why a start takes
+/// long: a machine that has to be made takes minutes, an agent on a machine that runs takes seconds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum StartStep {
+    /// No machine has room yet: one is found or made.
+    Machine,
+    /// Every part has its machine; the agent starts on it.
+    Agent,
+}
+
 /// How a runtime is doing.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuntimeStatus {
@@ -75,6 +85,9 @@ pub struct RuntimeStatus {
     pub replicas: u32,
     /// What is wrong, if anything.
     pub issues: Vec<Issue>,
+    /// While `Provisioning`: what it waits for, when the provider can tell. `None` in every other phase.
+    #[serde(default)]
+    pub start: Option<StartStep>,
 }
 
 impl RuntimeStatus {
@@ -84,6 +97,7 @@ impl RuntimeStatus {
             phase: Phase::Absent,
             replicas: 0,
             issues: Vec::new(),
+            start: None,
         }
     }
 
