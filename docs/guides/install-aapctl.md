@@ -62,14 +62,17 @@ The first reads the keyless signature in the `.bundle` beside the tarball: the c
 repository's `release.yml`, at a tag. The second reads the build provenance attestation: which workflow, which commit and
 which run built the file. Both fail loudly, and neither trusts a key this repository publishes.
 
+Releases up to 0.31.0 were signed before the repository moved. For those, write `vymalo/another-agentic-platform` in place
+of `adam-gateway/adam-platform` in the expression of `cosign verify-blob`.
+
 Use cosign 3 or newer. Releases after 0.30.0 are signed with it, and it also reads the bundles of 0.30.0.
 
 **A release is published once.** If a publish was re-run by hand (`workflow_dispatch`), it keeps the assets the first run
-attached: it compares their `SHA256SUMS` with the one it built, uploads nothing when they are identical, and stops with the tag
-named when they are not — a rebuild is not bit-reproducible, and a formula's checksums already name the published files. A
-signature the release lacked (a bundle is attached only where there is none) is made from `main`, because that is where a
-re-run runs: such an asset verifies with
-`'^https://github\.com/adam-gateway/adam-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'`, while a
+attached. It compares their `SHA256SUMS` with the one it built. When they are identical, it uploads nothing. When they are
+not, it stops and names the tag. A rebuild is not bit-reproducible, and a formula's checksums already name the published files.
+
+The re-run signs an asset only where the release lacks a bundle. It runs from `main`, so such an asset verifies with
+`'^https://github\.com/adam-gateway/adam-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'`. A
 tag's own first run verifies with the stricter expression above. Neither accepts a file signed by anything but this
 repository's release workflow.
 

@@ -88,9 +88,9 @@ Production deploys a **release**, never a `sha-<7>` of `main` ([AD-070](../../..
 - this chart at `oci://ghcr.io/adam-gateway/adam-platform/charts/aap-operator`, version `X.Y.Z`. Its packaged `values.yaml` sets both tags to `X.Y.Z` and
   both digests to those above. [`cargo xtask chart release-pin`](../../../tools/xtask/src/chart/release_pin.rs) writes them in a copy: it refuses the file
   git tracks. The CRDs chart is at `.../charts/aap-operator-crds`, and both are signed;
-- the command line `aapctl`, built here for linux x86_64/aarch64 (static, musl) and darwin x86_64/arm64: the four tarballs and a `SHA256SUMS` on the
-  release, each with a cosign `.bundle` and a provenance attestation, and a Homebrew formula proposed in `adam-gateway/homebrew-tap`
-  ([install](../../../docs/guides/install-aapctl.md), [AD-071](../../../docs/architecture/09-architecture-decisions.md)).
+- the command line `aapctl`, built here for linux x86_64/aarch64 (static, musl) and darwin x86_64/arm64. The release holds the
+  four tarballs and a `SHA256SUMS`, each with a cosign `.bundle` and a provenance attestation. A Homebrew formula is proposed
+  in `adam-gateway/homebrew-tap` ([install](../../../docs/guides/install-aapctl.md), [AD-071](../../../docs/architecture/09-architecture-decisions.md)).
 
 ```sh
 helm install aap-operator-crds oci://ghcr.io/adam-gateway/adam-platform/charts/aap-operator-crds --version X.Y.Z
