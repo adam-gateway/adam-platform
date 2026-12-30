@@ -14,8 +14,8 @@ npm --prefix docs run check-links       # every internal link and fragment of th
 node tools/docs-check/check-docs.mjs    # every diagram parses, every relative link resolves, no ::: in-depth is left open
 ```
 
-`.github/workflows/docs-site.yml` runs the build, `check-links`, the in-depth block's own tests and `docs-check` on every change
-to `docs/`. [adam-gateway.github.io](https://github.com/adam-gateway/adam-gateway.github.io) publishes `main` within an hour, in one site
+`.github/workflows/docs-site.yml` runs on every change to `docs/`. It runs the build and `check-links`.
+Then it runs `docs-check` and the in-depth block's own tests. [adam-gateway.github.io](https://github.com/adam-gateway/adam-gateway.github.io) publishes `main` within an hour, in one site
 with the other products' pages.
 
 ## The architecture's rules
