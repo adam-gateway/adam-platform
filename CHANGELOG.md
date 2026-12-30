@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.31.0](https://github.com/vymalo/another-agentic-platform/compare/v0.30.0...v0.31.0) (2026-12-30)
+
+
+### Features
+
+* **platform-api:** say what the start of an agent waits for ([#477](https://github.com/vymalo/another-agentic-platform/issues/477)) ([9e0ac69](https://github.com/vymalo/another-agentic-platform/commit/9e0ac69bf43806604243798a06a0c1dd8a88f3e0))
+
+
+### Continuous Integration
+
+* move six actions to their newest version, and sign with cosign 3 ([#475](https://github.com/vymalo/another-agentic-platform/issues/475)) ([16877c0](https://github.com/vymalo/another-agentic-platform/commit/16877c094c82bca7ed76766386b60f2b40f4f5a4))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-16877c0 ([42321e9](https://github.com/vymalo/another-agentic-platform/commit/42321e9b58ffeda19a18371420abc9f4a69ea950))
+* **deploy:** bump operator and api to sha-79214a8 ([a5cd97c](https://github.com/vymalo/another-agentic-platform/commit/a5cd97c8cd9f61ce47684fb215dc24256a7111e7))
+
 ## [0.30.0](https://github.com/vymalo/another-agentic-platform/compare/v0.29.0...v0.30.0) (2026-12-29)
 
 
