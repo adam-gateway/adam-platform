@@ -512,7 +512,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: "ghcr.io/vymalo/another-agentic-platform/api:sha-0000000"
+          image: "ghcr.io/adam-gateway/adam-platform/api:sha-0000000"
           imagePullPolicy: IfNotPresent
           # Everything is the file's (ANR-970): the three ports, the log's filter and the traces. The binary reads no
           # environment variable of its own any more.
@@ -650,7 +650,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: operator
-          image: "ghcr.io/vymalo/another-agentic-platform/operator:sha-0000000"
+          image: "ghcr.io/adam-gateway/adam-platform/operator:sha-0000000"
           imagePullPolicy: IfNotPresent
           # The file is the only way in (ANR-962): no setting is an environment variable any more.
           args: [run, --config, /etc/aap-operator/config.yaml]

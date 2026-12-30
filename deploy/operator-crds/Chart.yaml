@@ -7,4 +7,4 @@ appVersion: "0.31.0" # x-release-please-version
 # The same floor as the operator chart (AD-067): Kubernetes 1.37, `-0` for vendor suffixes.
 kubeVersion: ">=1.37.0-0"
 sources:
-  - https://github.com/vymalo/another-agentic-platform
+  - https://github.com/adam-gateway/adam-platform

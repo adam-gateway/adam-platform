@@ -8,4 +8,4 @@ appVersion: "0.31.0" # x-release-please-version
 # a vendor suffix (`v1.37.2-k3s1`, `v1.37.0-gke.1`) through.
 kubeVersion: ">=1.37.0-0"
 sources:
-  - https://github.com/vymalo/another-agentic-platform
+  - https://github.com/adam-gateway/adam-platform

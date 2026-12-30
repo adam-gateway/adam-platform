@@ -2,10 +2,10 @@ name: release
 
 # On a `v*` tag (cut by release-please.yml when its pull request merges), publish the release (AD-070):
 #
-#   ghcr.io/vymalo/another-agentic-platform/operator:X.Y.Z and :X.Y      the operator image
-#   ghcr.io/vymalo/another-agentic-platform/api:X.Y.Z and :X.Y           the Platform API image
-#   oci://ghcr.io/vymalo/another-agentic-platform/charts/aap-operator       the operator chart, X.Y.Z
-#   oci://ghcr.io/vymalo/another-agentic-platform/charts/aap-operator-crds  the CRDs chart, X.Y.Z
+#   ghcr.io/adam-gateway/adam-platform/operator:X.Y.Z and :X.Y      the operator image
+#   ghcr.io/adam-gateway/adam-platform/api:X.Y.Z and :X.Y           the Platform API image
+#   oci://ghcr.io/adam-gateway/adam-platform/charts/aap-operator       the operator chart, X.Y.Z
+#   oci://ghcr.io/adam-gateway/adam-platform/charts/aap-operator-crds  the CRDs chart, X.Y.Z
 #   aapctl_<version>_linux_x86_64.tar.gz, aapctl_<version>_linux_aarch64.tar.gz,
 #   aapctl_<version>_darwin_x86_64.tar.gz and aapctl_<version>_darwin_arm64.tar.gz, plus SHA256SUMS   the command line (AD-071)
 #
@@ -28,10 +28,10 @@ name: release
 # workflow that published the digest at the tag); the run of operator-image.yml that built it is named in the step summary. The charts
 # are packaged here, so their provenance is their build's. Verify (the identity is this workflow at a tag, or on main for a re-run):
 #
-#   cosign verify ghcr.io/vymalo/another-agentic-platform/operator:X.Y.Z \
+#   cosign verify ghcr.io/adam-gateway/adam-platform/operator:X.Y.Z \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-#     --certificate-identity-regexp '^https://github.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'
-#   gh attestation verify oci://ghcr.io/vymalo/another-agentic-platform/operator:X.Y.Z -R vymalo/another-agentic-platform
+#     --certificate-identity-regexp '^https://github.com/adam-gateway/adam-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'
+#   gh attestation verify oci://ghcr.io/adam-gateway/adam-platform/operator:X.Y.Z -R adam-gateway/adam-platform
 # Releases after 0.30.0 are signed with cosign 3. Its `verify` needs `--new-bundle-format=false` for the images of 0.30.0 and older.
 #
 # The charts: a COPY of deploy/operator has `image.tag` and `api.image.tag` set to X.Y.Z and both digests set by
@@ -54,10 +54,10 @@ name: release
 #
 #   cosign verify-blob aapctl_X.Y.Z_linux_x86_64.tar.gz --bundle aapctl_X.Y.Z_linux_x86_64.tar.gz.bundle \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-#     --certificate-identity-regexp '^https://github\.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'
-#   gh attestation verify aapctl_X.Y.Z_linux_x86_64.tar.gz -R vymalo/another-agentic-platform
+#     --certificate-identity-regexp '^https://github\.com/adam-gateway/adam-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'
+#   gh attestation verify aapctl_X.Y.Z_linux_x86_64.tar.gz -R adam-gateway/adam-platform
 #
-# The Homebrew formula is the tap's, not this repository's: `homebrew-tap` opens one pull request on vymalo/homebrew-tap after
+# The Homebrew formula is the tap's, not this repository's: `homebrew-tap` opens one pull request on adam-gateway/homebrew-tap after
 # the four installation jobs passed. `aapctl` still ships in no image.
 #
 # On a pull request that touches what a release reads, the `version` and `charts` jobs run as a dry run (placeholder digests, nothing
@@ -104,9 +104,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  IMAGE: ghcr.io/vymalo/another-agentic-platform/operator
-  API_IMAGE: ghcr.io/vymalo/another-agentic-platform/api
-  CHARTS: ghcr.io/vymalo/another-agentic-platform/charts
+  IMAGE: ghcr.io/adam-gateway/adam-platform/operator
+  API_IMAGE: ghcr.io/adam-gateway/adam-platform/api
+  CHARTS: ghcr.io/adam-gateway/adam-platform/charts
   HELM_VERSION: v4.3.2
   # The aapctl legs install it (`rustup toolchain install "$RUST_TOOLCHAIN"` under `set -u`), as operator.yml, operator-image.yml
   # and release-please.yml do.
@@ -368,7 +368,7 @@ jobs:
       OP: ${{ needs.images.outputs.operator_digest }}
       API: ${{ needs.images.outputs.api_digest }}
       ISSUER: https://token.actions.githubusercontent.com
-      IDENTITY: ^https://github\.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)
+      IDENTITY: ^https://github\.com/adam-gateway/adam-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -857,8 +857,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT: ${{ github.event_name }}
           ISSUER: https://token.actions.githubusercontent.com
-          STRICT: ^https://github\.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/tags/v
-          RERUN: ^https://github\.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)
+          STRICT: ^https://github\.com/adam-gateway/adam-platform/\.github/workflows/release\.yml@refs/tags/v
+          RERUN: ^https://github\.com/adam-gateway/adam-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)
         run: |
           set -euo pipefail
           # A tag's own run must prove the tag's identity; only a `workflow_dispatch` re-run may have signed from main.
@@ -937,7 +937,7 @@ jobs:
         with:
           client-id: ${{ secrets.RELEASE_PLEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
-          owner: vymalo
+          owner: adam-gateway
           # Only the tap: this repository is read with GITHUB_TOKEN, and a token that can write it is not needed here.
           repositories: homebrew-tap
           permission-contents: write
@@ -948,10 +948,10 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
-          echo "base=$(gh api repos/vymalo/homebrew-tap --jq .default_branch)" >> "$GITHUB_OUTPUT"
+          echo "base=$(gh api repos/adam-gateway/homebrew-tap --jq .default_branch)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: vymalo/homebrew-tap
+          repository: adam-gateway/homebrew-tap
           ref: ${{ steps.tap.outputs.base }}
           token: ${{ steps.app-token.outputs.token }}
           path: homebrew-tap

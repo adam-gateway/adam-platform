@@ -1,7 +1,7 @@
 // Shared by the node loader (openapi/spec.ts), the config and the client (openapi/client.ts): no node APIs here.
 
 // The site's base, written once: config.ts reads DOCS_BASE with this default.
-export const DEFAULT_BASE = "/another-agentic-platform/";
+export const DEFAULT_BASE = "/adam-platform/";
 
 // A route id or tag becomes a path segment of a built page: nothing else may.
 export function assertRouteId(id: unknown, what: string): string {

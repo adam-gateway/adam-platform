@@ -119,7 +119,7 @@ fn deployment(r: &Render, t: &mut Report) {
     );
     t.check(
         "api: the image is a sha-<7 hex> tag of the api package (the placeholder until CI bumps it, then the bumped tag)",
-        pod.has(&[r#"image: "ghcr.io/vymalo/another-agentic-platform/api:sha-[0-9a-f]{7}""#]),
+        pod.has(&[r#"image: "ghcr.io/adam-gateway/adam-platform/api:sha-[0-9a-f]{7}""#]),
     );
     t.check(
         "api: the binary is given its file by --config (ANR-970), mounted read-only from the ConfigMap of the API, and no API_* or RUST_LOG variable",

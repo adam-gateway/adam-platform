@@ -15,7 +15,7 @@ of the manifest in an annotation.
 ## Releases
 
 Each release `vX.Y.Z` publishes this chart, at the same version as the operator's, to
-`oci://ghcr.io/vymalo/another-agentic-platform/charts/aap-operator-crds`, signed with cosign (keyless) and attested
+`oci://ghcr.io/adam-gateway/adam-platform/charts/aap-operator-crds`, signed with cosign (keyless) and attested
 ([AD-070](../../docs/architecture/09-architecture-decisions.md),
 the operator chart's README, *Releases*). The `version` and `appVersion` of `Chart.yaml` are release-please's; the markers are comments, so what the
 chart renders does not change, and the files the other repositories read from this directory are unchanged.

@@ -2,7 +2,7 @@
 //! renders, or, with `--check`, compared with it.
 //!
 //! Run by hand. It needs `helm` 4 (AD-067; the goldens' `source.helm` says which), `python3` with PyYAML, and a clone of
-//! https://github.com/vymalo/another-adam-rs that holds the revision below. It needs no cluster, and no network when the clone is
+//! https://github.com/adam-gateway/adam-rs that holds the revision below. It needs no cluster, and no network when the clone is
 //! there. CI does not run it: the chart is in another repository.
 //!
 //! ```sh
@@ -49,7 +49,7 @@ fn golden(projection: &str, case: &str, helm: &str) -> Result<String> {
         .insert(
             "source".into(),
             json!({
-                "repository": "https://github.com/vymalo/another-adam-rs",
+                "repository": "https://github.com/adam-gateway/adam-rs",
                 "revision": ADAM_RS_REV,
                 "chart": "deploy/coder",
                 "values": format!("tools/adam-parity/cases/{case}.yaml"),
@@ -96,7 +96,7 @@ pub fn run(check: bool) -> Result<()> {
         .map(PathBuf::from)
         .unwrap_or_default();
     if adam.as_os_str().is_empty() {
-        refuse!("set ADAM_RS_DIR to a clone of vymalo/another-adam-rs");
+        refuse!("set ADAM_RS_DIR to a clone of adam-gateway/adam-rs");
     }
     let adam = std::path::absolute(adam)?;
     let work = TempDir::new("adam-parity")?;

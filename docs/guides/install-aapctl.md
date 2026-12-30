@@ -31,7 +31,7 @@ Each release attaches four tarballs and a `SHA256SUMS`:
 version=0.2.0
 os=linux            # linux or darwin
 arch=x86_64         # x86_64, or aarch64 on Linux and arm64 on macOS
-base="https://github.com/vymalo/another-agentic-platform/releases/download/v${version}"
+base="https://github.com/adam-gateway/adam-platform/releases/download/v${version}"
 asset="aapctl_${version}_${os}_${arch}.tar.gz"
 
 curl -fsSLO "$base/$asset"
@@ -53,9 +53,9 @@ by the release's own run:
 cosign verify-blob "$asset" \
   --bundle "$asset.bundle" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/tags/v'
+  --certificate-identity-regexp '^https://github\.com/adam-gateway/adam-platform/\.github/workflows/release\.yml@refs/tags/v'
 
-gh attestation verify "$asset" -R vymalo/another-agentic-platform
+gh attestation verify "$asset" -R adam-gateway/adam-platform
 ```
 
 The first reads the keyless signature in the `.bundle` beside the tarball: the certificate it holds was issued to this
@@ -69,7 +69,7 @@ attached: it compares their `SHA256SUMS` with the one it built, uploads nothing 
 named when they are not — a rebuild is not bit-reproducible, and a formula's checksums already name the published files. A
 signature the release lacked (a bundle is attached only where there is none) is made from `main`, because that is where a
 re-run runs: such an asset verifies with
-`'^https://github\.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'`, while a
+`'^https://github\.com/adam-gateway/adam-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'`, while a
 tag's own first run verifies with the stricter expression above. Neither accepts a file signed by anything but this
 repository's release workflow.
 

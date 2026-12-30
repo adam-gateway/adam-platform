@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# ghcr.io/vymalo/another-agentic-platform/operator: the operator binary (bin/operator, crate aap-operator),
+# ghcr.io/adam-gateway/adam-platform/operator: the operator binary (bin/operator, crate aap-operator),
 # which is all the image holds. Build from the REPOSITORY ROOT:
 #
 #   docker buildx build -f docker/operator/Dockerfile .
@@ -72,7 +72,7 @@ RUN set -eu; \
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 ARG TARGET
-LABEL org.opencontainers.image.source="https://github.com/vymalo/another-agentic-platform" \
+LABEL org.opencontainers.image.source="https://github.com/adam-gateway/adam-platform" \
       org.opencontainers.image.description="The another-agentic-platform operator: AgentService and AgentConfig on native Kubernetes, and the agent registry" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=build /src/target/$TARGET/release/operator /operator

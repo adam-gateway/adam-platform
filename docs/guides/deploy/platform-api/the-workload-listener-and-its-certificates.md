@@ -42,7 +42,7 @@ The chart cannot check everything the binary checks. Run the API's own `--check`
 
 ```sh
 # the tag is api.image.tag in values.yaml
-cid=$(docker create ghcr.io/vymalo/another-agentic-platform/api:sha-<7 hex>)
+cid=$(docker create ghcr.io/adam-gateway/adam-platform/api:sha-<7 hex>)
 docker cp "$cid:/api" ./api && docker rm "$cid"
 
 cargo xtask chart api-config config.yaml -f values.yaml

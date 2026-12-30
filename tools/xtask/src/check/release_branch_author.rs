@@ -16,7 +16,7 @@ use anyhow::{Context, Result, bail};
 
 use crate::util::Cmd;
 
-const BOT: &str = "vaam-apps[bot]";
+const BOT: &str = "adam-gateway[bot]";
 
 /// The App's commits carry `<id>+<slug>[bot]@users.noreply.github.com`, the id being its numeric user id.
 fn is_the_app(bot: &str, name: &str, email: &str) -> bool {
@@ -62,7 +62,7 @@ mod tests {
     use crate::util::TempDir;
 
     // The identity read from `release-please--branches--main` on 2026-11-27.
-    const EMAIL: &str = "330611300+vaam-apps[bot]@users.noreply.github.com";
+    const EMAIL: &str = "330611300+adam-gateway[bot]@users.noreply.github.com";
 
     #[test]
     fn only_the_app_with_its_numeric_address_passes() {
@@ -73,15 +73,15 @@ mod tests {
             (BOT, "evil@example.com", "a wrong address"),
             (
                 BOT,
-                "evil+vaam-apps[bot]@users.noreply.github.com",
+                "evil+adam-gateway[bot]@users.noreply.github.com",
                 "a lookalike address",
             ),
             (
                 BOT,
-                "12evil+vaam-apps[bot]@users.noreply.github.com",
+                "12evil+adam-gateway[bot]@users.noreply.github.com",
                 "an id that is not a number",
             ),
-            (BOT, "+vaam-apps[bot]@users.noreply.github.com", "no id"),
+            (BOT, "+adam-gateway[bot]@users.noreply.github.com", "no id"),
             (
                 BOT,
                 "1+other[bot]@users.noreply.github.com",

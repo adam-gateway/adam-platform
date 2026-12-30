@@ -687,7 +687,7 @@
     "helm": "v4.3.2+g8346aaa",
     "namespace": "another-agentic-system",
     "release": "coder",
-    "repository": "https://github.com/vymalo/another-adam-rs",
+    "repository": "https://github.com/adam-gateway/adam-rs",
     "revision": "aa03090746b593a212cf79ceed5b325458417d7e",
     "values": "tools/adam-parity/cases/coder-run-pods-shared.yaml"
   },

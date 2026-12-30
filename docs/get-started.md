@@ -6,7 +6,7 @@ throwaway [kind](https://kind.sigs.k8s.io/) cluster and needs no model key and n
 Use one terminal, from the repository root, throughout: later steps use shell variables and files made by earlier ones.
 
 The steps are adapted from step 12b of
-[`cargo xtask cluster namespaces-e2e`](https://github.com/vymalo/another-agentic-platform/blob/main/tools/xtask/src/cluster/e2e/namespaces.rs)
+[`cargo xtask cluster namespaces-e2e`](https://github.com/adam-gateway/adam-platform/blob/main/tools/xtask/src/cluster/e2e/namespaces.rs)
 (an agent that serves A2A itself) and the operator chart's [README](../deploy/operator/README.md). They share the stand-in agent
 image, the kind node image pin and the chart with that CI job. They differ from it in four ways:
 
@@ -86,7 +86,7 @@ install on an older cluster. CI pins the kind node image to `kindest/node:v1.37.
 ## 1. Get the repository and make a cluster
 
 ```sh
-git clone https://github.com/vymalo/another-agentic-platform.git
+git clone https://github.com/adam-gateway/adam-platform.git
 cd another-agentic-platform
 
 kind create cluster --name aap-start \
@@ -149,7 +149,7 @@ YAML
 helm upgrade --install aap-operator deploy/operator --namespace aap -f operator.values.yaml --wait --timeout 300s
 ```
 
-The operator image is the chart's default pin, `ghcr.io/vymalo/another-agentic-platform/operator:<tag>`. The chart watches its own
+The operator image is the chart's default pin, `ghcr.io/adam-gateway/adam-platform/operator:<tag>`. The chart watches its own
 namespace unless `watchNamespaces` says otherwise. For a list of every value, see the chart's [README](../deploy/operator/docs/values.md#values).
 
 ## 4. Apply an agent

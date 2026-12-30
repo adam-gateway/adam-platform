@@ -38,4 +38,4 @@ The fields of `spec`; the rows under a field are on the page linked after the ta
 - [`spec.store`](AgentService/spec-scaling.md#specstore)
 - [`status`](AgentService/status.md), which the operator writes
 
-The CRD itself, with every description whole, is [`deploy/crds/agents.vymalo.com.yaml`](https://github.com/vymalo/another-agentic-platform/blob/main/deploy/crds/agents.vymalo.com.yaml).
+The CRD itself, with every description whole, is [`deploy/crds/agents.vymalo.com.yaml`](https://github.com/adam-gateway/adam-platform/blob/main/deploy/crds/agents.vymalo.com.yaml).

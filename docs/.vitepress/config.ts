@@ -240,7 +240,7 @@ export default defineMd3Config({
     sidebar,
     outline: { level: [2, 3] },
     search: { provider: "local" },
-    editLink: { pattern: "https://github.com/vymalo/another-agentic-platform/edit/main/docs/:path" },
+    editLink: { pattern: "https://github.com/adam-gateway/adam-platform/edit/main/docs/:path" },
   },
   markdown: {
     // GitHub's heading ids, so a `#59a-...` or `#ad-053--...` link written for GitHub lands here too: VitePress would
@@ -254,7 +254,7 @@ export default defineMd3Config({
       // The rewrites above serve a folder's README.md as its index; a link written to the file (which tools/docs-check
       // resolves) must land on that index, not on a page that does not exist.
       md.core.ruler.push("readme-links", (state: any) => {
-        const repo = "https://github.com/vymalo/another-agentic-platform";
+        const repo = "https://github.com/adam-gateway/adam-platform";
         const page = state.env?.relativePath ?? "index.md";
         const from = posix.dirname(includeOf.get(page) ?? page);
         for (const block of state.tokens)

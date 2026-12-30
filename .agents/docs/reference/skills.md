@@ -4,7 +4,7 @@ Moved whole from the Skills section of [`CLAUDE.md`](../../../CLAUDE.md); "this 
 
 Skills live in `.agents/skills/` (symlinked into `.claude/skills/`). Most are
 vendored from `addyosmani/agent-skills`, `actionbook/rust-skills`,
-`leonardomso/rust-skills`, `docker/skills` and `vymalo/another-adam-rs` (the
+`leonardomso/rust-skills`, `docker/skills` and `adam-gateway/adam-rs` (the
 `adam-*` skills it provides) and pinned in `skills-lock.json` — update them with
 the skills CLI, never by hand-editing their files.
 

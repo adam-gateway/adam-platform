@@ -1,6 +1,6 @@
 # Writing docs
 
-The site is built from `docs/` with `@vaam-apps/vitepress-md3` and follows [`STRUCTURE.md`](https://github.com/vymalo/another-agentic-platform/blob/main/docs/.vitepress/STRUCTURE.md): the seven
+The site is built from `docs/` with `@vaam-apps/vitepress-md3` and follows [`STRUCTURE.md`](https://github.com/adam-gateway/adam-platform/blob/main/docs/.vitepress/STRUCTURE.md): the seven
 sections, the Guides and Reference groups, the status legend and the `::: in-depth` block. The other repositories copy that file and
 never diverge.
 

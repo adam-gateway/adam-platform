@@ -1,6 +1,6 @@
 # Parity goldens
 
-What the adam-rs chart [`deploy/coder`](https://github.com/vymalo/another-adam-rs/tree/aa03090746b593a212cf79ceed5b325458417d7e/deploy/coder)
+What the adam-rs chart [`deploy/coder`](https://github.com/adam-gateway/adam-rs/tree/aa03090746b593a212cf79ceed5b325458417d7e/deploy/coder)
 renders, projected onto the shape `tests/parity.rs` reads, so that `aap-domain` can be held equal to it
 (§59a, "Testing", and the risk "adam's env contract is copied into `aap-domain`").
 
@@ -36,12 +36,12 @@ the run pod's workspace image (`1.100.0-ff349ed`), the managed-by label, and the
 
 Before it the goldens were at `4bc6742deca699a5e25fb07d892b5ce7d4a42e25` (`4bc6742`, adam-rs `main` on 2026-11-14, the last
 commit of its history to touch `deploy/coder`, a bump of the image tag, after `3eca052`). The goldens were at `581aeed` (adam-rs `main` on 2026-10-27: the coder's local git runs
-in a sidecar with no secret, adam-rs [#136](https://github.com/vymalo/another-adam-rs/pull/136) (the binaries) and
-[#137](https://github.com/vymalo/another-adam-rs/pull/137) (the chart), its ADR 0041, open decision 6; `deploy/coder` did not change after it until the revision above, K1's), and
+in a sidecar with no secret, adam-rs [#136](https://github.com/adam-gateway/adam-rs/pull/136) (the binaries) and
+[#137](https://github.com/adam-gateway/adam-rs/pull/137) (the chart), its ADR 0041, open decision 6; `deploy/coder` did not change after it until the revision above, K1's), and
 at `7598255` (run pods reach the internet only through the egress proxy,
-[#134](https://github.com/vymalo/another-adam-rs/pull/134) and [#135](https://github.com/vymalo/another-adam-rs/pull/135), its ADR 0042) in slice D15c, at
+[#134](https://github.com/adam-gateway/adam-rs/pull/134) and [#135](https://github.com/adam-gateway/adam-rs/pull/135), its ADR 0042) in slice D15c, at
 `3f714d0` (the coder refuses to start with a GitHub App key file beside local commands unless it is accepted by name,
-[#131](https://github.com/vymalo/another-adam-rs/pull/131)) from slice D15a to slice D15c, and at `0391809` (the revision §59a cites) before.
+[#131](https://github.com/adam-gateway/adam-rs/pull/131)) from slice D15a to slice D15c, and at `0391809` (the revision §59a cites) before.
 *Verified 2026-10-27*: the diff between the two sets of renders (`7598255` and `581aeed`) of the three cases without run pods is the revision
 alone, **so the env contract of a coder with run pods off did not move, and neither did the pod of one**; the diff of the four cases with run pods
 is the revision, `GIT_SANDBOX_SOCKET` (after `RUN_POD_WAIT_SECS`), two mounts of the coder container (`kube-api-access`, read-only, and
@@ -54,7 +54,7 @@ three first cases differed by the two keys the projection gained (`serviceAccoun
 ## What no golden holds (parity issues #73, #74, #76)
 
 - **`when` and `files` of an extra MCP server (#73).** The coder chart renders two fixed servers, `mcp.websearch` and `mcp.context7`. It has no key for either field, at the pin or on `main`. `tests/references.rs` and `tests/validate.rs` hold them against adam's `mcp.json` schema (*verified 2026-12-05*).
-- **`ADAM_REFERENCES_FILE` (#76).** The binary reads it at the pin. The chart renders it only from adam-rs [#283](https://github.com/vymalo/another-adam-rs/issues/283) on (`config.references`). The operator names a ConfigMap or Secret key of the deployment's instead, so a golden would say another thing. `tests/examples.rs` holds it. Moving the pin past that change is its own commit.
+- **`ADAM_REFERENCES_FILE` (#76).** The binary reads it at the pin. The chart renders it only from adam-rs [#283](https://github.com/adam-gateway/adam-rs/issues/283) on (`config.references`). The operator names a ConfigMap or Secret key of the deployment's instead, so a golden would say another thing. `tests/examples.rs` holds it. Moving the pin past that change is its own commit.
 - **Settings in `adam.yaml` (ADR 0099).** The chart renders a deployment's settings into `adam.yaml`, mounted at `/etc/adam/adam.yaml`. It puts none of them in
   the pod's environment. The operator renders the environment, and adam reads the environment over the file. So `extract.py` reads the file. It turns each
   setting back into the variable that the schema names (`docs/reference/adam-coder.config.schema.json`, `x-adam-env`), and it drops the `config` volume and its mount.
