@@ -200,6 +200,19 @@ pub struct RuntimeStatus {
     /// Replicas that are ready.
     #[serde(default)]
     pub replicas: i32,
+    /// What a runtime that is starting (`Provisioning` or `Waking`) waits for. Absent in every other phase, and when
+    /// the provider cannot tell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_step: Option<StartStep>,
+}
+
+/// What a runtime that is starting waits for, in the order it happens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum StartStep {
+    /// No machine has room yet: one is found or made, which can take minutes.
+    Machine,
+    /// Every part has its machine; the agent starts on it.
+    Agent,
 }
 
 /// The phase of a runtime (§18).

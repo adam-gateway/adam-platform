@@ -983,6 +983,18 @@
               }
             ]
           },
+          "startStep": {
+            "description": "What an agent that starts or wakes waits for: `machine` while one is found or made for it, which can take minutes, then `agent` while it starts there. Null when the agent does not start.",
+            "enum": [
+              "machine",
+              "agent",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "state": {
             "description": "Where the agent is in the lifecycle the Agents screen draws, read from the two objects (§60a, An agent's lifecycle).",
             "enum": [
@@ -1033,6 +1045,7 @@
           "managedBy",
           "name",
           "representation",
+          "startStep",
           "state",
           "status",
           "suspend",
@@ -1419,6 +1432,18 @@
           "name": {
             "type": "string"
           },
+          "startStep": {
+            "description": "What an agent that starts or wakes waits for: `machine` while one is found or made for it, which can take minutes, then `agent` while it starts there. Null when the agent does not start.",
+            "enum": [
+              "machine",
+              "agent",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "state": {
             "description": "Where the agent is in the lifecycle the Agents screen draws, read from the two objects (§60a, An agent's lifecycle).",
             "enum": [
@@ -1456,6 +1481,7 @@
           "kind",
           "managedBy",
           "name",
+          "startStep",
           "state",
           "suspend",
           "tags",
@@ -4670,6 +4696,7 @@
                       "kind": "folder",
                       "managedBy": "dashboard",
                       "name": "chat",
+                      "startStep": null,
                       "state": "ready",
                       "suspend": false,
                       "tags": [
@@ -4705,6 +4732,7 @@
                       "kind": "folder",
                       "managedBy": "dashboard",
                       "name": "chat",
+                      "startStep": null,
                       "state": "ready",
                       "suspend": false,
                       "tags": [
@@ -4793,6 +4821,7 @@
                   "kind": "folder",
                   "managedBy": "dashboard",
                   "name": "chat",
+                  "startStep": null,
                   "state": "deleting",
                   "suspend": false,
                   "tags": [
@@ -4824,6 +4853,7 @@
                   "kind": "folder",
                   "managedBy": "dashboard",
                   "name": "chat",
+                  "startStep": null,
                   "state": "deleting",
                   "suspend": false,
                   "tags": [
@@ -4987,6 +5017,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -5093,6 +5124,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -5318,6 +5350,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -5424,6 +5457,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -5540,6 +5574,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -5646,6 +5681,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -7993,6 +8029,7 @@
                       "kind": "folder",
                       "managedBy": "dashboard",
                       "name": "chat",
+                      "startStep": null,
                       "state": "ready",
                       "suspend": false,
                       "tags": [
@@ -8028,6 +8065,7 @@
                       "kind": "folder",
                       "managedBy": "dashboard",
                       "name": "chat",
+                      "startStep": null,
                       "state": "ready",
                       "suspend": false,
                       "tags": [
@@ -8119,6 +8157,7 @@
                   "kind": "folder",
                   "managedBy": "dashboard",
                   "name": "chat",
+                  "startStep": null,
                   "state": "deleting",
                   "suspend": false,
                   "tags": [
@@ -8150,6 +8189,7 @@
                   "kind": "folder",
                   "managedBy": "dashboard",
                   "name": "chat",
+                  "startStep": null,
                   "state": "deleting",
                   "suspend": false,
                   "tags": [
@@ -8316,6 +8356,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -8422,6 +8463,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -8650,6 +8692,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -8756,6 +8799,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -8872,6 +8916,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [
@@ -8978,6 +9023,7 @@
                       }
                     }
                   },
+                  "startStep": null,
                   "state": "ready",
                   "status": {
                     "conditions": [

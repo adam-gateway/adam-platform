@@ -987,6 +987,7 @@ async fn a_missing_secret_is_a_condition_from_what_the_runtime_reports() {
             },
             message: "CreateContainerConfigError".to_owned(),
         }],
+        start: None,
     }));
     w.settle().await;
     let status = w.status();
@@ -1033,6 +1034,7 @@ async fn each_issue_the_runtime_can_report_has_its_condition() {
                 reason: issue,
                 message: "x".to_owned(),
             }],
+            start: None,
         }));
         w.settle().await;
         is(&w.status(), "RuntimeReady", "False", reason);
@@ -1048,6 +1050,7 @@ async fn a_rollout_in_progress_is_degraded_with_the_reason_provisioning() {
         phase: Phase::Provisioning,
         replicas: 0,
         issues: vec![],
+        start: None,
     }));
     let next = w.settle().await;
     assert_eq!(w.status()["state"], "Degraded");

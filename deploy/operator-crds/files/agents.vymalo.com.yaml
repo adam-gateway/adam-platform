@@ -2211,6 +2211,13 @@ spec:
                     description: Replicas that are ready.
                     format: int32
                     type: integer
+                  startStep:
+                    description: What a runtime that is starting waits for, in the order it happens.
+                    enum:
+                    - Machine
+                    - Agent
+                    nullable: true
+                    type: string
                 required:
                 - phase
                 - provider

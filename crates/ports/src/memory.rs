@@ -232,6 +232,7 @@ impl MemoryRuntime {
                 phase: *phase,
                 replicas: 0,
                 issues: issues.clone(),
+                start: None,
             };
         }
         if e.suspended {
@@ -239,12 +240,14 @@ impl MemoryRuntime {
                 phase: Phase::Suspended,
                 replicas: 0,
                 issues: Vec::new(),
+                start: None,
             };
         }
         RuntimeStatus {
             phase: Phase::Ready,
             replicas: e.spec.worker_replicas(),
             issues: Vec::new(),
+            start: None,
         }
     }
 

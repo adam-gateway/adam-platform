@@ -36,6 +36,7 @@ Only the operator writes `status`; an object a person applies carries none. It i
 | <code>status.runtime.phase</code> | string | yes | — | one of <code>"Absent"</code>, <code>"Provisioning"</code>, <code>"Ready"</code>, <code>"Suspended"</code>, <code>"Sleeping"</code>, <code>"Waking"</code>, <code>"Failed"</code> | The phase of §18. |
 | <code>status.runtime.provider</code> | string | yes | — | — | The provider that made it: `kubernetes`. |
 | <code>status.runtime.replicas</code> | integer | no | <code>0</code> | format <code>int32</code> | Replicas that are ready. |
+| <code>status.runtime.startStep</code> | string | no | — | one of <code>"Machine"</code>, <code>"Agent"</code> | What a runtime that is starting waits for, in the order it happens. |
 | <code>status.sleep</code> | object | no | — | — | Present only while the agent is asleep or waking (AD-058, P3a-1). The operator writes it (the idle loop only proposes; the reconcile is its one writer) and **reads it back after a restart**, so an operator that is restarted, or a leader that fails over, does … |
 | <code>status.sleep.nextDueAt</code> | string | no | — | format <code>date-time</code> | When the agent it asked has work due, as the idle loop's confirmed poll said: the operator wakes it `scaling.wakeAhead` earlier. |
 | <code>status.sleep.since</code> | string | yes | — | format <code>date-time</code> | When the agent was scaled to zero. |

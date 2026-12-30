@@ -122,10 +122,14 @@ pub fn derive(obs: &Observed, previous: &[Condition], now: &Time) -> AgentServic
         observed_generation: obs.generation,
         state: Some(state),
         config: obs.config_status.clone(),
-        runtime: obs.runtime.as_ref().map(|r| aap_api::RuntimeStatus {
-            provider: obs.provider.to_owned(),
-            phase: phase(r.phase, obs.view()),
-            replicas: i32::try_from(r.replicas).unwrap_or(i32::MAX),
+        runtime: obs.runtime.as_ref().map(|r| {
+            let phase = phase(r.phase, obs.view());
+            aap_api::RuntimeStatus {
+                provider: obs.provider.to_owned(),
+                phase,
+                replicas: i32::try_from(r.replicas).unwrap_or(i32::MAX),
+                start_step: start_step(phase, r),
+            }
         }),
         endpoints: obs.endpoints.clone(),
         sleep: obs.sleep.clone(),
@@ -133,6 +137,18 @@ pub fn derive(obs: &Observed, previous: &[Condition], now: &Time) -> AgentServic
         channels: obs.channels.clone(),
         routes: obs.routes.clone(),
         conditions,
+    }
+}
+
+/// What a starting runtime waits for. A woken one whose workload still asks for nothing has no machine either.
+fn start_step(phase: RuntimePhase, runtime: &RuntimeStatus) -> Option<aap_api::StartStep> {
+    match (phase, runtime.start, runtime.phase) {
+        (RuntimePhase::Waking, None, Phase::Suspended) => Some(aap_api::StartStep::Machine),
+        (RuntimePhase::Waking | RuntimePhase::Provisioning, Some(step), _) => Some(match step {
+            aap_ports::StartStep::Machine => aap_api::StartStep::Machine,
+            aap_ports::StartStep::Agent => aap_api::StartStep::Agent,
+        }),
+        _ => None,
     }
 }
 

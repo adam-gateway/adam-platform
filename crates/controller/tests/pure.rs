@@ -41,6 +41,7 @@ fn observed() -> Observed {
             phase: Phase::Ready,
             replicas: 2,
             issues: vec![],
+            start: None,
         }),
         config_status: Some(ConfigStatus {
             name: "c".to_owned(),
@@ -105,6 +106,7 @@ fn a_condition_keeps_its_transition_time_until_its_status_changes() {
         phase: Phase::Provisioning,
         replicas: 0,
         issues: vec![],
+        start: None,
     });
     let later = derive(&o, &first.conditions, &t1);
     let time = |s: &aap_api::AgentServiceStatus, t: &str| {
@@ -164,6 +166,7 @@ fn the_state_follows_the_rule_of_the_reconciliation_section() {
                 reason: IssueReason::NameConflict,
                 message: "m".into()
             }],
+            start: None,
         })),
         Blocked,
         "a conflict blocks even when something of ours runs"
@@ -172,7 +175,8 @@ fn the_state_follows_the_rule_of_the_reconciliation_section() {
         case(|o| o.runtime = Some(RuntimeStatus {
             phase: Phase::Provisioning,
             replicas: 0,
-            issues: vec![]
+            issues: vec![],
+            start: None,
         })),
         Degraded
     );
@@ -180,7 +184,8 @@ fn the_state_follows_the_rule_of_the_reconciliation_section() {
         case(|o| o.runtime = Some(RuntimeStatus {
             phase: Phase::Failed,
             replicas: 0,
-            issues: vec![]
+            issues: vec![],
+            start: None,
         })),
         Degraded
     );
@@ -191,6 +196,7 @@ fn the_state_follows_the_rule_of_the_reconciliation_section() {
                 phase: Phase::Suspended,
                 replicas: 0,
                 issues: vec![],
+                start: None,
             });
         }),
         Suspended
@@ -200,7 +206,8 @@ fn the_state_follows_the_rule_of_the_reconciliation_section() {
         case(|o| o.runtime = Some(RuntimeStatus {
             phase: Phase::Suspended,
             replicas: 0,
-            issues: vec![]
+            issues: vec![],
+            start: None,
         })),
         Degraded
     );
@@ -217,6 +224,7 @@ fn the_ready_reason_is_that_of_the_first_condition_that_is_not_true() {
         phase: Phase::Provisioning,
         replicas: 0,
         issues: vec![],
+        start: None,
     });
     let status = derive(&o, &[], &at("2026-10-05T10:00:00Z"));
     let ready = status.conditions.last().unwrap();
@@ -246,6 +254,7 @@ fn of_several_issues_the_most_actionable_speaks() {
             issue(IssueReason::ImagePull),
             issue(IssueReason::MissingSecret { name: "s".into() }),
         ],
+        start: None,
     });
     let status = derive(&o, &[], &at("2026-10-05T10:00:00Z"));
     assert_eq!(
@@ -321,6 +330,7 @@ fn a_missing_secret_is_named_in_the_condition_and_the_providers_words_are_kept()
             },
             message: "CreateContainerConfigError".into(),
         }],
+        start: None,
     });
     let status = derive(&o, &[], &at("2026-10-05T10:00:00Z"));
     let message = &status.conditions[2].message;
@@ -899,6 +909,7 @@ fn a_runtime_the_idle_loop_scaled_to_zero_is_sleeping_not_suspended() {
         phase: Phase::Suspended,
         replicas: 0,
         issues: vec![],
+        start: None,
     });
     sleeping.sleep = Some(asleep());
     let status = derive(&sleeping, &[], &now);
@@ -948,7 +959,37 @@ fn runtime_in(phase: Phase) -> Option<RuntimeStatus> {
         phase,
         replicas: 0,
         issues: vec![],
+        start: None,
     })
+}
+
+#[test]
+fn a_starting_runtime_says_what_it_waits_for_and_no_other_does() {
+    use aap_api::StartStep as Said;
+    use aap_ports::StartStep as Seen;
+    let step = |phase: Phase, start: Option<Seen>, sleep: Option<aap_api::SleepStatus>| {
+        let mut o = observed();
+        o.runtime = runtime_in(phase).map(|r| RuntimeStatus { start, ..r });
+        o.sleep = sleep;
+        derive(&o, &[], &at("2026-10-05T10:00:30Z"))
+            .runtime
+            .unwrap()
+            .start_step
+    };
+    let (p, m, a) = (Phase::Provisioning, Some(Seen::Machine), Some(Seen::Agent));
+    assert_eq!(step(p, m, None), Some(Said::Machine), "a first start");
+    assert_eq!(step(p, a, None), Some(Said::Agent));
+    assert_eq!(step(p, m, Some(waking())), Some(Said::Machine), "a wake");
+    assert_eq!(step(p, a, Some(waking())), Some(Said::Agent));
+    assert_eq!(step(p, None, None), None, "the provider cannot tell");
+    // Just woken: the workload still asks for nothing.
+    assert_eq!(
+        step(Phase::Suspended, None, Some(waking())),
+        Some(Said::Machine)
+    );
+    assert_eq!(step(Phase::Suspended, None, Some(asleep())), None);
+    assert_eq!(step(Phase::Suspended, None, None), None);
+    assert_eq!(step(Phase::Ready, None, None), None);
 }
 
 #[test]
