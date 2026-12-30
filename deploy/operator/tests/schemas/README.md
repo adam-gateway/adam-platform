@@ -11,9 +11,9 @@ metrics values on (K4), a `ServiceMonitor`. The
 | `grafana.integreatly.org/grafanadashboard_v1beta1.json` | `grafana.integreatly.org/v1beta1` `GrafanaDashboard` (ANR-1547) |
 | `grafana.integreatly.org/grafanafolder_v1beta1.json` | `grafana.integreatly.org/v1beta1` `GrafanaFolder` (ANR-1547) |
 
-The file is a byte-for-byte copy of the one in [vymalo/another-adam-rs](https://github.com/vymalo/another-adam-rs)
-`deploy/coder/tests/schemas` and in [vymalo/another-agentic-system](https://github.com/vymalo/another-agentic-system)
-`deploy/chart/tests/schemas`, which are copies from [datreeio/CRDs-catalog](https://github.com/datreeio/CRDs-catalog) at commit
+The file is a byte-for-byte copy of the one in [adam-gateway/adam-rs](https://github.com/adam-gateway/adam-rs)
+`deploy/coder/tests/schemas` and in [adam-gateway/adam-system](https://github.com/adam-gateway/adam-system)
+`deploy/chart/tests/schemas`. Those are copies from [datreeio/CRDs-catalog](https://github.com/datreeio/CRDs-catalog) at commit
 `ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2` (fetched 2026-09-29, per the adam-rs directory's README; copied here 2026-10-05).
 
 It is vendored because a live catalog that answers HTTP 500 once skipped a whole image job in adam-rs's CI. The core Kubernetes

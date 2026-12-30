@@ -13,9 +13,9 @@ use anyhow::{Context, Result, bail};
 
 use crate::util::root;
 
-const CANON: &str = "${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'vaam-apps[bot]' && github.actor == 'vaam-apps[bot]')";
-const AUTHOR: &str = "github.event.pull_request.user.login == 'vaam-apps[bot]'";
-const ACTOR: &str = "github.actor == 'vaam-apps[bot]'";
+const CANON: &str = "${{ !(startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'adam-gateway[bot]' && github.actor == 'adam-gateway[bot]')";
+const AUTHOR: &str = "github.event.pull_request.user.login == 'adam-gateway[bot]'";
+const ACTOR: &str = "github.actor == 'adam-gateway[bot]'";
 
 /// The line without a YAML comment at its end: a comment must not satisfy a check.
 fn without_comment(line: &str) -> &str {

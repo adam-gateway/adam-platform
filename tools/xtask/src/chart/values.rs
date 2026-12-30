@@ -55,7 +55,7 @@ pub mod fixture {
 #   tag: sha-9999999
 replicaCount: 1
 image:
-  repository: ghcr.io/vymalo/another-agentic-platform/operator
+  repository: ghcr.io/adam-gateway/adam-platform/operator
   # tag: not-this-one
   tag: sha-0000000 # bumped by CI
   digest: \"\"
@@ -73,7 +73,7 @@ api:
     image:
       tag: api-config-keep-me
   image:
-    repository: ghcr.io/vymalo/another-agentic-platform/api
+    repository: ghcr.io/adam-gateway/adam-platform/api
     tag: sha-1111111 # bumped by CI
     digest: \"\"
   tag: api-level-keep-me

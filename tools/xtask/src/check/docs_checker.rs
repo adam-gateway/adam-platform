@@ -16,7 +16,7 @@ const CASES: [(bool, &str, &str); 3] = [
     (
         true,
         "a path:line that is the tail of a URL is a link",
-        "# scratch\n\nSee https://github.com/vymalo/another-agentic-platform/blob/main/crates/api/src/lib.rs:12 for it.\n",
+        "# scratch\n\nSee https://github.com/adam-gateway/adam-platform/blob/main/crates/api/src/lib.rs:12 for it.\n",
     ),
     (
         false,

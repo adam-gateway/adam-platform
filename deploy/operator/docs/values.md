@@ -8,7 +8,7 @@ This page is part of [aap-operator (the chart)](../README.md).
 
 | Value | Default | What |
 |---|---|---|
-| `image.repository`, `image.tag`, `image.digest`, `image.pullPolicy` | `ghcr.io/vymalo/another-agentic-platform/operator`, the chart's pin (`sha-<7 hex>`), none, `IfNotPresent` | The tag is **written by CI only** (`bump-tag`), never by hand. `latest` and a malformed digest are refused |
+| `image.repository`, `image.tag`, `image.digest`, `image.pullPolicy` | `ghcr.io/adam-gateway/adam-platform/operator`, the chart's pin (`sha-<7 hex>`), none, `IfNotPresent` | The tag is **written by CI only** (`bump-tag`), never by hand. `latest` and a malformed digest are refused |
 | `imagePullSecrets` | `[]` | For a private package ([below](leader-election-and-releases.md#the-image)). **Never a run pod**: a run pod names no pull secret (adam-rs ADR 0038), so `runPods.image` must be publicly pullable |
 | `replicas` | `1` | **K7:** the operator's replicas. One: no leader election, `Recreate`. More: a rolling update, the replicas campaign for a `Lease` in the primary namespace and only its holder reconciles; a `PodDisruptionBudget` of one keeps the lease through a drain. `replicaCount` is refused |
 | `leaderElection.leaseSecs`, `.renewSecs`, `.retrySecs` | `15`, `10`, `2` | **K7:** the lease's timers, in seconds, the client-go defaults. Read only when `replicas > 1`; refused unless `retrySecs < renewSecs < leaseSecs`, each at least 1 |

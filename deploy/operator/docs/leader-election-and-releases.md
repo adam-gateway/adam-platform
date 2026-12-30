@@ -27,8 +27,8 @@ could serve).
 ## The image
 
 Two images, one workflow, one commit. [`operator-image.yml`](../../../.github/workflows/operator-image.yml) builds both from the same commit:
-`ghcr.io/vymalo/another-agentic-platform/operator` from [`docker/operator/Dockerfile`](../../../docker/operator/Dockerfile) and
-`ghcr.io/vymalo/another-agentic-platform/api` (the Platform API) from [`docker/api/Dockerfile`](../../../docker/api/Dockerfile).
+`ghcr.io/adam-gateway/adam-platform/operator` from [`docker/operator/Dockerfile`](../../../docker/operator/Dockerfile) and
+`ghcr.io/adam-gateway/adam-platform/api` (the Platform API) from [`docker/api/Dockerfile`](../../../docker/api/Dockerfile).
 
 On a pull request it builds and smoke-tests each. The API's smoke test also runs `api --check` on the configuration this chart renders.
 It also runs the kind end-to-ends, among them:
@@ -69,10 +69,10 @@ package → Package settings → Change visibility → Public*, then check the a
 `api` in both places):
 
 ```sh
-TOKEN=$(curl -s "https://ghcr.io/token?scope=repository:vymalo/another-agentic-platform/operator:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+TOKEN=$(curl -s "https://ghcr.io/token?scope=repository:adam-gateway/adam-platform/operator:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
-  https://ghcr.io/v2/vymalo/another-agentic-platform/operator/manifests/sha-<7>      # 200
+  https://ghcr.io/v2/adam-gateway/adam-platform/operator/manifests/sha-<7>      # 200
 ```
 
 Until it answers 200, a cluster that pulls it anonymously gets `ImagePullBackOff` (or set `imagePullSecrets`).
@@ -85,19 +85,19 @@ Production deploys a **release**, never a `sha-<7>` of `main` ([AD-070](../../..
 
 - the images `operator:X.Y.Z` and `api:X.Y.Z` (and `:X.Y`, the highest patch; never `latest`): the `sha-<7>` digests `operator-image.yml` pushed for that
   commit after its end-to-ends, copied by digest, each signed (cosign, keyless) and attested (an SPDX SBOM and a provenance);
-- this chart at `oci://ghcr.io/vymalo/another-agentic-platform/charts/aap-operator`, version `X.Y.Z`. Its packaged `values.yaml` sets both tags to `X.Y.Z` and
+- this chart at `oci://ghcr.io/adam-gateway/adam-platform/charts/aap-operator`, version `X.Y.Z`. Its packaged `values.yaml` sets both tags to `X.Y.Z` and
   both digests to those above. [`cargo xtask chart release-pin`](../../../tools/xtask/src/chart/release_pin.rs) writes them in a copy: it refuses the file
   git tracks. The CRDs chart is at `.../charts/aap-operator-crds`, and both are signed;
-- the command line `aapctl`, built here for linux x86_64/aarch64 (static, musl) and darwin x86_64/arm64: the four tarballs and a `SHA256SUMS` on the
-  release, each with a cosign `.bundle` and a provenance attestation, and a Homebrew formula proposed in `vymalo/homebrew-tap`
-  ([install](../../../docs/guides/install-aapctl.md), [AD-071](../../../docs/architecture/09-architecture-decisions.md)).
+- the command line `aapctl`, built here for linux x86_64/aarch64 (static, musl) and darwin x86_64/arm64. The release holds the
+  four tarballs and a `SHA256SUMS`, each with a cosign `.bundle` and a provenance attestation. A Homebrew formula is proposed
+  in `adam-gateway/homebrew-tap` ([install](../../../docs/guides/install-aapctl.md), [AD-071](../../../docs/architecture/09-architecture-decisions.md)).
 
 ```sh
-helm install aap-operator-crds oci://ghcr.io/vymalo/another-agentic-platform/charts/aap-operator-crds --version X.Y.Z
-helm install aap-operator oci://ghcr.io/vymalo/another-agentic-platform/charts/aap-operator --version X.Y.Z -n another-agentic-system -f my-values.yaml
-cosign verify ghcr.io/vymalo/another-agentic-platform/charts/aap-operator:X.Y.Z \
+helm install aap-operator-crds oci://ghcr.io/adam-gateway/adam-platform/charts/aap-operator-crds --version X.Y.Z
+helm install aap-operator oci://ghcr.io/adam-gateway/adam-platform/charts/aap-operator --version X.Y.Z -n another-agentic-system -f my-values.yaml
+cosign verify ghcr.io/adam-gateway/adam-platform/charts/aap-operator:X.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github.com/vymalo/another-agentic-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'
+  --certificate-identity-regexp '^https://github.com/adam-gateway/adam-platform/\.github/workflows/release\.yml@refs/(tags/v|heads/main$)'
 ```
 
 Use cosign 3 or newer. Releases after 0.30.0 are signed with it. For 0.30.0 and older, add `--new-bundle-format=false`.
@@ -145,10 +145,10 @@ value of its chart that CI bumps by GitOps". The GitOps repository sets and move
 
   ```sh
   TAG=sha-<7>                    # a tag of ghcr.io/vymalo/another-adam-rs/coder that CI of adam-rs pushed
-  TOKEN=$(curl -s "https://ghcr.io/token?scope=repository:vymalo/another-adam-rs/coder:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+  TOKEN=$(curl -s "https://ghcr.io/token?scope=repository:adam-gateway/adam-rs/coder:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
   curl -s -D - -o /dev/null -H "Authorization: Bearer $TOKEN" \
     -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
-    https://ghcr.io/v2/vymalo/another-adam-rs/coder/manifests/$TAG | grep -i -E '^HTTP|docker-content-digest'    # 200, and the digest
+    https://ghcr.io/v2/adam-gateway/adam-rs/coder/manifests/$TAG | grep -i -E '^HTTP|docker-content-digest'    # 200, and the digest
   ```
 
   Put `repository:TAG@sha256:<digest>` in `defaultAgentImage` here and in the `ref:` of `tests/e2e/coder.yaml`, and let the end-to-end run

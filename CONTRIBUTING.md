@@ -6,8 +6,8 @@ the v0 operator (`AgentService`, `AgentConfig`, a Rust workspace of `aap-*` crat
 It is one of four repositories. This repository's roadmap, with every open piece of work as a GitHub issue, is
 [`ROADMAP.md`](ROADMAP.md).
 The work that belongs here is
-[D15: run pods through the operator](https://github.com/vymalo/another-agentic-platform/issues/36) and
-[Move GitHub Actions off Node 20](https://github.com/vymalo/another-agentic-platform/issues/37).
+[D15: run pods through the operator](https://github.com/adam-gateway/adam-platform/issues/36) and
+[Move GitHub Actions off Node 20](https://github.com/adam-gateway/adam-platform/issues/37).
 
 ## Find something to work on
 
@@ -62,7 +62,7 @@ reference: [`operator.yml`](.github/workflows/operator.yml) and [`operator-image
 
 To spare the shared runner queue, the release-please pull request (head branch `release-please--*`) skips every job of `operator.yml`, `operator-image.yml` and `gvisor-k3d.yml` except the `scripts` job. That job holds `cargo xtask check release-version` and a `cargo metadata --locked` check of the lock file. The pull request only moves versions, and main's push run already tested the code.
 
-The skip applies only to a pull request that the release App, `vaam-apps[bot]`, opened from a branch of this repository. **That App must also have triggered the run.** A fork's pull request runs every job. So does a person's branch that only borrows the name, and a person's push to the App's own branch. `governance.yml` cancels its older run for the same pull request. When a pull request closes or merges, every workflow stops the runs it still has.
+The skip applies only to a pull request that the release App, `adam-gateway[bot]`, opened from a branch of this repository. **That App must also have triggered the run.** A fork's pull request runs every job. So does a person's branch that only borrows the name, and a person's push to the App's own branch. `governance.yml` cancels its older run for the same pull request. When a pull request closes or merges, every workflow stops the runs it still has.
 
 ## Conventions
 

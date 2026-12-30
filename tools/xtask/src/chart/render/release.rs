@@ -134,7 +134,7 @@ fn pinned_copy(helm: &Helm, crds: &Path, t: &mut Report) -> Result<()> {
     let result = release_pin::run(&copy.join("values.yaml"), VERSION, &operator, &api);
     let image = |deployment: &str, component: &str, digest: &str, values: &[&str]| {
         let line = format!(
-            r#"          image: "ghcr.io/vymalo/another-agentic-platform/{component}:{VERSION}@{digest}""#
+            r#"          image: "ghcr.io/adam-gateway/adam-platform/{component}:{VERSION}@{digest}""#
         );
         Ok::<_, anyhow::Error>(
             helm.template(&copy, NAMESPACE, values, &[])?

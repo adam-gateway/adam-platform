@@ -1124,7 +1124,7 @@ fn the_goldens_say_where_they_came_from() {
     ] {
         let g = golden(case);
         let s = &g["source"];
-        assert_eq!(s["repository"], "https://github.com/vymalo/another-adam-rs");
+        assert_eq!(s["repository"], "https://github.com/adam-gateway/adam-rs");
         assert_eq!(s["revision"], "aa03090746b593a212cf79ceed5b325458417d7e");
         assert_eq!(s["chart"], "deploy/coder");
         assert!(

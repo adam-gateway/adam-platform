@@ -1,4 +1,4 @@
-// Propose the aapctl upgrade in vymalo/homebrew-tap: one bot branch, a monotonic version, one open pull request.
+// Propose the aapctl upgrade in adam-gateway/homebrew-tap: one bot branch, a monotonic version, one open pull request.
 //
 // Adapted from another-agentic-system's apps/tauri/scripts/update-homebrew-tap.mjs (read 2026-11-27). The differences: one
 // formula and no cask (aapctl is a command line on both macOS and Linux), four downloads from this repository's releases, and
@@ -10,7 +10,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const branch = "bot/aapctl-release";
-const repo = "vymalo/homebrew-tap";
+const repo = "adam-gateway/homebrew-tap";
 const files = ["Formula/aapctl.rb", "README.md"];
 
 export function gitAuthEnvironment(token) {
@@ -99,10 +99,10 @@ export function updateTap({ cwd, base, version, shas, run }) {
   const directory = mkdtempSync(join(tmpdir(), "aapctl-tap-pr-"));
   try {
     const bodyFile = join(directory, "body.md");
-    const release = `https://github.com/vymalo/another-agentic-platform/releases/tag/v${version}`;
+    const release = `https://github.com/adam-gateway/adam-platform/releases/tag/v${version}`;
     const evidence = process.env.GITHUB_RUN_ID
-      ? `https://github.com/vymalo/another-agentic-platform/actions/runs/${process.env.GITHUB_RUN_ID}`
-      : "https://github.com/vymalo/another-agentic-platform/actions/workflows/release.yml";
+      ? `https://github.com/adam-gateway/adam-platform/actions/runs/${process.env.GITHUB_RUN_ID}`
+      : "https://github.com/adam-gateway/adam-platform/actions/workflows/release.yml";
     writeFileSync(
       bodyFile,
       `## 1. Summary

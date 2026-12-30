@@ -163,7 +163,7 @@ export function page(kind, crd) {
           "",
         ]
       : []),
-    "The CRD itself, with every description whole, is [`deploy/crds/agents.vymalo.com.yaml`](https://github.com/vymalo/another-agentic-platform/blob/main/deploy/crds/agents.vymalo.com.yaml).",
+    "The CRD itself, with every description whole, is [`deploy/crds/agents.vymalo.com.yaml`](https://github.com/adam-gateway/adam-platform/blob/main/deploy/crds/agents.vymalo.com.yaml).",
     "",
   ].join("\n");
 }
@@ -278,7 +278,7 @@ export function pagesOf(kind, crd) {
       .map((f) => `- [\`spec.${f.name}\`](${pageOf.get(f.name)}#spec${f.name.toLowerCase().replace(/[^a-z0-9_-]/g, "")})`),
     ...statusParts.map((p, i) => `- [\`status\`${i ? ` (${i + 1})` : ""}](${p.path}), which the operator writes`),
     "",
-    "The CRD itself, with every description whole, is [`deploy/crds/agents.vymalo.com.yaml`](https://github.com/vymalo/another-agentic-platform/blob/main/deploy/crds/agents.vymalo.com.yaml).",
+    "The CRD itself, with every description whole, is [`deploy/crds/agents.vymalo.com.yaml`](https://github.com/adam-gateway/adam-platform/blob/main/deploy/crds/agents.vymalo.com.yaml).",
     "",
   ].join("\n");
   return [{ path: `${kind}.md`, content: main }, ...parts, ...statusParts].map(({ path, content }) => ({ path, content }));

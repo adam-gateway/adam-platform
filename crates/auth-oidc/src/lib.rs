@@ -3,7 +3,7 @@
 //! send. The values of the configured roles claim are the person's permissions.
 //!
 //! This is the checker of another-agentic-system's orchestrator (its `orch-auth-jwt`, ADR 0033 there), without a
-//! user or an e-mail claim; DPoP (RFC 9449) is off until [`OidcAuthenticator::with_dpop`] is called; the [README](https://github.com/vymalo/another-agentic-platform/blob/main/crates/auth-oidc/README.md)
+//! user or an e-mail claim; DPoP (RFC 9449) is off until [`OidcAuthenticator::with_dpop`] is called; the [README](https://github.com/adam-gateway/adam-platform/blob/main/crates/auth-oidc/README.md)
 //! has the two diagrams (a request, and the life of the key cache) and the list of what is left out.
 //!
 //! # What is checked, in this order

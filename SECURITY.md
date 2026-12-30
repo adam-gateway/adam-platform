@@ -4,7 +4,7 @@
 
 Use GitHub's private vulnerability reporting: open the repository's **Security** tab and choose
 **Report a vulnerability**, or go to
-<https://github.com/vymalo/another-agentic-platform/security/advisories/new>.
+<https://github.com/adam-gateway/adam-platform/security/advisories/new>.
 
 **Do not open a public issue, a pull request or a discussion for a vulnerability.** A public report gives everyone the
 details before there is a fix.

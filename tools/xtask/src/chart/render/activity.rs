@@ -164,7 +164,7 @@ fn activator(r: &Render, t: &mut Report) {
             .all(|kind| r.doc(kind, NAME).has(&["component: activator"]))
             && r.doc("Deployment", NAME).has(&[
                 "^  replicas: 1$",
-                r#"image: "ghcr.io/vymalo/another-agentic-platform/operator:sha-"#,
+                r#"image: "ghcr.io/adam-gateway/adam-platform/operator:sha-"#,
                 r"^          args: \[activator, --config, /etc/aap-activator/config.yaml\]$",
                 "path: /healthz",
                 "path: /readyz",

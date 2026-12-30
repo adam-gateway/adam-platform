@@ -30,7 +30,7 @@ test("the formula names the four downloads of the release and their checksums", 
   withTap((tap) => {
     writeFormula({ tapDirectory: tap, version: "0.2.0", shas });
     const formula = readFileSync(join(tap, "Formula", "aapctl.rb"), "utf8");
-    const base = "https://github.com/vymalo/another-agentic-platform/releases/download/v0.2.0/aapctl_0.2.0";
+    const base = "https://github.com/adam-gateway/adam-platform/releases/download/v0.2.0/aapctl_0.2.0";
     assert.match(formula, /^class Aapctl < Formula$/m);
     assert.match(formula, /^  version "0\.2\.0"$/m);
     assert.match(formula, /^  license "MIT"$/m);
@@ -94,7 +94,7 @@ function fakeTap({ mainVersion, branchVersion, changes }) {
     if (command === process.execPath) return "";
     if (command === "gh") {
       if (args[0] === "pr" && args[1] === "list") return "[]";
-      if (args[0] === "pr" && args[1] === "create") return "https://github.com/vymalo/homebrew-tap/pull/1";
+      if (args[0] === "pr" && args[1] === "create") return "https://github.com/adam-gateway/homebrew-tap/pull/1";
       throw new Error(`unexpected gh call: ${args.join(" ")}`);
     }
     const key = ["git", ...args].join(" ");

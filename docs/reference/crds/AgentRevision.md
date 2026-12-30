@@ -48,4 +48,4 @@ Only the operator writes `status`; an object a person applies carries none. It i
 
 :::
 
-The CRD itself, with every description whole, is [`deploy/crds/agents.vymalo.com.yaml`](https://github.com/vymalo/another-agentic-platform/blob/main/deploy/crds/agents.vymalo.com.yaml).
+The CRD itself, with every description whole, is [`deploy/crds/agents.vymalo.com.yaml`](https://github.com/adam-gateway/adam-platform/blob/main/deploy/crds/agents.vymalo.com.yaml).

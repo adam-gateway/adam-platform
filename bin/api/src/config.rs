@@ -190,7 +190,7 @@ pub struct CatalogLink {
 }
 
 const DEFAULT_DOC: &str =
-    "https://github.com/vymalo/another-agentic-platform/blob/main/docs/reference/openapi.md";
+    "https://github.com/adam-gateway/adam-platform/blob/main/docs/reference/openapi.md";
 
 fn spec_link(l: &CatalogLink) -> crate::catalog::LinkSpec {
     crate::catalog::LinkSpec {

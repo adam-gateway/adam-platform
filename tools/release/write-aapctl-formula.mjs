@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 
 export const BEGIN = "<!-- aapctl:begin -->";
 export const END = "<!-- aapctl:end -->";
-export const REPOSITORY = "vymalo/another-agentic-platform";
+export const REPOSITORY = "adam-gateway/adam-platform";
 
 export function writeFormula({ tapDirectory, version, shas }) {
   if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) throw new Error(`aapctl's version must be X.Y.Z, not '${version}'`);

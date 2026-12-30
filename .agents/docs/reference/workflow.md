@@ -21,6 +21,6 @@ is validated too.
 
 ## Related repositories
 
-- `vymalo/another-agentic-system` — protocol-agnostic orchestration layer; consumes this platform over A2A (the release-channels extension and the agent-registry contract).
-- `vymalo/another-agentic-images` — the toolchain images coding runtimes start from.
-- `vymalo/another-adam-rs` — the agent harness (AD-022): `adam-coder` and `adam-agent`, one image; the v0 operator (§59a) runs them.
+- `adam-gateway/adam-system` — protocol-agnostic orchestration layer; consumes this platform over A2A (the release-channels extension and the agent-registry contract).
+- `adam-gateway/adam-images` — the toolchain images coding runtimes start from.
+- `adam-gateway/adam-rs` — the agent harness (AD-022): `adam-coder` and `adam-agent`, one image; the v0 operator (§59a) runs them.

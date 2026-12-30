@@ -4,7 +4,7 @@ The Platform API's `ClientAuthenticator` for a **workload certificate** (AD-065,
 
 The orchestrator calls the Platform API over mutual TLS with a leaf from the OpenBao PKI, under a role
 of its own (`platform-caller`). The leaf's **identity** is read through the
-[`WorkloadIdentity`](https://github.com/vymalo/another-agentic-platform/blob/main/crates/ports/src/workload_identity.rs)
+[`WorkloadIdentity`](https://github.com/adam-gateway/adam-platform/blob/main/crates/ports/src/workload_identity.rs)
 port (AD-077 decision 5): three modes, three adapters behind it, no mode in any signature.
 
 - **Mode 1 (DNS SAN, AD-077, ANR-1482).** A workload is named by **exactly one DNS SAN** of

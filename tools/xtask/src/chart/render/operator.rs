@@ -178,7 +178,7 @@ fn deployment(helm: &Helm, t: &mut Report) -> Result<()> {
     );
     t.check(
         "the image is a sha-<7 hex> tag of the operator package",
-        pod.has(&[r#"image: "ghcr.io/vymalo/another-agentic-platform/operator:sha-[0-9a-f]{7}""#]),
+        pod.has(&[r#"image: "ghcr.io/adam-gateway/adam-platform/operator:sha-[0-9a-f]{7}""#]),
     );
     t.check(
         "the container runs `run` on the configuration file, and the file is mounted read-only",

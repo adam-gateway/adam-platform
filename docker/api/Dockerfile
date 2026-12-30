@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# ghcr.io/vymalo/another-agentic-platform/api: the Platform API binary (bin/api, package aap-api-server, binary `api`), which
+# ghcr.io/adam-gateway/adam-platform/api: the Platform API binary (bin/api, package aap-api-server, binary `api`), which
 # is all the image holds. Build from the REPOSITORY ROOT:
 #
 #   docker buildx build -f docker/api/Dockerfile .
@@ -81,7 +81,7 @@ RUN set -eu; \
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 ARG TARGET
-LABEL org.opencontainers.image.source="https://github.com/vymalo/another-agentic-platform" \
+LABEL org.opencontainers.image.source="https://github.com/adam-gateway/adam-platform" \
       org.opencontainers.image.description="The another-agentic-platform Platform API: the admin dashboard's REST API over AgentService, AgentConfig, ModelEndpoint and ToolProvider" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=build /src/target/$TARGET/release/api /api

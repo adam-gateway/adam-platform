@@ -8,7 +8,7 @@ The platform defines three contracts that other systems and the platform itself 
 | `release-channels/v1` | An A2A extension: an agent card lists its release channels and revisions | ✅ built, accepted contract (2026-12-15): the activator routes, echoes and adds the card params; the system reads it | [Release channels](release-channels-v1.md) |
 | `activity/v1` | An agent says over HTTP whether it holds work and when its next parked schedule fires, so it may scale to zero | 🚧 planned (the operator's client and adam's listener exist; the CRD field is ANR-1177) | [Activity](activity-v1.md) |
 
-A status says what is built and by whom, as [the system's extensions index](https://vymalo.github.io/another-agentic-system/api/extensions) writes
+A status says what is built and by whom, as [the system's extensions index](https://adam-gateway.github.io/adam-system/api/extensions) writes
 its own. The status is the page's: read the page before relying on one.
 
 ## Two kinds of contract
@@ -25,4 +25,4 @@ its own. The status is the page's: read the page before relying on one.
 A contract's version is part of its URI. A breaking change gets a `v2` URI and a new file; the `v1` page is never edited into it.
 An additive change, such as the registry's `audience` attribute, stays `v1`.
 
-The system's own extensions are listed in [its index](https://vymalo.github.io/another-agentic-system/api/extensions).
+The system's own extensions are listed in [its index](https://adam-gateway.github.io/adam-system/api/extensions).
