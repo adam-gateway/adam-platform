@@ -216,7 +216,7 @@ fn vector(helm: &Helm, t: &mut Report) -> Result<()> {
     let holds = if let [shebang, from, _, hash, upstream] = lines[..] {
         let revision = word(
             from,
-            "# VENDORED from adam-gateway/adam-rs, deploy/coder/tests/git-sandbox-vector.sh at ",
+            "# VENDORED from vymalo/another-adam-rs, deploy/coder/tests/git-sandbox-vector.sh at ",
         );
         let hash = word(
             hash,
