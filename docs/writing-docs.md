@@ -15,7 +15,8 @@ node tools/docs-check/check-docs.mjs    # every diagram parses, every relative l
 ```
 
 `.github/workflows/docs-site.yml` runs the build, `check-links`, the in-depth block's own tests and `docs-check` on every change
-to `docs/`, and deploys `main` to GitHub Pages.
+to `docs/`. [adam-gateway.github.io](https://github.com/adam-gateway/adam-gateway.github.io) publishes `main` within an hour, in one site
+with the other products' pages.
 
 ## The architecture's rules
 

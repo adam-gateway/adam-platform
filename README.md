@@ -6,7 +6,7 @@
 A Kubernetes-native platform for running **durable, versioned, independently
 addressable AI agent services on disposable compute**.
 
-The documentation site: <https://adam-gateway.github.io/adam-platform/> (built from `docs/`, see `docs/.vitepress/STRUCTURE.md`).
+The documentation site: <https://adam-gateway.github.io/adam-platform/> (one site for all Adam products; these pages are in `docs/`, see `docs/.vitepress/STRUCTURE.md`).
 
 ## Install
 
