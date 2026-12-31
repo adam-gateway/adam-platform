@@ -19,6 +19,7 @@ Install the operator first: [Install the CRDs and the operator](../deploy/instal
 | `aap_reconcile_timeouts_total` | `controller` | Passes cut short for taking too long |
 | `aap_status_patches_total` | `controller` | Status writes |
 | `aap_service_state_changes_total` | `state` | Agents whose state changed, by the new state: `Ready`, `Degraded`, `Suspended` or `Blocked` |
+| `aap_agent_start_seconds_count`, `_sum`, `_bucket` | `part`, and `le` on `_bucket` | Finished starts of agents and the seconds they took. `part` is `machine` (until a server had room), `prepare` (until every container ran: volumes, images, sidecars) or `agent` (until the agent was ready). A start with a container restart is not counted, nor a pod whose readiness only came back |
 | `aap_runtime_signals_total` | none | Ids heard from the runtime provider's watch |
 | `aap_tool_probe_total` | `controller`, `result` | MCP probes of a `ToolProvider`, by `result`: `Probed`, `NeedsHeader`, `Invalid`, `Unreachable`, `NotMcp` or `Timeout`. `Reachable` is a condition of the object's status, which a dashboard cannot query, so the outcome is counted here as well (ANR-1520) |
 | `aap_services_deleted_total` | none | Agents whose workload and store the finalizer released |

@@ -24,6 +24,12 @@ pub mod name {
     pub const STATUS_PATCHES: &str = "aap_status_patches_total";
     /// Services whose state changed, by the new `state`.
     pub const STATE_CHANGES: &str = "aap_service_state_changes_total";
+    /// Finished starts of agents. With the two below it is a histogram by `part`: `machine`, `prepare` or `agent`.
+    pub const START_COUNT: &str = "aap_agent_start_seconds_count";
+    /// Seconds those starts took, by `part`.
+    pub const START_SUM: &str = "aap_agent_start_seconds_sum";
+    /// Starts whose `part` took at most `le` seconds.
+    pub const START_BUCKET: &str = "aap_agent_start_seconds_bucket";
     /// Ids heard from `RuntimeProvider::watch()`.
     pub const RUNTIME_SIGNALS: &str = "aap_runtime_signals_total";
     /// Services deleted: the finalizer ran `RuntimeProvider::delete` and the store's release.
@@ -52,6 +58,9 @@ fn help(series: &str) -> &'static str {
         name::PASS_TIMEOUTS => "Reconcile passes cut short for taking too long.",
         name::STATUS_PATCHES => "Status patches written.",
         name::STATE_CHANGES => "AgentService state changes, by the new state.",
+        name::START_COUNT => "Finished starts of agents, by part.",
+        name::START_SUM => "Seconds the finished starts took, by part.",
+        name::START_BUCKET => "Finished starts whose part took at most le seconds.",
         name::RUNTIME_SIGNALS => "Runtime ids reported by the provider's watch.",
         name::SERVICES_DELETED => "AgentServices whose runtime and store were released.",
         name::RETENTION_PURGED => {
@@ -145,6 +154,34 @@ impl Metrics {
         }
         self.series
             .with(|map| *map.entry((series, labels(label_pairs))).or_insert(0) += n);
+    }
+
+    /// Count one finished start: each part in its histogram.
+    pub fn agent_started(&self, t: &aap_ports::StartTimes) {
+        const BOUNDS: [(u64, &str); 8] = [
+            (2, "2"),
+            (5, "5"),
+            (10, "10"),
+            (20, "20"),
+            (40, "40"),
+            (80, "80"),
+            (160, "160"),
+            (320, "320"),
+        ];
+        for (part, secs) in [
+            ("machine", t.machine_secs),
+            ("prepare", t.prepare_secs),
+            ("agent", t.agent_secs),
+        ] {
+            for (bound, le) in BOUNDS {
+                if secs <= bound {
+                    self.inc(name::START_BUCKET, &[("part", part), ("le", le)]);
+                }
+            }
+            self.inc(name::START_BUCKET, &[("part", part), ("le", "+Inf")]);
+            self.add(name::START_SUM, &[("part", part)], secs);
+            self.inc(name::START_COUNT, &[("part", part)]);
+        }
     }
 
     /// The value of a series, 0 when it was never touched.

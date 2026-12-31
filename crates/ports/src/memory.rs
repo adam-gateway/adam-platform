@@ -233,6 +233,7 @@ impl MemoryRuntime {
                 replicas: 0,
                 issues: issues.clone(),
                 start: None,
+                started: None,
             };
         }
         if e.suspended {
@@ -241,6 +242,7 @@ impl MemoryRuntime {
                 replicas: 0,
                 issues: Vec::new(),
                 start: None,
+                started: None,
             };
         }
         RuntimeStatus {
@@ -248,6 +250,7 @@ impl MemoryRuntime {
             replicas: e.spec.worker_replicas(),
             issues: Vec::new(),
             start: None,
+            started: None,
         }
     }
 

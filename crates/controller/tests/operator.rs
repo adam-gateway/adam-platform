@@ -517,6 +517,7 @@ async fn the_runtime_providers_signal_reconciles_its_service() {
             message: "CreateContainerConfigError".to_owned(),
         }],
         start: None,
+        started: None,
     }));
     r.runtime.signal(&RuntimeId::new("team", "chat"));
     eventually("Degraded", || {
@@ -1673,6 +1674,7 @@ async fn two_replicas_one_leader() {
             message: "the follower would write this".to_owned(),
         }],
         start: None,
+        started: None,
     }));
     assert!(
         second.readiness.is_ready(),
@@ -2072,6 +2074,7 @@ fn provisioning() -> RuntimeStatus {
         replicas: 0,
         issues: vec![],
         start: None,
+        started: None,
     }
 }
 

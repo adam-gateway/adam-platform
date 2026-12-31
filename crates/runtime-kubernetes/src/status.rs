@@ -16,7 +16,7 @@
 
 use std::collections::BTreeSet;
 
-use aap_ports::{Issue, IssueReason, Phase, Role, RuntimeStatus, StartStep};
+use aap_ports::{Issue, IssueReason, Phase, Role, RuntimeStatus, StartStep, StartTimes};
 use k8s_openapi::api::apps::v1::{Deployment, StatefulSet};
 use k8s_openapi::api::core::v1::{ContainerStatus, Pod};
 
@@ -116,6 +116,7 @@ pub fn compute(workloads: &[WorkloadObservation], pods: &[Pod]) -> RuntimeStatus
             replicas: 0,
             issues: Vec::new(),
             start: None,
+            started: None,
         };
     }
     let replicas = workloads
@@ -129,6 +130,7 @@ pub fn compute(workloads: &[WorkloadObservation], pods: &[Pod]) -> RuntimeStatus
             replicas,
             issues: Vec::new(),
             start: None,
+            started: start_times(pods),
         };
     }
     let issues = issues(pods);
@@ -142,6 +144,7 @@ pub fn compute(workloads: &[WorkloadObservation], pods: &[Pod]) -> RuntimeStatus
         replicas,
         issues,
         start: starting.then(|| start_step(pods)),
+        started: None,
     }
 }
 
@@ -159,6 +162,47 @@ fn start_step(pods: &[Pod]) -> StartStep {
     } else {
         StartStep::Machine
     }
+}
+
+/// The parts of the newest pod's start. `None` when a time is missing or out of order, or a container restarted.
+fn start_times(pods: &[Pod]) -> Option<StartTimes> {
+    let created = |p: &Pod| {
+        p.metadata
+            .creation_timestamp
+            .as_ref()
+            .map(|t| t.0.as_second())
+    };
+    let pod = pods
+        .iter()
+        .filter(|p| p.metadata.deletion_timestamp.is_none())
+        .filter(|p| role(p.metadata.labels.as_ref()).is_some())
+        .max_by_key(|p| created(p))?;
+    let status = pod.status.as_ref()?;
+    let since = |type_: &str| {
+        status
+            .conditions
+            .iter()
+            .flatten()
+            .find(|c| c.type_ == type_ && c.status == "True")
+            .and_then(|c| c.last_transition_time.as_ref())
+            .map(|t| t.0.as_second())
+    };
+    let mut running = None;
+    for cs in status.container_statuses.iter().flatten() {
+        if cs.restart_count > 0 {
+            return None;
+        }
+        let at = cs.state.as_ref()?.running.as_ref()?.started_at.as_ref()?;
+        running = running.max(Some(at.0.as_second()));
+    }
+    let (began_at, placed, running) = (created(pod)?, since("PodScheduled")?, running?);
+    let secs = |from: i64, to: i64| u64::try_from(to - from).ok();
+    Some(StartTimes {
+        began_at,
+        machine_secs: secs(began_at, placed)?,
+        prepare_secs: secs(placed, running)?,
+        agent_secs: secs(running, since("Ready")?)?,
+    })
 }
 
 /// The issues of the pods, once per role and reason however many replicas show it.
@@ -668,6 +712,43 @@ mod tests {
         let s = compute(&rolling, &[stuck]);
         assert_eq!(s.phase, Phase::Failed);
         assert_eq!(s.issues[0].reason, IssueReason::ConfigRejected);
+    }
+
+    fn started_pod(restarts: i32, scheduled: &str) -> Pod {
+        let mut p = pod(
+            "agent",
+            json!({
+                "conditions": [
+                    {"type": "PodScheduled", "status": "True", "lastTransitionTime": scheduled},
+                    {"type": "Ready", "status": "True", "lastTransitionTime": "2027-01-01T10:02:34Z"}
+                ],
+                "containerStatuses": [{
+                    "name": "agent", "ready": true, "restartCount": restarts, "image": "i", "imageID": "",
+                    "state": {"running": {"startedAt": "2027-01-01T10:02:20Z"}}
+                }]
+            }),
+        );
+        p.metadata.creation_timestamp =
+            Some(serde_json::from_value(json!("2027-01-01T10:00:00Z")).unwrap());
+        p
+    }
+
+    #[test]
+    fn a_finished_start_says_how_long_each_part_took() {
+        let t = start_times(&[started_pod(0, "2027-01-01T10:01:55Z")]).unwrap();
+        assert_eq!(
+            (t.machine_secs, t.prepare_secs, t.agent_secs),
+            (115, 25, 14)
+        );
+        assert_eq!(t.began_at, 1_798_797_600);
+    }
+
+    #[test]
+    fn a_start_with_a_restart_a_missing_time_or_times_out_of_order_says_nothing() {
+        assert_eq!(start_times(&[started_pod(1, "2027-01-01T10:01:55Z")]), None);
+        assert_eq!(start_times(&[started_pod(0, "2027-01-01T10:05:00Z")]), None);
+        assert_eq!(start_times(&[pod("agent", json!({}))]), None);
+        assert_eq!(start_times(&[]), None);
     }
 
     #[test]

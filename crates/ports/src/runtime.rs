@@ -88,6 +88,23 @@ pub struct RuntimeStatus {
     /// While `Provisioning`: what it waits for, when the provider can tell. `None` in every other phase.
     #[serde(default)]
     pub start: Option<StartStep>,
+    /// While `Ready`: how long the newest pod took to get there, when the provider can tell. `None` in every
+    /// other phase, and once a container restarted (its times are then not those of the start).
+    #[serde(default)]
+    pub started: Option<StartTimes>,
+}
+
+/// How long the parts of one finished start took, in whole seconds (what a cluster records).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StartTimes {
+    /// When the start began: the pod's creation, in Unix seconds.
+    pub began_at: i64,
+    /// Until a machine had room.
+    pub machine_secs: u64,
+    /// From there until every container ran: the volumes, the images and the sidecars.
+    pub prepare_secs: u64,
+    /// From there until the agent answered as ready.
+    pub agent_secs: u64,
 }
 
 impl RuntimeStatus {
@@ -98,6 +115,7 @@ impl RuntimeStatus {
             replicas: 0,
             issues: Vec::new(),
             start: None,
+            started: None,
         }
     }
 
