@@ -1089,8 +1089,35 @@ async fn finish<R, S>(
     }
     record_state(status.state);
 
+    if let Some(t) = finished_start(previous, &status, &obs) {
+        ctx.metrics.agent_started(&t);
+    }
+
     announce(svc, ctx, previous, &status).await;
     Ok(Action::requeue(period(ctx, &status, &obs)))
+}
+
+/// The start this pass saw finish. A pod that was there well before the service stopped being ready did not
+/// start now: its readiness only came back.
+fn finished_start(
+    previous: &AgentServiceStatus,
+    status: &AgentServiceStatus,
+    obs: &Observed,
+) -> Option<aap_ports::StartTimes> {
+    /// How long before the status said so a replacement pod can have been made.
+    const SLACK_SECS: i64 = 60;
+    if status.state != Some(ServiceState::Ready) || previous.state == status.state {
+        return None;
+    }
+    let t = obs.runtime.as_ref()?.started?;
+    let unready_since = previous
+        .conditions
+        .iter()
+        .find(|c| c.type_ == aap_api::condition_type::READY && c.status == "False")
+        .map(|c| c.last_transition_time.0.as_second());
+    unready_since
+        .is_none_or(|since| t.began_at >= since - SLACK_SECS)
+        .then_some(t)
 }
 
 /// An Event when the state, or the reason the service is or is not ready, changed.

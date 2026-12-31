@@ -71,7 +71,7 @@ pub use route::{
 };
 pub use runtime::{
     Capabilities, DeleteOutcome, Endpoint, Issue, IssueReason, Phase, RetainedVolumes,
-    RuntimeProvider, RuntimeStatus, StartStep, Surface, is_revision_of,
+    RuntimeProvider, RuntimeStatus, StartStep, StartTimes, Surface, is_revision_of,
 };
 pub use spec::*;
 pub use store::{

@@ -19,6 +19,7 @@ use aap_ports::RuntimeProvider as _;
 use aap_ports::memory::{MemoryRuntime, MemoryStore};
 use aap_ports::{
     Classify, ErrorClass, Issue, IssueReason, OwnerHandle, Phase, Role, RuntimeId, RuntimeStatus,
+    StartStep, StartTimes,
 };
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::Time;
 use kube::runtime::controller::Action;
@@ -945,6 +946,51 @@ async fn an_inline_object_is_unaffected_by_the_operators_default_and_the_shared_
     );
 }
 
+/// The clock of these tests stands at 2026-10-05T10:00:00Z, so the service stopped being ready then.
+#[tokio::test]
+async fn a_finished_start_is_counted_once_and_a_readiness_that_came_back_is_not() {
+    let at = clock()().0.as_second();
+    for (began_at, counted) in [(at + 5, 1), (at - 30, 1), (at - 3600, 0)] {
+        let runtime = Scripted::new();
+        let w = World::with_runtime("chat", runtime.clone());
+        let report = |phase, start, started| {
+            runtime.script(Some(RuntimeStatus {
+                phase,
+                replicas: 1,
+                issues: Vec::new(),
+                start,
+                started,
+            }));
+        };
+        report(Phase::Provisioning, Some(StartStep::Machine), None);
+        w.settle().await;
+        let times = StartTimes {
+            began_at,
+            machine_secs: 115,
+            prepare_secs: 25,
+            agent_secs: 14,
+        };
+        report(Phase::Ready, None, Some(times));
+        w.settle().await;
+        w.settle().await;
+        let count = |series, labels: &[(&str, &str)]| w.metrics.get(series, labels);
+        assert_eq!(
+            count(metric::START_COUNT, &[("part", "machine")]),
+            counted,
+            "{began_at}"
+        );
+        assert_eq!(
+            count(metric::START_SUM, &[("part", "machine")]),
+            115 * counted
+        );
+        let bucket = |le| count(metric::START_BUCKET, &[("part", "machine"), ("le", le)]);
+        assert_eq!(
+            [bucket("80"), bucket("160"), bucket("+Inf")],
+            [0, counted, counted]
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_missing_config_is_a_condition_and_creates_nothing() {
     let w = World::new("chat");
@@ -988,6 +1034,7 @@ async fn a_missing_secret_is_a_condition_from_what_the_runtime_reports() {
             message: "CreateContainerConfigError".to_owned(),
         }],
         start: None,
+        started: None,
     }));
     w.settle().await;
     let status = w.status();
@@ -1035,6 +1082,7 @@ async fn each_issue_the_runtime_can_report_has_its_condition() {
                 message: "x".to_owned(),
             }],
             start: None,
+            started: None,
         }));
         w.settle().await;
         is(&w.status(), "RuntimeReady", "False", reason);
@@ -1051,6 +1099,7 @@ async fn a_rollout_in_progress_is_degraded_with_the_reason_provisioning() {
         replicas: 0,
         issues: vec![],
         start: None,
+        started: None,
     }));
     let next = w.settle().await;
     assert_eq!(w.status()["state"], "Degraded");
