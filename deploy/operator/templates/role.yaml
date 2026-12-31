@@ -72,6 +72,12 @@ rules:
   - apiGroups: [""]
     resources: [pods]
     verbs: [list, watch]
+  {{- if $.Values.podUsage.enabled }}
+  # podUsage: what the pods of agents use, sampled by metrics-server. Read only, in the watched namespaces.
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [list]
+  {{- end }}
   {{- if include "aap.runPods" $ }}
   # aap-runtime-kubernetes, run pods (slice D15a): the account an agent's workers run as, what its run pods may use, and the binding of
   # the account to the Role made for run pods (run-pods-role.yaml). The operator makes no Role: it holds the right to BIND that one, by

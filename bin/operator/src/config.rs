@@ -87,6 +87,9 @@ pub struct Config {
     /// The pod-minute meter (ANR-1103, AD-069): off by default.
     #[serde(default)]
     pub metering: MeteringSection,
+    /// What the pods of agents use, as gauges: off by default.
+    #[serde(default)]
+    pub pod_usage: PodUsageSection,
     /// The one shared PostgreSQL cluster a service may ask for a database on (`store.postgres.shared`, AD-024 amended). Absent: this
     /// operator has none, and a service that asks is `StoreReady: False`.
     #[serde(default)]
@@ -764,6 +767,15 @@ fn default_collector_timeout() -> u64 {
     10
 }
 
+/// `podUsage`: the gauges of the memory and processor the pods of agents use, read from metrics-server.
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PodUsageSection {
+    /// Turn them on. The operator then needs `list` on `pods.metrics.k8s.io` in the namespaces it watches.
+    #[serde(default)]
+    pub enabled: bool,
+}
+
 /// `retention`: what a deleted agent leaves behind.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -901,6 +913,8 @@ pub struct Settings {
     pub run_pods: Option<RunPodSettings>,
     /// The MCP probe.
     pub tool_probe: ToolProbe,
+    /// Whether the usage of the pods is published (`podUsage.enabled`).
+    pub pod_usage: bool,
     /// Days a deleted agent's store is kept (`0`: for ever).
     pub retention_after_delete_days: u64,
     /// The activity source.
@@ -1336,6 +1350,7 @@ impl Config {
                 enabled: self.tool_probe.enabled,
                 timeout: Duration::from_secs(self.tool_probe.timeout_secs),
             },
+            pod_usage: self.pod_usage.enabled,
             retention_after_delete_days: self.retention.after_delete_days,
             drain: self.drain.enabled,
             revisions_keep: self.revisions.keep as usize,

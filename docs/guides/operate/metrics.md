@@ -33,6 +33,16 @@ Two **gauges** are the operator's own, not a component's (AD-080, ANR-1551). A g
 | `aap_leader_lease_transitions` | none | The API server's `leaseTransitions` on the `Lease` the election holds, sampled by the **leader only**. A gap means no leader; a deployment without leader election has no `Lease` and no series. |
 | `aap_run_pods_quota` | `state` (`used` or `hard`) | Run pods in use and what the quota allows in all, summed over the namespaces the operator watches. Read back every 30 s, and only with `runPods` on (that is when the `Role` grants `list` on `resourcequotas`). No `namespace` label: the panel is the deployment's total. |
 
+With `podUsage.enabled: true`, the leader also publishes what the pods of agents use, read from metrics-server every 30 s. The cluster needs metrics-server, and the chart then grants the operator `list` on `pods.metrics.k8s.io` in the namespaces it watches. `kind` is `agent` (an agent's own pod) or `run` (a run pod). `stat` is `sum` (all of them) or `max` (the largest pod).
+
+| Series | Labels | Says |
+|---|---|---|
+| `aap_pod_usage_pods` | `kind` | Pods with a sample |
+| `aap_pod_usage_memory_bytes` | `kind`, `stat` | Memory they use |
+| `aap_pod_usage_cpu_millicores` | `kind`, `stat` | Processor they use, in thousandths of a core |
+
+A sample is a moment: a shorter peak is not seen. There is no disk in it. When a read fails, the series are gone until the next one that works.
+
 With the pod-minute meter on ([Turn on the pod-minute meter](../deploy/metering.md)), seven more series appear, in the same place:
 
 | Series | Labels | Counts |
