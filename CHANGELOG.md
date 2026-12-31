@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.32.0](https://github.com/adam-gateway/adam-platform/compare/v0.31.0...v0.32.0) (2026-12-31)
+
+
+### Features
+
+* **operator:** count how long each part of an agent's start takes ([#483](https://github.com/adam-gateway/adam-platform/issues/483)) ([2b960ea](https://github.com/adam-gateway/adam-platform/commit/2b960ea1007a942271082fd9ac8bff54d2eac927))
+* **operator:** show the memory and processor the pods of agents use ([#484](https://github.com/adam-gateway/adam-platform/issues/484)) ([52a7c17](https://github.com/adam-gateway/adam-platform/commit/52a7c17388473868e60d61f45b74c81237c303d1))
+
+
+### Documentation
+
+* say how soon the docs site shows a change ([#482](https://github.com/adam-gateway/adam-platform/issues/482)) ([8bcc3f7](https://github.com/adam-gateway/adam-platform/commit/8bcc3f724c4a1052861fd17dec041484d11f4cf4))
+
+
+### Continuous Integration
+
+* **docs:** leave publishing the docs to the one Adam site ([#481](https://github.com/adam-gateway/adam-platform/issues/481)) ([45bced3](https://github.com/adam-gateway/adam-platform/commit/45bced3d560f46a2a5b1326bea69f87223c829d1))
+* publish from adam-gateway/adam-platform ([#479](https://github.com/adam-gateway/adam-platform/issues/479)) ([94d8531](https://github.com/adam-gateway/adam-platform/commit/94d853134e13f49a980ac39b34b35a4d4f9db88c))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-2b960ea ([cffd686](https://github.com/adam-gateway/adam-platform/commit/cffd6864f6641b1b29470bdebfcbf794f905d99c))
+* **deploy:** bump operator and api to sha-94d8531 ([9d0b520](https://github.com/adam-gateway/adam-platform/commit/9d0b5207367908723e2eadca2b3e16a88b8e23c1))
+* **deploy:** bump operator and api to sha-c8acc04 ([b8e8e18](https://github.com/adam-gateway/adam-platform/commit/b8e8e18295dec88b5b99ce484520bc117ce2456f))
+
 ## [0.31.0](https://github.com/vymalo/another-agentic-platform/compare/v0.30.0...v0.31.0) (2026-12-30)
 
 
