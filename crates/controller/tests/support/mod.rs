@@ -83,6 +83,8 @@ struct State {
     /// The core `ResourceQuota`s (ANR-1551), by `<namespace>/<name>`: listed by label selector, never written by the
     /// controller.
     quotas: BTreeMap<String, Value>,
+    /// The `PodMetrics` of metrics-server, by `<namespace>/<name>`.
+    pod_metrics: BTreeMap<String, Value>,
     /// The objects the meter's owner chain walks (ANR-1327), by `<group>/<plural>/<namespace>/<name>`: `get` only.
     owners: BTreeMap<String, Value>,
 }
@@ -172,6 +174,7 @@ impl Fake {
                 pods: BTreeMap::new(),
                 configmaps: BTreeMap::new(),
                 quotas: BTreeMap::new(),
+                pod_metrics: BTreeMap::new(),
                 owners: BTreeMap::new(),
             })),
             changes: broadcast::channel(1024).0,
@@ -336,6 +339,18 @@ impl Fake {
             object["metadata"]["resourceVersion"] = json!(s.version.to_string());
             s.quotas.insert(format!("{ns}/{name}"), object);
         })
+    }
+
+    /// Put a `PodMetrics` in the fake, as metrics-server serves it: with the labels of its pod.
+    pub fn put_pod_metrics(&self, object: Value) {
+        let of = |k: &str| {
+            object["metadata"][k]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let key = format!("{}/{}", of("namespace"), of("name"));
+        self.state.with(|s| s.pod_metrics.insert(key, object));
     }
 
     pub fn get(&self, plural: &str, ns: &str, name: &str) -> Option<Value> {
@@ -509,6 +524,58 @@ impl Fake {
             && let Some(resp) = configmaps(s, &call, rest)
         {
             return resp;
+        }
+
+        // `/apis/metrics.k8s.io/v1beta1/namespaces/<ns>/pods`: the usage loop's list, by `k=v` and `k in (a,b)` terms.
+        if call.method == "GET"
+            && let Some(ns) = call
+                .path
+                .strip_prefix("/apis/metrics.k8s.io/v1beta1/namespaces/")
+                .and_then(|rest| rest.strip_suffix("/pods"))
+        {
+            let selector = call
+                .query
+                .split('&')
+                .find_map(|p| p.strip_prefix("labelSelector="))
+                .map(|t| percent_decode(&t.replace('+', " ")))
+                .unwrap_or_default();
+            let wanted = |labels: &Value| {
+                selector
+                    .split_inclusive(')')
+                    .flat_map(|t| match t.find(" in (") {
+                        // The set term is the last one: what is before its key are equality terms.
+                        Some(at) => {
+                            let from = t[..at].rfind(',').map_or(0, |c| c + 1);
+                            let mut terms: Vec<&str> =
+                                t[..from].split(',').filter(|e| !e.is_empty()).collect();
+                            terms.push(&t[from..]);
+                            terms
+                        }
+                        None => t.split(',').collect(),
+                    })
+                    .all(|term| match term.split_once(" in (") {
+                        Some((k, set)) => set
+                            .trim_end_matches(')')
+                            .split(',')
+                            .any(|v| labels[k].as_str() == Some(v)),
+                        None => term
+                            .split_once('=')
+                            .is_some_and(|(k, v)| labels[k].as_str() == Some(v)),
+                    })
+            };
+            let items: Vec<&Value> = s
+                .pod_metrics
+                .iter()
+                .filter(|(key, o)| {
+                    key.starts_with(&format!("{ns}/")) && wanted(&o["metadata"]["labels"])
+                })
+                .map(|(_, o)| o)
+                .collect();
+            return respond(
+                200,
+                &json!({"apiVersion": "metrics.k8s.io/v1beta1", "kind": "PodMetricsList",
+                        "metadata": {}, "items": items}),
+            );
         }
 
         // `/api/v1/[namespaces/<ns>/]resourcequotas`: the quota loop's list, filtered by `labelSelector` (ANR-1551).

@@ -49,6 +49,12 @@ pub mod name {
     /// Run pods in use against the quota's hard count, summed over the namespaces this operator watches, by
     /// `state` (`used` or `hard`) (AD-080, ANR-1551). No `namespace` label: a namespace name is not a closed set.
     pub const RUN_PODS_QUOTA: &str = "aap_run_pods_quota";
+    /// Pods metrics-server has a sample of, by `kind` (`agent` or `run`).
+    pub const POD_USAGE_PODS: &str = "aap_pod_usage_pods";
+    /// Memory those pods use, by `kind` and `stat` (`sum`, or `max` for the largest pod).
+    pub const POD_USAGE_MEMORY: &str = "aap_pod_usage_memory_bytes";
+    /// Processor those pods use, by `kind` and `stat`.
+    pub const POD_USAGE_CPU: &str = "aap_pod_usage_cpu_millicores";
 }
 
 fn help(series: &str) -> &'static str {
@@ -97,6 +103,9 @@ fn help(series: &str) -> &'static str {
         name::LEADER_LEASE_TRANSITIONS => {
             "The lease's leaseTransitions, sampled by the leader only; a gap means no leader."
         }
+        name::POD_USAGE_PODS => "Pods of agents with a usage sample, by kind (agent or run).",
+        name::POD_USAGE_MEMORY => "Memory the pods use: all of them (sum) or the largest (max).",
+        name::POD_USAGE_CPU => "Processor the pods use: all of them (sum) or the busiest (max).",
         name::RUN_PODS_QUOTA => {
             "Run pods in use against the quota's hard count, by state (used or hard)."
         }

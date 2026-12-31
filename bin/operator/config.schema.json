@@ -54,6 +54,10 @@
       "description": "The pod-minute meter (ANR-1103, AD-069): off by default.",
       "$ref": "#/$defs/MeteringSection"
     },
+    "podUsage": {
+      "description": "What the pods of agents use, as gauges: off by default.",
+      "$ref": "#/$defs/PodUsageSection"
+    },
     "reconcile": {
       "description": "The timers of a pass and the number of passes at once.",
       "$ref": "#/$defs/ReconcileSection"
@@ -826,6 +830,18 @@
           "format": "uint64",
           "default": null,
           "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "PodUsageSection": {
+      "description": "`podUsage`: the gauges of the memory and processor the pods of agents use, read from metrics-server.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Turn them on. The operator then needs `list` on `pods.metrics.k8s.io` in the namespaces it watches.",
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false

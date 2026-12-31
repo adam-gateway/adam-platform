@@ -515,6 +515,17 @@ where
             )));
         }
 
+        if self.options.pod_usage && !scopes_for_sleep.is_empty() {
+            running.push(Box::pin(crate::pod_usage::watch_pod_usage(
+                self.client.clone(),
+                scopes_for_sleep.clone(),
+                self.leader.clone(),
+                metrics.clone(),
+                crate::pod_usage::POD_USAGE_PERIOD,
+                stopped.clone(),
+            )));
+        }
+
         if let (Some((sink, outcomes, accounts)), false) =
             (self.meter.clone(), scopes_for_sleep.is_empty())
         {

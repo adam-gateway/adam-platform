@@ -131,6 +131,9 @@ pub struct Options {
     /// How many of a released service's newest `AgentRevision`s the operator keeps (the file key `revisions.keep`, AD-088), besides
     /// every revision a channel names and every one that is draining.
     pub revisions_keep: usize,
+    /// Whether the operator publishes what the pods of agents use (the file key `podUsage.enabled`). It needs metrics-server and
+    /// `list` on `pods.metrics.k8s.io`. Off by default.
+    pub pod_usage: bool,
 }
 
 /// The default of [`Options::revisions_keep`].
@@ -157,6 +160,7 @@ impl Default for Options {
             sleep_poll: crate::sleeper::DEFAULT_POLL,
             activator: None,
             revisions_keep: REVISIONS_KEEP,
+            pod_usage: false,
         }
     }
 }

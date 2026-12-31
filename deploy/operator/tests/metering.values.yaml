@@ -38,3 +38,7 @@ metering:
         podSelector:
           matchLabels:
             app.kubernetes.io/name: usage-collector
+
+# The gauges of what the pods use: one more section and one more right.
+podUsage:
+  enabled: true

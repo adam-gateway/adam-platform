@@ -40,6 +40,11 @@ data:
       resyncPendingSecs: {{ . }}
       {{- end }}
     {{- end }}
+    {{- if .Values.podUsage.enabled }}
+    # The gauges of what the pods of agents use (metrics-server).
+    podUsage:
+      enabled: true
+    {{- end }}
     {{- if include "aap.registrySecretName" . }}
     registry:
       {{- with .Values.registry.publicUrl }}
