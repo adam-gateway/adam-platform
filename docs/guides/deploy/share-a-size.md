@@ -53,6 +53,6 @@ The list is empty by default. An agent that asks for a name outside it is refuse
 ## Know the limits
 
 - The size is the agent's own pod. Run pods keep the sizes of the chart's `runPodClasses`.
-- The Platform API and the dashboard do not serve this kind yet. Use `kubectl`.
+- [The Platform API](manage-shared-objects.md) serves the kind at `/v1/resource-classes`. A write needs `platform:resourceclasses.write`.
 
 The [`ResourceClass` reference](../../reference/crds/ResourceClass.md) lists every field.

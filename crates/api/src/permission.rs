@@ -60,12 +60,20 @@ pub const POLICIES_WRITE: &str = "platform:policies.write";
 /// see the agent they expose.
 pub const ROUTES_WRITE: &str = "platform:routes.write";
 
+/// Create, edit and delete `ResourceClass`es. Guards `PUT` and `DELETE` of `/v1/resource-classes/{name}`. A class sets the size
+/// and the sandbox of many agents, as an environment does.
+pub const RESOURCECLASSES_WRITE: &str = "platform:resourceclasses.write";
+
+/// Create, edit and delete `HostedToolServer`s. Guards `PUT` and `DELETE` of `/v1/hosted-tool-servers/{name}`. It starts a program
+/// in the cluster, from the images the deployment allows: **never part of a default composite role**.
+pub const HOSTEDTOOLSERVERS_WRITE: &str = "platform:hostedtoolservers.write";
+
 /// See the offered Secret keys and name one in a write (AD-030). Guards `GET /v1/secret-keys`, **and
 /// any write whose body names a secret key**, in addition to the write's own permission.
 pub const SECRETS_PICK: &str = "platform:secrets.pick";
 
 /// Every permission of the dashboard, in the order of the table of AD-032.
-pub const ALL: [&str; 12] = [
+pub const ALL: [&str; 14] = [
     AGENTS_READ,
     AGENTS_WRITE,
     AGENTS_OWN,
@@ -77,6 +85,8 @@ pub const ALL: [&str; 12] = [
     TOOLUNIVERSES_WRITE,
     POLICIES_WRITE,
     ROUTES_WRITE,
+    RESOURCECLASSES_WRITE,
+    HOSTEDTOOLSERVERS_WRITE,
     SECRETS_PICK,
 ];
 

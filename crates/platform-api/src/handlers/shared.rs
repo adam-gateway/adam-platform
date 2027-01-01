@@ -1,15 +1,17 @@
-//! `/v1/models` and `/v1/tool-servers`: the objects many agents name (AD-029). One code path for the two kinds; a form says
-//! how it differs.
+//! `/v1/models`, `/v1/tool-servers` and the other shared kinds: the objects many agents name (AD-029). One code path for all; a
+//! form says how it differs.
 
 use aap_api::{
-    AccessPolicy, AgentEnvironment, AgentRoute, ModelEndpoint, SecurityProfile, ToolProvider,
-    ToolUniverse,
+    AccessPolicy, AgentEnvironment, AgentRoute, HostedToolServer, ModelEndpoint, ResourceClass,
+    SecurityProfile, ToolProvider, ToolUniverse,
 };
 use aap_forms::{
-    AgentRouteForm, EnvironmentForm, FormError, FormTarget, Loaded, ModelEndpointForm, OfferedKeys,
-    PolicyForm, Representation, SecurityProfileForm, SharedChange, ToolServerForm,
-    ToolUniverseForm, dependents_after, validate_environment, validate_model, validate_policy,
-    validate_route, validate_security_profile, validate_tool_server, validate_tool_universe,
+    AgentRouteForm, EnvironmentForm, FormError, FormTarget, HostedToolServerForm, Loaded,
+    ModelEndpointForm, OfferedKeys, PolicyForm, Representation, ResourceClassForm,
+    SecurityProfileForm, SharedChange, ToolServerForm, ToolUniverseForm, dependents_after,
+    validate_environment, validate_hosted_tool_server, validate_model, validate_policy,
+    validate_resource_class, validate_route, validate_security_profile, validate_tool_server,
+    validate_tool_universe,
 };
 use aap_ports::{AgentObjects, Authenticator, SharedDraft, SharedKind, Stored};
 use axum::Extension;
@@ -43,14 +45,17 @@ pub(crate) trait SharedForm: DeserializeOwned + Serialize + Send + Sync + 'stati
     /// Whether a write puts an agent where others can reach it, so the caller must also be able to read agents.
     const EXPOSES_AN_AGENT: bool = false;
 
+    /// The kind whose stored objects the validation reads.
+    const READS: Option<SharedKind> = None;
+
     fn name(&self) -> &str;
     fn names_a_secret(&self) -> bool;
-    /// `universes` are the stored `ToolUniverse`s, read only for that kind.
+    /// `others` are the stored objects of the kind [`READS`](Self::READS).
     fn validate(
         &self,
         namespace: &str,
         offered: &OfferedKeys,
-        universes: &[Stored],
+        others: &[Stored],
     ) -> Result<Self::Object, Vec<FormError>>;
     fn draft(&self) -> SharedDraft;
     /// What the operator's rules for the agents that name the object are asked about. `None` for a kind no agent names (a
@@ -77,7 +82,7 @@ impl SharedForm for ModelEndpointForm {
         &self,
         namespace: &str,
         offered: &OfferedKeys,
-        _universes: &[Stored],
+        _others: &[Stored],
     ) -> Result<Self::Object, Vec<FormError>> {
         validate_model(self, namespace, offered)
     }
@@ -112,7 +117,7 @@ impl SharedForm for ToolServerForm {
         &self,
         namespace: &str,
         offered: &OfferedKeys,
-        _universes: &[Stored],
+        _others: &[Stored],
     ) -> Result<Self::Object, Vec<FormError>> {
         validate_tool_server(self, namespace, offered)
     }
@@ -148,7 +153,7 @@ impl SharedForm for EnvironmentForm {
         &self,
         namespace: &str,
         _offered: &OfferedKeys,
-        _universes: &[Stored],
+        _others: &[Stored],
     ) -> Result<Self::Object, Vec<FormError>> {
         validate_environment(self, namespace)
     }
@@ -184,7 +189,7 @@ impl SharedForm for SecurityProfileForm {
         &self,
         namespace: &str,
         _offered: &OfferedKeys,
-        _universes: &[Stored],
+        _others: &[Stored],
     ) -> Result<Self::Object, Vec<FormError>> {
         validate_security_profile(self, namespace)
     }
@@ -208,6 +213,8 @@ impl SharedForm for ToolUniverseForm {
     const WHAT: &'static str = "tool universe";
     const LIST: &'static str = "toolUniverses";
     const COLLECTION: &'static str = "/v1/tool-universes";
+    /// The universes one builds on, and those that build on it.
+    const READS: Option<SharedKind> = Some(SharedKind::ToolUniverse);
 
     fn name(&self) -> &str {
         &self.name
@@ -220,9 +227,9 @@ impl SharedForm for ToolUniverseForm {
         &self,
         namespace: &str,
         _offered: &OfferedKeys,
-        universes: &[Stored],
+        others: &[Stored],
     ) -> Result<Self::Object, Vec<FormError>> {
-        validate_tool_universe(self, namespace, universes)
+        validate_tool_universe(self, namespace, others)
     }
     fn draft(&self) -> SharedDraft {
         ToolUniverseForm::draft(self)
@@ -256,7 +263,7 @@ impl SharedForm for PolicyForm {
         &self,
         namespace: &str,
         _offered: &OfferedKeys,
-        _universes: &[Stored],
+        _others: &[Stored],
     ) -> Result<Self::Object, Vec<FormError>> {
         validate_policy(self, namespace)
     }
@@ -294,7 +301,7 @@ impl SharedForm for AgentRouteForm {
         &self,
         namespace: &str,
         _offered: &OfferedKeys,
-        _universes: &[Stored],
+        _others: &[Stored],
     ) -> Result<Self::Object, Vec<FormError>> {
         validate_route(self, namespace)
     }
@@ -310,6 +317,90 @@ impl SharedForm for AgentRouteForm {
     fn target() -> FormTarget<'static> {
         FormTarget::Route
     }
+}
+
+impl SharedForm for ResourceClassForm {
+    type Object = ResourceClass;
+    const KIND: SharedKind = SharedKind::ResourceClass;
+    const WHAT: &'static str = "resource class";
+    const LIST: &'static str = "resourceClasses";
+    const COLLECTION: &'static str = "/v1/resource-classes";
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn names_a_secret(&self) -> bool {
+        false
+    }
+    fn validate(
+        &self,
+        namespace: &str,
+        _offered: &OfferedKeys,
+        _others: &[Stored],
+    ) -> Result<Self::Object, Vec<FormError>> {
+        validate_resource_class(self, namespace)
+    }
+    fn draft(&self) -> SharedDraft {
+        ResourceClassForm::draft(self)
+    }
+    fn change(object: &Self::Object) -> Option<SharedChange<'_>> {
+        Some(SharedChange::ResourceClass(object))
+    }
+    fn load(stored: &Stored) -> Loaded<Self> {
+        ResourceClassForm::load(stored)
+    }
+    fn target() -> FormTarget<'static> {
+        FormTarget::ResourceClass
+    }
+}
+
+impl SharedForm for HostedToolServerForm {
+    type Object = HostedToolServer;
+    const KIND: SharedKind = SharedKind::HostedToolServer;
+    const WHAT: &'static str = "hosted tool server";
+    const LIST: &'static str = "hostedToolServers";
+    const COLLECTION: &'static str = "/v1/hosted-tool-servers";
+    const READS: Option<SharedKind> = Some(SharedKind::ResourceClass);
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn names_a_secret(&self) -> bool {
+        !self.secret_picks().is_empty()
+    }
+    fn validate(
+        &self,
+        namespace: &str,
+        offered: &OfferedKeys,
+        others: &[Stored],
+    ) -> Result<Self::Object, Vec<FormError>> {
+        validate_hosted_tool_server(self, namespace, offered, others)
+    }
+    fn draft(&self) -> SharedDraft {
+        HostedToolServerForm::draft(self)
+    }
+    /// An agent reaches the server by an address that follows from its name, which no edit changes.
+    fn change(_object: &Self::Object) -> Option<SharedChange<'_>> {
+        None
+    }
+    fn load(stored: &Stored) -> Loaded<Self> {
+        HostedToolServerForm::load(stored)
+    }
+    fn target() -> FormTarget<'static> {
+        FormTarget::HostedToolServer
+    }
+}
+
+/// The stored objects of the other shared kinds that can name one of `kind`, by their kind.
+async fn namers<O: AgentObjects>(
+    objects: &O,
+    kind: SharedKind,
+) -> Result<Vec<(SharedKind, Vec<Stored>)>, Problem> {
+    // A universe that builds on another is not in `usedBy`, which for it lists agents only.
+    let others = kind.named_by().iter().filter(|by| **by != kind);
+    futures::future::try_join_all(others.map(async |by| Ok((*by, objects.list_shared(*by).await?))))
+        .await
+        .map_err(|e| from_port(&e))
 }
 
 /// The answer for one object. A person who may not read agents is told how many use it and no name: not in `usedBy`,
@@ -359,7 +450,8 @@ where
         state.objects.list_agents()
     )
     .map_err(|e| from_port(&e))?;
-    let mut users = view::users(&agents, F::KIND, &objects);
+    let namers = namers(&state.objects, F::KIND).await?;
+    let mut users = view::users(&agents, &namers, F::KIND, &objects);
     let items: Vec<SharedDetail<F>> = objects
         .iter()
         .map(|o| detail::<F>(o, users.remove(&o.name).unwrap_or_default(), true))
@@ -381,7 +473,8 @@ where
     )
     .map_err(|e| from_port(&e))?;
     let object = object.ok_or_else(|| Problem::not_found(F::WHAT, &name))?;
-    let used_by = view::users_of(&agents, F::KIND, &name);
+    let namers = namers(&state.objects, F::KIND).await?;
+    let used_by = view::users_of(&agents, &namers, F::KIND, &name);
     Ok(with_etag(
         json(StatusCode::OK, &detail::<F>(&object, used_by, true)),
         &object.etag(),
@@ -442,18 +535,16 @@ where
     }
 
     let around = Surroundings::read(&state).await?;
-    // The universes a tool universe builds on, and those that build on it: read for that kind only.
-    let universes = if F::KIND == SharedKind::ToolUniverse {
-        state
+    let others = match F::READS {
+        Some(kind) => state
             .objects
-            .list_shared(SharedKind::ToolUniverse)
+            .list_shared(kind)
             .await
-            .map_err(|e| from_port(&e))?
-    } else {
-        Vec::new()
+            .map_err(|e| from_port(&e))?,
+        None => Vec::new(),
     };
     let object = form
-        .validate(state.namespace(), &around.offered, &universes)
+        .validate(state.namespace(), &around.offered, &others)
         .map_err(|errors| Problem::validation(&errors))?;
 
     // The shared write is the one that can break other people's agents: ask the operator's rules about each agent that
@@ -468,17 +559,18 @@ where
         .map_err(|e| from_port(&e))?;
     if let (false, Some(change)) = (created, F::change(&object)) {
         // The reusable kinds an agent can name are read here and not in every write: only this check asks for them.
-        let (environments, profiles, tool_universes, policies) = futures::try_join!(
+        let (environments, classes, profiles, tool_universes, policies) = futures::try_join!(
             state.objects.list_shared(SharedKind::Environment),
+            state.objects.list_shared(SharedKind::ResourceClass),
             state.objects.list_shared(SharedKind::SecurityProfile),
             state.objects.list_shared(SharedKind::ToolUniverse),
             state.objects.list_shared(SharedKind::Policy),
         )
         .map_err(|e| from_port(&e))?;
-        let referents =
-            around
-                .referents()
-                .with_reusable(&environments, &profiles, &tool_universes, &policies);
+        let referents = around
+            .referents()
+            .with_reusable(&environments, &profiles, &tool_universes, &policies)
+            .with_resource_classes(&classes);
         let mut broken = Vec::new();
         let mut errors = Vec::new();
         for agent in &agents {
@@ -497,6 +589,8 @@ where
         }
     }
 
+    // Read before the write: a failure after it would answer an error for a write that was made.
+    let namers = namers(&state.objects, F::KIND).await?;
     let stored = state
         .objects
         .put_shared(F::KIND, &form.draft(), &condition.precondition())
@@ -510,7 +604,7 @@ where
     } else {
         StatusCode::OK
     };
-    let used_by = view::users_of(&agents, F::KIND, &name);
+    let used_by = view::users_of(&agents, &namers, F::KIND, &name);
     let detail = detail::<F>(&stored, used_by, caller.sees_agents());
     let response = with_etag(json(status, &detail), &stored.etag());
     Ok(if created {

@@ -1,6 +1,6 @@
 # Manage shared objects through the API
 
-The Platform API serves four shared kinds the same way it serves models and tool servers. `aapctl` reads them from files.
+The Platform API serves six shared kinds the same way it serves models and tool servers. `aapctl` reads them from files.
 
 ## The routes
 
@@ -10,14 +10,16 @@ The Platform API serves four shared kinds the same way it serves models and tool
 | `/v1/security-profiles` | `SecurityProfile` | `platform:securityprofiles.write` |
 | `/v1/tool-universes` | `ToolUniverse` | `platform:tooluniverses.write` |
 | `/v1/policies` | `AccessPolicy` | `platform:policies.write` |
+| `/v1/resource-classes` | `ResourceClass` | `platform:resourceclasses.write` |
+| `/v1/hosted-tool-servers` | `HostedToolServer` | `platform:hostedtoolservers.write` |
 
-Each has a list, a read, a create or replace with `PUT`, and a `DELETE`. A read needs `platform:agents.read`. A write needs its own permission, and none of the four forms holds a secret, so `platform:secrets.pick` is never asked.
+Each has a list, a read, a create or replace with `PUT`, and a `DELETE`. A read needs `platform:agents.read`. A write needs its own permission. A hosted tool server with a `secretEnv` also needs `platform:secrets.pick`. No other form here holds a secret.
 
-Two permissions are in no default composite role: `platform:securityprofiles.write` and `platform:policies.write`. Give them to a person on purpose. Routes are served the same way and have their own page: [expose an agent on a hostname](expose-an-agent-on-a-hostname.md).
+Four permissions are in no default composite role: the writes of security profiles, policies, resource classes and hosted tool servers. Give them to a person on purpose. Routes are served the same way and have their own page: [expose an agent on a hostname](expose-an-agent-on-a-hostname.md).
 
 ## Used by
 
-Every answer lists the agents that name the object, in `usedBy`. A config names an environment, a profile or a universe. A service names a policy. A `DELETE` of an object that is named is a `409`. A universe that another universe extends counts as named, and the answer lists the extending universes.
+Every answer lists the agents that name the object, in `usedBy`. A config names an environment, a profile or a universe. A service names a policy. Another shared object that names it is there as `<Kind>/<name>`. An environment or a hosted tool server names a resource class. A `ToolProvider` names a hosted tool server. A `DELETE` of an object that is named is a `409`. A universe that another universe extends counts as named, and the answer lists the extending universes.
 
 ## With `aapctl`
 

@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use aap_api::{
-    AccessPolicy, AgentConfig, AgentEnvironment, AgentService, ModelEndpoint, SecurityProfile,
-    ToolProvider, ToolUniverse,
+    AccessPolicy, AgentConfig, AgentEnvironment, AgentService, ModelEndpoint, ResourceClass,
+    SecurityProfile, ToolProvider, ToolUniverse,
 };
 use aap_domain::{Externals, RunPodSettings};
 use aap_ports::{Agent, Kind, SharedKind, Stored};
@@ -96,6 +96,22 @@ impl Referents {
         self
     }
 
+    /// The stored resource classes, which a shared environment can name: an agent of such an environment is judged with its size.
+    #[must_use]
+    pub fn with_resource_classes(mut self, classes: &[Stored]) -> Self {
+        for stored in classes {
+            if let Some(spec) = spec(stored) {
+                let mut object = ResourceClass::new(&stored.name, spec);
+                object.metadata = object_meta(stored);
+                self.externals = self.externals.with_resource_class(object);
+            } else {
+                self.unreadable
+                    .insert((Kind::ResourceClass, stored.name.clone()));
+            }
+        }
+        self
+    }
+
     /// The deployment's ceiling of the access tier (K1): a form above it is refused, as the operator would refuse it.
     #[must_use]
     pub fn with_max_access_tier(mut self, ceiling: aap_api::AccessTierCap) -> Self {
@@ -162,6 +178,8 @@ pub enum SharedChange<'a> {
     ToolUniverse(&'a ToolUniverse),
     /// An `AccessPolicy`.
     Policy(&'a AccessPolicy),
+    /// A `ResourceClass`.
+    ResourceClass(&'a ResourceClass),
 }
 
 /// Whether the universe `root` is `target` or extends it, however far, among those `externals` holds.
@@ -241,14 +259,27 @@ pub fn dependents_after(
             p.metadata.name.clone().unwrap_or_default(),
             referents.externals.clone().with_access_policy(p.clone()),
         ),
+        SharedChange::ResourceClass(c) => (
+            SharedKind::ResourceClass,
+            c.metadata.name.clone().unwrap_or_default(),
+            referents.externals.clone().with_resource_class(c.clone()),
+        ),
     };
     let mut errors = Vec::new();
     for agent in agents {
         let Some(config) = &agent.config else {
             continue;
         };
-        // A universe is named by the config that names it or one that extends it, a policy by the service.
-        let names_it = if kind == SharedKind::ToolUniverse {
+        // A universe is named by the config that names it or one that extends it, a policy by the service, a class by the
+        // config or by the environment it names.
+        let names_it = if kind == SharedKind::ResourceClass {
+            agent.names(kind, &name)
+                || aap_ports::config_references(&config.spec)
+                    .environment
+                    .and_then(|e| after.environments.get(&e))
+                    .and_then(aap_domain::class_of_environment)
+                    .is_some_and(|class| class == name)
+        } else if kind == SharedKind::ToolUniverse {
             aap_ports::config_references(&config.spec)
                 .tool_universe
                 .is_some_and(|root| {

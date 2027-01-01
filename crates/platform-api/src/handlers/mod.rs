@@ -166,14 +166,17 @@ impl Surroundings {
             Some(_) => state.objects.list_shared(kind).await,
             None => Ok(Vec::new()),
         };
-        let (environments, profiles, universes, policies) = futures::try_join!(
+        // An environment can take its size from a class, so the classes are read with it.
+        let (environments, classes, profiles, universes, policies) = futures::try_join!(
             named(&form.environment, SharedKind::Environment),
+            named(&form.environment, SharedKind::ResourceClass),
             named(&form.security_profile, SharedKind::SecurityProfile),
             named(&form.tool_universe, SharedKind::ToolUniverse),
             named(&form.policy, SharedKind::Policy),
         )?;
         Ok(self
             .referents()
-            .with_reusable(&environments, &profiles, &universes, &policies))
+            .with_reusable(&environments, &profiles, &universes, &policies)
+            .with_resource_classes(&classes))
     }
 }

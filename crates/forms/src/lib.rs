@@ -19,6 +19,7 @@ mod agent;
 mod defaults;
 mod error;
 mod export;
+mod hosted;
 mod image;
 mod referents;
 mod represent;
@@ -43,18 +44,23 @@ pub use defaults::{
 };
 pub use error::FormError;
 pub use export::{ExportError, export_agent, export_object};
+pub use hosted::{HostedToolServerForm, SecretEnvForm};
 pub use image::ImagePolicy;
 pub use referents::{Referents, SharedChange, dependents_after, externals};
 pub use represent::{Loaded, Representation, Unrepresentable};
 pub use resources::{AgentView, Resources, load_agent, to_resources};
 pub use reuse::{
-    EnvironmentForm, PolicyForm, SecurityProfileForm, ToolUniverseForm, UniverseServerForm,
+    EnvironmentForm, PolicyForm, ResourceClassForm, SecurityProfileForm, ToolUniverseForm,
+    UniverseServerForm,
 };
 pub use route::{AgentRouteForm, route_issues};
 pub use secret::{OfferedKeys, SecretPick};
-pub use shared::{BaseUrlForm, HeaderForm, ModelEndpointForm, ToolServerForm, WhenForm};
+pub use shared::{
+    BaseUrlForm, HeaderForm, HostedServerForm, ModelEndpointForm, ToolServerForm, WhenForm,
+};
 pub use validate::{
     DEFAULT_IMAGE_STANDIN, FormTarget, check_replace, from_object_errors, validate_agent,
-    validate_environment, validate_model, validate_policy, validate_route,
-    validate_security_profile, validate_tool_server, validate_tool_universe,
+    validate_environment, validate_hosted_tool_server, validate_model, validate_policy,
+    validate_resource_class, validate_route, validate_security_profile, validate_tool_server,
+    validate_tool_universe,
 };

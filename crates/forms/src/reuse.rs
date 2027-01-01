@@ -1,5 +1,5 @@
-//! The forms of the four shared kinds an agent can name besides a model and a tool server (AD-023, AD-029, AD-089, AD-091): an
-//! environment, a security profile, a tool universe and an access policy.
+//! The forms of the shared kinds an agent can name besides a model and a tool server (AD-023, AD-029, AD-089, AD-091): an
+//! environment, a security profile, a tool universe, an access policy, and the size (`ResourceClass`) an environment names.
 //!
 //! Each form is the kind's spec as flat fields, plus the `name`. The nested types are the CRD's own (`Image`, `Cache`, the
 //! profile's `capabilities`), so a form cannot say what the object cannot. **None of them holds a secret**: an environment
@@ -12,8 +12,8 @@ use aap_api::{
     AccessPolicy, AccessPolicySpec, AgentEnvironment, AgentEnvironmentSpec, Cache,
     EnvironmentAudienceToken, EnvironmentVolume, FsGroupChangePolicy, GithubMcp, Image, McpWhen,
     NameRef, ProfileCapabilities, ProfileFilesystem, ProfileImages, ProfileNetworking,
-    SecurityProfile, SecurityProfileSpec, ToolUniverse, ToolUniverseSpec, UniverseMcpServer,
-    UniverseRef,
+    ResourceClass, ResourceClassSpec, SecurityProfile, SecurityProfileSpec, ToolUniverse,
+    ToolUniverseSpec, UniverseMcpServer, UniverseRef,
 };
 use aap_ports::{Kind, SharedDraft, Stored};
 use k8s_openapi::api::core::v1::ResourceRequirements;
@@ -85,6 +85,12 @@ pub struct EnvironmentForm {
     /// The resource requests and limits of the agent container.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resources: Option<ResourceRequirements>,
+    /// The `ResourceClass` that gives the size and the sandbox. Exclusive with `resources` and `runtimeClassName`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_class: Option<String>,
+    /// The `RuntimeClass` of the pods. The deployment must allow it. Absent: the deployment's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_class_name: Option<String>,
     /// A cache the operator mounts: the name of an existing claim.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache: Option<Cache>,
@@ -104,9 +110,11 @@ impl EnvironmentForm {
         AgentEnvironmentSpec {
             image: self.image.clone(),
             resources: self.resources.clone(),
-            // No form says them yet: an object that has one is edited as YAML.
-            resource_class_ref: None,
-            runtime_class_name: None,
+            resource_class_ref: self
+                .resource_class
+                .as_ref()
+                .map(|name| NameRef { name: name.clone() }),
+            runtime_class_name: self.runtime_class_name.clone(),
             cache: self.cache.clone(),
             volumes: self.volumes.clone(),
             termination_grace_period_seconds: self.termination_grace_period_seconds,
@@ -139,6 +147,8 @@ impl EnvironmentForm {
             name: object.name.clone(),
             image: spec.image.clone(),
             resources: spec.resources.clone(),
+            resource_class: spec.resource_class_ref.as_ref().map(|r| r.name.clone()),
+            runtime_class_name: spec.runtime_class_name.clone(),
             cache: spec.cache.clone(),
             volumes: spec.volumes.clone(),
             termination_grace_period_seconds: spec.termination_grace_period_seconds,
@@ -447,5 +457,60 @@ impl PolicyForm {
             audience: spec.audience.clone(),
         };
         loaded(Kind::AccessPolicy, object, &spec, form, |f| json(&f.spec()))
+    }
+}
+
+// ---------------------------------------------------------- resource classes
+
+/// The resource class form (`ResourceClass`): a size and a sandbox, set once.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ResourceClassForm {
+    /// The object's name, `^[a-z][a-z0-9-]{0,62}$`. Fixed after the create.
+    pub name: String,
+    /// CPU and memory of the container.
+    pub resources: ResourceRequirements,
+    /// The `RuntimeClass` of the pods. The deployment must allow it. Absent: the deployment's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_class_name: Option<String>,
+}
+
+impl ResourceClassForm {
+    fn spec(&self) -> ResourceClassSpec {
+        ResourceClassSpec {
+            resources: self.resources.clone(),
+            runtime_class_name: self.runtime_class_name.clone(),
+        }
+    }
+
+    /// The object, in `namespace`, carrying the label of the dashboard.
+    pub fn to_resource(&self, namespace: &str) -> ResourceClass {
+        let mut object = ResourceClass::new(&self.name, self.spec());
+        object.metadata = meta(&self.name, namespace);
+        object
+    }
+
+    /// What to give [`AgentObjects::put_shared`](aap_ports::AgentObjects::put_shared).
+    pub fn draft(&self) -> SharedDraft {
+        SharedDraft {
+            name: self.name.clone(),
+            spec: json(&self.spec()),
+        }
+    }
+
+    /// Read a stored `ResourceClass` as a form, or say why not.
+    pub fn load(object: &Stored) -> Loaded<Self> {
+        let spec: ResourceClassSpec = match read(Kind::ResourceClass, object) {
+            Ok(spec) => spec,
+            Err(reasons) => return Loaded::yaml_only(object.owner(), reasons),
+        };
+        let form = Self {
+            name: object.name.clone(),
+            resources: spec.resources.clone(),
+            runtime_class_name: spec.runtime_class_name.clone(),
+        };
+        loaded(Kind::ResourceClass, object, &spec, form, |f| {
+            json(&f.spec())
+        })
     }
 }

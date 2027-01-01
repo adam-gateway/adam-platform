@@ -57,7 +57,9 @@ fn group_of(plural: &str) -> &'static str {
     match plural {
         "agentservices" | "agentconfigs" | "modelendpoints" | "toolproviders"
         | "agentenvironments" | "securityprofiles" | "tooluniverses" | "accesspolicies"
-        | "agentroutes" | "agentrevisions" => "agents.vymalo.com",
+        | "agentroutes" | "resourceclasses" | "hostedtoolservers" | "agentrevisions" => {
+            "agents.vymalo.com"
+        }
         "externalsecrets" => "external-secrets.io",
         "events" | "secrets" => "",
         other => panic!("the crate asked about {other}"),

@@ -13,8 +13,9 @@
 use std::collections::BTreeMap;
 
 use aap_forms::{
-    AgentKind, AgentRouteForm, EnvironmentForm, ModelEndpointForm, PolicyForm, Representation,
-    SecurityProfileForm, ToolServerForm, ToolUniverseForm, load_agent,
+    AgentKind, AgentRouteForm, EnvironmentForm, HostedToolServerForm, ModelEndpointForm,
+    PolicyForm, Representation, ResourceClassForm, SecurityProfileForm, ToolServerForm,
+    ToolUniverseForm, load_agent,
 };
 use aap_platform_client::{Collection, clean};
 use aap_ports::{
@@ -63,6 +64,10 @@ pub fn strip_what_apply_refuses(doc: &mut Value) -> Vec<String> {
 pub enum Resource {
     /// A `ModelEndpoint`.
     Model,
+    /// A `ResourceClass`: environments and hosted tool servers name it.
+    Class,
+    /// A `HostedToolServer`: a `ToolProvider` names it.
+    HostedToolServer,
     /// A `ToolProvider`.
     ToolServer,
     /// An `AgentEnvironment`.
@@ -91,6 +96,8 @@ impl Resource {
             Self::ToolUniverse => "tool-universe",
             Self::Policy => "policy",
             Self::Route => "route",
+            Self::Class => "resource-class",
+            Self::HostedToolServer => "hosted-tool-server",
         }
     }
 
@@ -105,6 +112,8 @@ impl Resource {
             Self::ToolUniverse => Collection::ToolUniverses,
             Self::Policy => Collection::Policies,
             Self::Route => Collection::Routes,
+            Self::Class => Collection::ResourceClasses,
+            Self::HostedToolServer => Collection::HostedToolServers,
         }
     }
 
@@ -119,6 +128,8 @@ impl Resource {
             Self::ToolUniverse => "ToolUniverse",
             Self::Policy => "AccessPolicy",
             Self::Route => "AgentRoute",
+            Self::Class => "ResourceClass",
+            Self::HostedToolServer => "HostedToolServer",
         }
     }
 }
@@ -272,16 +283,8 @@ pub fn prepare(objects: &[Object]) -> Result<Vec<Item>, Failure> {
             "ToolUniverse" => (Resource::ToolUniverse, Kind::ToolUniverse),
             "AccessPolicy" => (Resource::Policy, Kind::AccessPolicy),
             "AgentRoute" => (Resource::Route, Kind::AgentRoute),
-            kind @ ("ResourceClass" | "HostedToolServer") => {
-                refusals.push(Failure::new(
-                    1,
-                    format!(
-                        "{kind}/{}: the Platform API does not serve this kind: apply it with kubectl ({})",
-                        object.name, object.file
-                    ),
-                ));
-                continue;
-            }
+            "ResourceClass" => (Resource::Class, Kind::ResourceClass),
+            "HostedToolServer" => (Resource::HostedToolServer, Kind::HostedToolServer),
             _ => continue,
         };
         let label = format!("{}/{}", resource.noun(), object.name);
@@ -296,6 +299,8 @@ pub fn prepare(objects: &[Object]) -> Result<Vec<Item>, Failure> {
             | Resource::SecurityProfile
             | Resource::ToolUniverse
             | Resource::Policy
+            | Resource::Class
+            | Resource::HostedToolServer
             | Resource::Route => {
                 let (representation, reasons) = match resource {
                     Resource::Model => {
@@ -314,6 +319,12 @@ pub fn prepare(objects: &[Object]) -> Result<Vec<Item>, Failure> {
                         shared_form(ToolUniverseForm::load(&service).representation)
                     }
                     Resource::Route => shared_form(AgentRouteForm::load(&service).representation),
+                    Resource::Class => {
+                        shared_form(ResourceClassForm::load(&service).representation)
+                    }
+                    Resource::HostedToolServer => {
+                        shared_form(HostedToolServerForm::load(&service).representation)
+                    }
                     Resource::Policy | Resource::Agent => {
                         shared_form(PolicyForm::load(&service).representation)
                     }

@@ -11,8 +11,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use aap_forms::{
-    AgentForm, AgentRouteForm, AgentView, Defaults, Deployment, EnvironmentForm, ModelEndpointForm,
-    PolicyForm, SecurityProfileForm, ToolServerForm, ToolUniverseForm,
+    AgentForm, AgentRouteForm, AgentView, Defaults, Deployment, EnvironmentForm,
+    HostedToolServerForm, ModelEndpointForm, PolicyForm, ResourceClassForm, SecurityProfileForm,
+    ToolServerForm, ToolUniverseForm,
 };
 use aap_platform_client::{
     Client, ClientError, Collection, Condition, Options, Reply, Token, clean, clean_multiline,
@@ -95,6 +96,12 @@ pub enum Noun {
     /// Routes: the hostnames of an agent.
     #[value(name = "routes", aliases = ["route"])]
     Route,
+    /// Resource classes: the sizes environments and hosted tool servers name.
+    #[value(name = "resource-classes", aliases = ["resource-class", "class", "classes"])]
+    ResourceClass,
+    /// Tool servers the operator runs.
+    #[value(name = "hosted-tool-servers", aliases = ["hosted-tool-server"])]
+    HostedToolServer,
     /// The revisions of an agent, which the operator writes: read only (`get` only).
     #[value(name = "revisions", alias = "revision")]
     Revision,
@@ -112,6 +119,8 @@ impl Noun {
             Self::ToolUniverse => Some(Resource::ToolUniverse),
             Self::Policy => Some(Resource::Policy),
             Self::Route => Some(Resource::Route),
+            Self::ResourceClass => Some(Resource::Class),
+            Self::HostedToolServer => Some(Resource::HostedToolServer),
             Self::Revision => None,
         }
     }
@@ -683,6 +692,8 @@ fn row_of(resource: Resource, v: &Value) -> Vec<String> {
         | Resource::Environment
         | Resource::SecurityProfile
         | Resource::ToolUniverse
+        | Resource::Class
+        | Resource::HostedToolServer
         | Resource::Policy => vec![
             text_of(v, "name"),
             text_of(v, "title"),
@@ -748,6 +759,8 @@ fn header_of(resource: Resource) -> &'static [&'static str] {
         | Resource::Environment
         | Resource::SecurityProfile
         | Resource::ToolUniverse
+        | Resource::Class
+        | Resource::HostedToolServer
         | Resource::Policy => &["NAME", "TITLE", "MANAGED-BY", "USED-BY"],
         Resource::Route => &["NAME", "AGENT", "HOSTNAMES", "MANAGED-BY", "STATE"],
     }
@@ -763,6 +776,8 @@ fn members_of(resource: Resource) -> &'static str {
         Resource::ToolUniverse => "toolUniverses",
         Resource::Policy => "policies",
         Resource::Route => "routes",
+        Resource::Class => "resourceClasses",
+        Resource::HostedToolServer => "hostedToolServers",
     }
 }
 
@@ -1621,6 +1636,10 @@ fn current_of(resource: Resource, body: &Value) -> Current {
         Resource::ToolUniverse => first_difference::<ToolUniverseForm>(f, "representation.form"),
         Resource::Policy => first_difference::<PolicyForm>(f, "representation.form"),
         Resource::Route => first_difference::<AgentRouteForm>(f, "representation.form"),
+        Resource::Class => first_difference::<ResourceClassForm>(f, "representation.form"),
+        Resource::HostedToolServer => {
+            first_difference::<HostedToolServerForm>(f, "representation.form")
+        }
     });
     // What the server holds, as this binary writes it (a form that reads whole): what the file's form is compared with.
     let (form, deployment) = match (skew.is_none(), resource, form_part) {
@@ -1646,6 +1665,12 @@ fn current_of(resource: Resource, body: &Value) -> Current {
         (true, Resource::Policy, Some(f)) => (written_back::<PolicyForm>(f).or(form), deployment),
         (true, Resource::Route, Some(f)) => {
             (written_back::<AgentRouteForm>(f).or(form), deployment)
+        }
+        (true, Resource::Class, Some(f)) => {
+            (written_back::<ResourceClassForm>(f).or(form), deployment)
+        }
+        (true, Resource::HostedToolServer, Some(f)) => {
+            (written_back::<HostedToolServerForm>(f).or(form), deployment)
         }
         _ => (form, deployment),
     };

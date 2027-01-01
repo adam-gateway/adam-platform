@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::Value;
 
-/// The kinds `aapctl` reads: the platform's CRDs the Platform API serves, and the two it does not serve yet.
+/// The kinds `aapctl` reads: the platform's CRDs the Platform API serves.
 pub const KINDS: [&str; 11] = [
     "AgentService",
     "AgentConfig",

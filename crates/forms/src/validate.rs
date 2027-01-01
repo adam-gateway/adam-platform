@@ -12,8 +12,8 @@
 use std::collections::BTreeSet;
 
 use aap_api::{
-    AccessPolicy, AgentConfig, AgentEnvironment, AgentRoute, AgentService, MAX_A2A_ENV,
-    ModelEndpoint, SecurityProfile, ToolProvider, ToolUniverse,
+    AccessPolicy, AgentConfig, AgentEnvironment, AgentRoute, AgentService, HostedToolServer,
+    MAX_A2A_ENV, ModelEndpoint, ResourceClass, SecurityProfile, ToolProvider, ToolUniverse,
 };
 use aap_domain::{ConfigIssue, Externals, RunPodSettings, name_issue};
 use aap_ports::{FieldError, Kind, Stored};
@@ -25,10 +25,13 @@ use crate::agent::{
 };
 use crate::defaults::{Defaults, Deployment, StoreDefault};
 use crate::error::{Errors, FormError};
+use crate::hosted::HostedToolServerForm;
 use crate::image::{ImagePolicy, is_host};
 use crate::referents::Referents;
 use crate::resources::{Resources, to_resources};
-use crate::reuse::{EnvironmentForm, PolicyForm, SecurityProfileForm, ToolUniverseForm};
+use crate::reuse::{
+    EnvironmentForm, PolicyForm, ResourceClassForm, SecurityProfileForm, ToolUniverseForm,
+};
 use crate::route::{AgentRouteForm, route_issues};
 use crate::secret::{OfferedKeys, SecretPick, is_secret_key_name};
 use crate::shared::{BaseUrlForm, ModelEndpointForm, ToolServerForm};
@@ -548,6 +551,10 @@ pub enum FormTarget<'a> {
     Policy,
     /// A route form.
     Route,
+    /// A resource class form.
+    ResourceClass,
+    /// A hosted tool server form.
+    HostedToolServer,
 }
 
 /// An error of the objects, parsed: whose, and where in it.
@@ -593,6 +600,7 @@ fn place_of_issue(field: &str) -> Place<'_> {
         "ToolUniverse",
         "AccessPolicy",
         "AgentRoute",
+        "ResourceClass",
     ]
     .iter()
     .find_map(|k| Some((*k, field.strip_prefix(k)?.strip_prefix(' ')?)))
@@ -616,7 +624,9 @@ fn place_of_error(error: &FieldError) -> Place<'_> {
         | Kind::SecurityProfile
         | Kind::ToolUniverse
         | Kind::AccessPolicy
-        | Kind::AgentRoute => Place::Reuse {
+        | Kind::AgentRoute
+        | Kind::ResourceClass
+        | Kind::HostedToolServer => Place::Reuse {
             kind: "",
             name: "",
             path,
@@ -693,7 +703,8 @@ fn agent_field(form: &AgentForm, issue: &Place<'_>, message: &str) -> (String, S
 /// The field of an agent form that names an object of `kind`.
 fn shared_field(kind: &str) -> Option<&'static str> {
     match kind {
-        "AgentEnvironment" => Some("environment"),
+        // A class reaches an agent through its environment.
+        "AgentEnvironment" | "ResourceClass" => Some("environment"),
         "SecurityProfile" => Some("securityProfile"),
         "ToolUniverse" => Some("toolUniverse"),
         "AccessPolicy" => Some("policy"),
@@ -946,6 +957,9 @@ fn tool_field(path: &str) -> String {
     if under(path, "spec.mcp.url").is_some() {
         return "url".to_owned();
     }
+    if let Some(rest) = under(path, "spec.mcp.serverRef") {
+        return format!("hostedServer{rest}");
+    }
     if let Some(rest) = path.strip_prefix("spec.mcp.headers[")
         && let Some(end) = rest.find(']')
     {
@@ -982,7 +996,25 @@ fn tool_field(path: &str) -> String {
 /// The field of a form of the four reusable kinds: the forms say the spec's fields by their names, so the path from the object
 /// without `spec.` is the field (`volumes[data].mountPath`, `capabilities.drop`).
 fn reuse_field(path: &str) -> String {
+    if under(path, "spec.resourceClassRef").is_some() {
+        return "resourceClass".to_owned();
+    }
     path.strip_prefix("spec.").unwrap_or_default().to_owned()
+}
+
+/// The field of a hosted tool server form: as [`reuse_field`], but for the image, and the Secret key of a variable.
+fn hosted_field(path: &str) -> String {
+    if under(path, "metadata.name").is_some() {
+        "name".to_owned()
+    } else if under(path, "spec.image").is_some() {
+        "image".to_owned()
+    } else if let Some(variable) = path.strip_prefix("spec.env.") {
+        format!("env[{variable}]")
+    } else if let Some((variable, _)) = path.split_once(".secretRef") {
+        format!("{}.secret", reuse_field(variable))
+    } else {
+        reuse_field(path)
+    }
 }
 
 /// Name the form field an error of the objects is about. `object_field` is where it was, in the words of
@@ -1011,8 +1043,13 @@ fn name_error(
         | FormTarget::SecurityProfile
         | FormTarget::ToolUniverse
         | FormTarget::Policy
+        | FormTarget::ResourceClass
         | FormTarget::Route => match origin {
             Place::Reuse { path, .. } => (reuse_field(path), message.to_owned()),
+            _ => (String::new(), message.to_owned()),
+        },
+        FormTarget::HostedToolServer => match origin {
+            Place::Reuse { path, .. } => (hosted_field(path), message.to_owned()),
             _ => (String::new(), message.to_owned()),
         },
     };
@@ -1325,7 +1362,13 @@ pub fn validate_tool_server(
     if !has_text(&form.title) || chars(&form.title) > 128 {
         e.add("title", "is 1 to 128 characters");
     }
-    check_url(&mut e, "url", &form.url);
+    match &form.hosted_server {
+        Some(_) if !form.url.is_empty() => {
+            e.add("hostedServer", "is exclusive with `url`: set one");
+        }
+        Some(_) => {}
+        None => check_url(&mut e, "url", &form.url),
+    }
     if form.headers.len() > 32 {
         e.add("headers", "at most 32 headers");
     }
@@ -1850,4 +1893,122 @@ pub fn validate_route(
         e.add(field, message);
     }
     finish(e, object)
+}
+
+/// Validate a resource class form, and give the object to write. The rules are those its values meet in an environment
+/// (`aap-domain`). Whether the deployment allows the `RuntimeClass` is the operator's to say.
+///
+/// # Errors
+///
+/// Every error found, a field once.
+pub fn validate_resource_class(
+    form: &ResourceClassForm,
+    namespace: &str,
+) -> Result<ResourceClass, Vec<FormError>> {
+    let mut e = Errors::default();
+    check_name(&mut e, &form.name);
+    let object = form.to_resource(namespace);
+    let issues = aap_domain::validate_resource_class(&object)
+        .err()
+        .unwrap_or_default();
+    let errors = merge(e, from_issues(FormTarget::ResourceClass, &issues));
+    if errors.is_empty() {
+        Ok(object)
+    } else {
+        Err(errors)
+    }
+}
+
+/// Validate a hosted tool server form, and give the object to write: the bounds of the CRD said by field, the operator's rules
+/// (`aap-domain`), and the class it names among `classes`, the stored `ResourceClass`es. Whether the deployment runs such servers
+/// and allows the image is the operator's to say.
+///
+/// # Errors
+///
+/// Every error found, a field once.
+pub fn validate_hosted_tool_server(
+    form: &HostedToolServerForm,
+    namespace: &str,
+    offered: &OfferedKeys,
+    classes: &[Stored],
+) -> Result<HostedToolServer, Vec<FormError>> {
+    let mut e = Errors::default();
+    let longest = aap_api::MAX_TOOL_SERVER_NAME;
+    if !is_model_name(&form.name) || form.name.len() > longest || form.name.ends_with('-') {
+        e.add(
+            "name",
+            format!(
+                "is 1 to {longest} characters: a lower-case letter, then lower-case letters, digits and `-`, and no `-` at the end"
+            ),
+        );
+    }
+    if chars(&form.image) > 512 {
+        e.add("image", "at most 512 characters");
+    }
+    if form.port < 1024 {
+        e.add("port", "is 1024 to 65535: the server does not run as root");
+    }
+    if !(1..=5).contains(&form.replicas) {
+        e.add("replicas", "is 1 to 5");
+    }
+    for (field, n, most) in [
+        ("args", form.args.len(), 64),
+        ("env", form.env.len(), 64),
+        ("secretEnv", form.secret_env.len(), 32),
+        ("egress", form.egress.len(), 16),
+    ] {
+        if n > most {
+            e.add(field, format!("at most {most}"));
+        }
+    }
+    for (field, pick) in form.secret_picks() {
+        check_pick(&mut e, &field, pick, offered);
+    }
+    for (i, range) in form.egress.iter().enumerate() {
+        if !(1..=8).contains(&range.ports.len()) || range.ports.contains(&0) {
+            e.add(
+                format!("egress[{i}].ports"),
+                "is 1 to 8 ports, each 1 to 65535",
+            );
+        }
+    }
+    let limited = |r: &k8s_openapi::api::core::v1::ResourceRequirements| {
+        r.limits.as_ref().is_some_and(|l| l.contains_key("memory"))
+    };
+    let limit = "a tool server has a memory limit";
+    match (&form.resources, &form.resource_class) {
+        (None, Some(name)) => match classes.iter().find(|c| c.name == *name) {
+            None => e.add(
+                "resourceClass",
+                format!("there is no ResourceClass {}", shown(name, 64)),
+            ),
+            Some(class) => {
+                let size = serde_json::from_value::<aap_api::ResourceClassSpec>(class.spec.clone());
+                if size.is_ok_and(|s| !limited(&s.resources)) {
+                    e.add(
+                        "resourceClass",
+                        format!("{limit}, and this ResourceClass gives none"),
+                    );
+                }
+            }
+        },
+        (Some(size), None) if !limited(size) => e.add("resources.limits.memory", limit),
+        (None, None) => e.add("resources", "set a size, or name a ResourceClass"),
+        // Both: `aap-domain` refuses it on the class.
+        _ => {}
+    }
+
+    let object = form.to_resource(namespace);
+    let issues: Vec<FormError> = aap_domain::validate_tool_server(&object)
+        .err()
+        .unwrap_or_default()
+        .iter()
+        .map(|i| FormError::new(hosted_field(&i.field), i.message.clone()))
+        .collect();
+    let errors = merge(e, issues);
+    if errors.is_empty() {
+        Ok(object)
+    } else {
+        Err(errors)
+    }
 }

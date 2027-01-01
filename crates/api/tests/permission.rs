@@ -80,7 +80,7 @@ fn the_use_permission_is_the_convention_of_ad_028() {
 }
 
 #[test]
-fn the_security_profile_policy_and_route_writes_are_in_no_default_composite_role() {
+fn the_security_profile_policy_route_and_hosted_server_writes_are_in_no_default_composite_role() {
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../docs/architecture/10-control-plane-and-crds.md");
     let text = std::fs::read_to_string(file).unwrap();
@@ -91,6 +91,7 @@ fn the_security_profile_policy_and_route_writes_are_in_no_default_composite_role
         permission::SECURITYPROFILES_WRITE,
         permission::POLICIES_WRITE,
         permission::ROUTES_WRITE,
+        permission::HOSTEDTOOLSERVERS_WRITE,
     ] {
         assert!(permission::ALL.contains(&p), "{p} is a permission");
         // Named only to say that no composite holds it.
@@ -102,11 +103,12 @@ fn the_security_profile_policy_and_route_writes_are_in_no_default_composite_role
     }
     assert!(
         roles.contains(&format!(
-            "but `{}`, `{}` and `{}`",
+            "but `{}`, `{}`, `{}` and `{}`",
             permission::SECURITYPROFILES_WRITE,
             permission::POLICIES_WRITE,
-            permission::ROUTES_WRITE
+            permission::ROUTES_WRITE,
+            permission::HOSTEDTOOLSERVERS_WRITE
         )),
-        "the admin composite leaves all three out"
+        "the admin composite leaves all four out"
     );
 }

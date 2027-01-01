@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use aap_api::{
     AccessPolicy, AgentConfig, AgentEnvironment, AgentRevision, AgentRoute, AgentService,
-    ModelEndpoint, SecurityProfile, ToolProvider, ToolUniverse,
+    HostedToolServer, ModelEndpoint, ResourceClass, SecurityProfile, ToolProvider, ToolUniverse,
 };
 use aap_objects_kubernetes::{FIELD_MANAGER, KubernetesObjects};
 use aap_ports::testkit::{EventSeed, Foreign, ObjectsUnderTest, sample_agent};
@@ -53,6 +53,8 @@ pub fn resource(kind: Kind) -> ApiResource {
         Kind::ToolUniverse => ApiResource::erase::<ToolUniverse>(&()),
         Kind::AccessPolicy => ApiResource::erase::<AccessPolicy>(&()),
         Kind::AgentRoute => ApiResource::erase::<AgentRoute>(&()),
+        Kind::ResourceClass => ApiResource::erase::<ResourceClass>(&()),
+        Kind::HostedToolServer => ApiResource::erase::<HostedToolServer>(&()),
         Kind::AgentRevision => ApiResource::erase::<AgentRevision>(&()),
     }
 }

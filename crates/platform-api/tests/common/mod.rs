@@ -344,6 +344,20 @@ pub fn route_body(name: &str) -> Value {
     json!({ "name": name, "agent": "chat", "hostnames": [format!("{name}.agents.example.com")], "provider": "internal" })
 }
 
+pub fn resource_class_body(name: &str) -> Value {
+    json!({ "name": name, "resources": { "requests": { "cpu": "500m", "memory": "1Gi" }, "limits": { "memory": "4Gi" } } })
+}
+
+/// A hosted tool server that names no secret.
+pub fn hosted_server_body(name: &str) -> Value {
+    json!({
+        "name": name,
+        "image": format!("registry.example.invalid/tools/search@sha256:{}", "a".repeat(64)),
+        "port": 8080,
+        "resources": { "limits": { "memory": "256Mi" } }
+    })
+}
+
 pub fn folder_body(name: &str) -> Value {
     json!({
         "name": name,
@@ -432,6 +446,11 @@ impl Api {
             ("/v1/tool-universes/shared", tool_universe_body("shared")),
             ("/v1/policies/shared", policy_body("shared")),
             ("/v1/routes/shared", route_body("shared")),
+            ("/v1/resource-classes/shared", resource_class_body("shared")),
+            (
+                "/v1/hosted-tool-servers/shared",
+                hosted_server_body("shared"),
+            ),
         ] {
             let r = api
                 .put(path)

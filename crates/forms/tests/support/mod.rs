@@ -333,6 +333,7 @@ pub fn tool_form(name: &str) -> ToolServerForm {
         name: name.to_owned(),
         title: "Web search".to_owned(),
         url: "http://another-agentic-websearch.another-agentic-system.svc:8080/mcp".to_owned(),
+        hosted_server: None,
         headers: BTreeMap::from([(
             "Authorization".to_owned(),
             HeaderForm {
@@ -1276,6 +1277,7 @@ pub fn arb_tool_form() -> impl Strategy<Value = ToolServerForm> {
                     name,
                     title,
                     url,
+                    hosted_server: None,
                     headers,
                     tools,
                     optional,

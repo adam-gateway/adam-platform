@@ -129,6 +129,19 @@ pub fn sample_shared(kind: SharedKind, name: &str) -> SharedDraft {
             "hostnames": ["route.example.invalid"],
             "providerRef": { "name": "edge" },
         }),
+        SharedKind::ResourceClass => json!({
+            "resources": {
+                "requests": { "cpu": "100m", "memory": "256Mi" },
+                "limits": { "memory": "1Gi" },
+            },
+        }),
+        SharedKind::HostedToolServer => json!({
+            "image": { "ref": format!("registry.example.invalid/tools@sha256:{}", "a".repeat(64)) },
+            "port": 8080,
+            "env": { "LOG_LEVEL": "info" },
+            "resources": { "limits": { "memory": "256Mi" } },
+            "replicas": 1,
+        }),
     };
     SharedDraft {
         name: name.to_owned(),
@@ -151,6 +164,11 @@ pub fn edit(kind: SharedKind, spec: &mut Value, text: &str) {
         SharedKind::Route => {
             spec["hostnames"] = json!([format!("edit-{}.example.invalid", text.len())]);
         }
+        // Neither has a `title`: the edit is a request, and a variable.
+        SharedKind::ResourceClass => {
+            spec["resources"]["requests"]["cpu"] = json!(format!("{}m", 100 + text.len()));
+        }
+        SharedKind::HostedToolServer => spec["env"]["LOG_LEVEL"] = json!(text),
         SharedKind::Model
         | SharedKind::ToolServer
         | SharedKind::SecurityProfile
@@ -158,7 +176,7 @@ pub fn edit(kind: SharedKind, spec: &mut Value, text: &str) {
     }
 }
 
-/// A status the operator might write for a shared object: a route's has no `usedBy`.
+/// A status the operator might write for a shared object: one no agent names has no `usedBy`.
 fn status_with_users(kind: SharedKind, generation: i64, users: &[&str]) -> Value {
     let mut status = json!({ "observedGeneration": generation });
     if kind.agents_name_it() {
@@ -200,7 +218,38 @@ pub fn sample_agent_naming(name: &str, kind: SharedKind, shared: &str) -> AgentD
         }
         SharedKind::Model | SharedKind::ToolServer => {}
         // No agent names a route: callers skip it ([`SharedKind::agents_name_it`]).
-        SharedKind::Route => unreachable!("no agent names a route"),
+        SharedKind::ResourceClass => {
+            draft.config["environment"]["resourceClassRef"] = name_ref;
+        }
+        SharedKind::Route | SharedKind::HostedToolServer => {
+            unreachable!("no agent names a {kind:?}")
+        }
+    }
+    draft
+}
+
+/// A shared object of the kind `by`, named `name`, that names the object `shared` of `kind`
+/// ([`SharedKind::named_by`]).
+pub fn sample_shared_naming(
+    by: SharedKind,
+    name: &str,
+    kind: SharedKind,
+    shared: &str,
+) -> SharedDraft {
+    let mut draft = sample_shared(by, name);
+    match kind {
+        SharedKind::ToolUniverse => draft.spec["extends"] = json!([{ "name": shared }]),
+        SharedKind::ResourceClass => {
+            remove(&mut draft.spec, "resources");
+            draft.spec["resourceClassRef"] = json!({ "name": shared });
+        }
+        SharedKind::HostedToolServer => {
+            if let Some(mcp) = draft.spec.get_mut("mcp") {
+                remove(mcp, "url");
+            }
+            draft.spec["mcp"]["serverRef"] = json!({ "name": shared, "path": "/mcp" });
+        }
+        _ => unreachable!("no shared object names a {kind:?}"),
     }
     draft
 }
@@ -1672,6 +1721,39 @@ pub mod cases {
         }
     }
 
+    pub async fn a_shared_object_that_another_one_names_is_not_deleted<O: ObjectsUnderTest>(p: O) {
+        for kind in SharedKind::ALL {
+            for by in kind.named_by() {
+                let (shared, namer) = (unique("named"), unique("namer"));
+                let made = p
+                    .put_shared(
+                        kind,
+                        &sample_shared(kind, &shared),
+                        &Precondition::DoesNotExist,
+                    )
+                    .await
+                    .unwrap();
+                p.put_shared(
+                    *by,
+                    &sample_shared_naming(*by, &namer, kind, &shared),
+                    &Precondition::DoesNotExist,
+                )
+                .await
+                .unwrap();
+                let err = refused(
+                    format!("{kind:?}: a delete of a shared object that a {by:?} names"),
+                    p.delete_shared(kind, &shared, &made.etag()).await,
+                );
+                let ObjectsError::Referenced { by: names, .. } = &err else {
+                    panic!("{kind:?}: {err:?}")
+                };
+                assert_eq!(*names, [crate::named_as(*by, &namer)], "{kind:?}");
+                delete_shared_now(&p, *by, &namer).await;
+                delete_shared_now(&p, kind, &shared).await;
+            }
+        }
+    }
+
     pub async fn a_shared_object_nobody_names_is_deleted<O: ObjectsUnderTest>(p: O) {
         for kind in SharedKind::ALL {
             if !kind.agents_name_it() {
@@ -2336,6 +2418,7 @@ macro_rules! agent_objects_cases {
             shared_objects_are_listed_by_name,
             a_gitops_shared_object_is_read_and_never_written,
             a_shared_object_that_agents_name_is_not_deleted,
+            a_shared_object_that_another_one_names_is_not_deleted,
             a_shared_object_nobody_names_is_deleted,
             a_write_does_not_check_what_the_agent_names,
             the_status_is_the_operators_and_is_read_back,

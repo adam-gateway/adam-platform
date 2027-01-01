@@ -10,15 +10,15 @@ mod common;
 
 use aap_api::permission::{
     AGENTS_OWN, AGENTS_READ, AGENTS_READ_OWNER, AGENTS_WRITE, ALL, ENVIRONMENTS_WRITE,
-    MODELS_WRITE, POLICIES_WRITE, ROUTES_WRITE, SECRETS_PICK, SECURITYPROFILES_WRITE,
-    TOOLPROVIDERS_WRITE, TOOLUNIVERSES_WRITE,
+    HOSTEDTOOLSERVERS_WRITE, MODELS_WRITE, POLICIES_WRITE, RESOURCECLASSES_WRITE, ROUTES_WRITE,
+    SECRETS_PICK, SECURITYPROFILES_WRITE, TOOLPROVIDERS_WRITE, TOOLUNIVERSES_WRITE,
 };
 use aap_platform_api::{Needs, ROUTES};
 use axum::http::Method;
 use common::*;
 
 /// (method, template, the one permission it needs; `None`: any valid token).
-const EXPECTED: [(&str, &str, Option<&str>); 44] = [
+const EXPECTED: [(&str, &str, Option<&str>); 52] = [
     ("GET", "/v1/me", None),
     ("GET", "/v1/info", Some(AGENTS_READ)),
     ("GET", "/v1/agents", Some(AGENTS_READ)),
@@ -98,6 +98,30 @@ const EXPECTED: [(&str, &str, Option<&str>); 44] = [
     ("GET", "/v1/routes/{name}", Some(AGENTS_READ)),
     ("PUT", "/v1/routes/{name}", Some(ROUTES_WRITE)),
     ("DELETE", "/v1/routes/{name}", Some(ROUTES_WRITE)),
+    ("GET", "/v1/resource-classes", Some(AGENTS_READ)),
+    ("GET", "/v1/resource-classes/{name}", Some(AGENTS_READ)),
+    (
+        "PUT",
+        "/v1/resource-classes/{name}",
+        Some(RESOURCECLASSES_WRITE),
+    ),
+    (
+        "DELETE",
+        "/v1/resource-classes/{name}",
+        Some(RESOURCECLASSES_WRITE),
+    ),
+    ("GET", "/v1/hosted-tool-servers", Some(AGENTS_READ)),
+    ("GET", "/v1/hosted-tool-servers/{name}", Some(AGENTS_READ)),
+    (
+        "PUT",
+        "/v1/hosted-tool-servers/{name}",
+        Some(HOSTEDTOOLSERVERS_WRITE),
+    ),
+    (
+        "DELETE",
+        "/v1/hosted-tool-servers/{name}",
+        Some(HOSTEDTOOLSERVERS_WRITE),
+    ),
     ("GET", "/v1/secret-keys", Some(SECRETS_PICK)),
 ];
 

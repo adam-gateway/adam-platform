@@ -1,12 +1,13 @@
 //! `/v1/environments`, `/v1/security-profiles`, `/v1/tool-universes` and `/v1/policies`: the objects many agents name (AD-023,
-//! AD-089, AD-091), served as `/v1/models` and `/v1/tool-servers` are.
+//! AD-089, AD-091), and `/v1/resource-classes` and `/v1/hosted-tool-servers`, which the shared objects name. All are served as `/v1/models` and `/v1/tool-servers` are.
 #![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
 
 mod common;
 
 use aap_api::permission::{
-    AGENTS_OWN, AGENTS_READ, AGENTS_READ_OWNER, ENVIRONMENTS_WRITE, MODELS_WRITE, POLICIES_WRITE,
-    SECURITYPROFILES_WRITE, TOOLUNIVERSES_WRITE,
+    AGENTS_OWN, AGENTS_READ, AGENTS_READ_OWNER, ENVIRONMENTS_WRITE, HOSTEDTOOLSERVERS_WRITE,
+    MODELS_WRITE, POLICIES_WRITE, RESOURCECLASSES_WRITE, SECRETS_PICK, SECURITYPROFILES_WRITE,
+    TOOLPROVIDERS_WRITE, TOOLUNIVERSES_WRITE,
 };
 use aap_ports::testkit::Foreign;
 use aap_ports::{AgentObjects, Kind};
@@ -23,7 +24,25 @@ fn kinds() -> Vec<(&'static str, &'static str, Value, Value, &'static str)> {
     bad_universe["extends"] = json!(["missing"]);
     let mut bad_policy = policy_body("shared");
     bad_policy["audience"] = json!(["*", "agent.use:chat"]);
+    let mut bad_class = resource_class_body("shared");
+    bad_class["resources"]["limits"]["memory"] = json!("much");
+    let mut bad_server = hosted_server_body("shared");
+    bad_server["port"] = json!(80);
     vec![
+        (
+            "resource-classes",
+            RESOURCECLASSES_WRITE,
+            resource_class_body("shared"),
+            bad_class,
+            "resources.limits.memory",
+        ),
+        (
+            "hosted-tool-servers",
+            HOSTEDTOOLSERVERS_WRITE,
+            hosted_server_body("shared"),
+            bad_server,
+            "port",
+        ),
         (
             "environments",
             ENVIRONMENTS_WRITE,
@@ -53,6 +72,13 @@ fn kinds() -> Vec<(&'static str, &'static str, Value, Value, &'static str)> {
             "audience",
         ),
     ]
+}
+
+/// The kinds an agent names itself.
+fn named_by_agents() -> Vec<(&'static str, &'static str, Value, Value, &'static str)> {
+    let mut all = kinds();
+    all.retain(|k| !["resource-classes", "hosted-tool-servers"].contains(&k.0));
+    all
 }
 
 #[tokio::test]
@@ -203,7 +229,7 @@ async fn a_name_that_is_not_the_path_s_is_refused_and_a_secret_is_never_asked_fo
 async fn an_agent_that_names_an_object_makes_it_used_and_not_deletable() {
     let api = Api::new();
     let admin = api.admin();
-    for (collection, _, body, _, _) in kinds() {
+    for (collection, _, body, _, _) in named_by_agents() {
         let r = api
             .put(&format!("/v1/{collection}/shared"))
             .token(&admin)
@@ -230,7 +256,7 @@ async fn an_agent_that_names_an_object_makes_it_used_and_not_deletable() {
         json!({ "configRef": { "name": "namer" }, "authorization": { "policyRef": { "name": "shared" } } }),
         Foreign::Unlabelled,
     );
-    for (collection, _, _, _, _) in kinds() {
+    for (collection, _, _, _, _) in named_by_agents() {
         let path = format!("/v1/{collection}/shared");
         let got = api.get(&path).token(&admin).send().await;
         assert_eq!(got.json()["usedBy"], json!(["namer"]), "{collection}");
@@ -248,12 +274,17 @@ async fn an_agent_that_names_an_object_makes_it_used_and_not_deletable() {
 }
 
 #[tokio::test]
-async fn the_two_writes_that_grant_or_loosen_are_in_no_token_that_holds_the_others() {
-    // `permission::ALL` holds every write; a token with every permission but one of these two is refused on its routes.
-    for (collection, write, body, _, _) in kinds()
-        .into_iter()
-        .filter(|k| k.1 == SECURITYPROFILES_WRITE || k.1 == POLICIES_WRITE)
-    {
+async fn the_writes_that_grant_or_loosen_are_in_no_token_that_holds_the_others() {
+    // `permission::ALL` holds every write; a token with every permission but one of these is refused on its routes.
+    for (collection, write, body, _, _) in kinds().into_iter().filter(|k| {
+        [
+            SECURITYPROFILES_WRITE,
+            POLICIES_WRITE,
+            RESOURCECLASSES_WRITE,
+            HOSTEDTOOLSERVERS_WRITE,
+        ]
+        .contains(&k.1)
+    }) {
         let api = Api::new();
         let held: Vec<&str> = aap_api::permission::ALL
             .iter()
@@ -783,4 +814,101 @@ async fn an_owner_neither_adds_nor_changes_a_shared_object_and_never_drops_one()
             refused(&r);
         }
     }
+}
+
+async fn make(api: &Api, token: &str, path: &str, body: &Value) -> Reply {
+    let r = api.put(path).token(token).create().json(body).send().await;
+    assert_eq!(r.code(), 201, "{path}: {}", r.text());
+    r
+}
+
+/// A class is named by environments and hosted servers, and a hosted server by tool servers: `usedBy` says which object, and a
+/// delete is refused until none does.
+#[tokio::test]
+async fn an_object_that_a_shared_object_names_is_used_by_it_and_not_deletable() {
+    let api = Api::new();
+    let admin = api.admin();
+    make(
+        &api,
+        &admin,
+        "/v1/resource-classes/medium",
+        &resource_class_body("medium"),
+    )
+    .await;
+    let environment = json!({ "name": "pods", "resourceClass": "medium" });
+    make(&api, &admin, "/v1/environments/pods", &environment).await;
+    let mut server = hosted_server_body("search");
+    server.as_object_mut().unwrap().remove("resources");
+    server["resourceClass"] = json!("medium");
+    make(&api, &admin, "/v1/hosted-tool-servers/search", &server).await;
+    let tool = json!({ "name": "docs", "title": "Docs", "hostedServer": { "name": "search" } });
+    make(&api, &admin, "/v1/tool-servers/docs", &tool).await;
+
+    for (path, users) in [
+        (
+            "/v1/resource-classes/medium",
+            json!(["AgentEnvironment/pods", "HostedToolServer/search"]),
+        ),
+        (
+            "/v1/hosted-tool-servers/search",
+            json!(["ToolProvider/docs"]),
+        ),
+    ] {
+        let got = api.get(path).token(&admin).send().await;
+        assert_eq!(got.json()["usedBy"], users, "{path}");
+        let refused = api
+            .delete(path)
+            .token(&admin)
+            .replace(&got.etag())
+            .send()
+            .await;
+        assert_eq!(refused.code(), 409, "{path}: {}", refused.text());
+        assert!(refused.is_problem("referenced"), "{}", refused.text());
+    }
+    for path in [
+        "/v1/tool-servers/docs",
+        "/v1/hosted-tool-servers/search",
+        "/v1/environments/pods",
+        "/v1/resource-classes/medium",
+    ] {
+        let tag = api.get(path).token(&admin).send().await.etag();
+        let gone = api.delete(path).token(&admin).replace(&tag).send().await;
+        assert_eq!(gone.code(), 204, "{path}: {}", gone.text());
+    }
+}
+
+/// A hosted server's `secretEnv` is a pick of a Secret key, and its class must exist.
+#[tokio::test]
+async fn a_hosted_server_with_a_secret_needs_the_right_to_pick_it() {
+    let api = Api::new();
+    offer_everything(&api.objects);
+    let path = "/v1/hosted-tool-servers/search";
+    let mut body = hosted_server_body("search");
+    body["secretEnv"] =
+        json!([{ "name": "TOKEN", "secret": { "secret": "agent-tools", "key": "SEARCH_TOKEN" } }]);
+    let writer = api.token("w", &[HOSTEDTOOLSERVERS_WRITE, TOOLPROVIDERS_WRITE]);
+    let r = api
+        .put(path)
+        .token(&writer)
+        .create()
+        .json(&body)
+        .send()
+        .await;
+    assert_eq!(r.code(), 403, "{}", r.text());
+    assert_eq!(r.json()["permission"], SECRETS_PICK);
+    let picker = api.token("p", &[HOSTEDTOOLSERVERS_WRITE, SECRETS_PICK]);
+    make(&api, &picker, path, &body).await;
+
+    let mut sized = hosted_server_body("other");
+    sized.as_object_mut().unwrap().remove("resources");
+    sized["resourceClass"] = json!("missing");
+    let r = api
+        .put("/v1/hosted-tool-servers/other")
+        .token(&writer)
+        .create()
+        .json(&sized)
+        .send()
+        .await;
+    assert_eq!(r.code(), 422, "{}", r.text());
+    assert_eq!(r.json()["errors"][0]["field"], "resourceClass");
 }

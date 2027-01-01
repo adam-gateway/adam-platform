@@ -274,9 +274,9 @@ fn shared_detail(form: &str) -> Value {
             "managedBy": schema("Owner"),
             "deleting": { "type": "boolean" },
             "usedBy": { "type": "array", "items": { "type": "string" },
-                        "description": "The agents that name it, in byte order, GitOps's included. Empty in the answer to a write by a caller who holds the write permission and not platform:agents.read (a read needs it): the count is in usedByCount." },
+                        "description": "The agents that name it, in byte order, GitOps's included; another shared object that names it is there as `<Kind>/<name>`. Empty in the answer to a write by a caller who holds the write permission and not platform:agents.read (a read needs it): the count is in usedByCount." },
             "usedByCount": { "type": "integer", "minimum": 0,
-                             "description": "How many agents name it: what a caller without platform:agents.read is told instead of their names." },
+                             "description": "How many name it (the length of `usedBy` for a caller that may see it): what a caller without platform:agents.read is told instead of their names." },
             "status": schema("SharedStatus"),
             "representation": representation(form, "yamlOnly"),
         }),
@@ -337,7 +337,7 @@ fn schemas() -> Value {
                 "permission": { "type": "string", "description": "403 forbidden: the one permission the request lacked." },
                 "agentCount": { "type": "integer", "minimum": 0, "description": "409 referenced and breaks-agents: how many agents name the object. 409 owner-limit: how many agents the owner has." },
                 "agents": { "type": "array", "items": { "type": "string" },
-                            "description": "The same, only for a caller that holds platform:agents.read: the agents that name the object, in byte order." },
+                            "description": "The same, only for a caller that holds platform:agents.read: the agents that name the object, in byte order, and the shared objects that do, as `<Kind>/<name>`." },
                 "reasons": { "type": "array", "items": schema("Unrepresentable"), "description": "409 yaml-only: what a form cannot say." },
                 "limit": { "type": "integer", "description": "413 payload-too-large: the most a body may hold, in bytes. 409 owner-limit: the most agents the owner may have." }
             },
@@ -352,7 +352,7 @@ fn schemas() -> Value {
             "message": { "type": "string" },
         }), &[]),
         "Unrepresentable": object(json!({
-            "object": { "type": "string", "enum": ["AgentService", "AgentConfig", "ModelEndpoint", "ToolProvider", "AgentEnvironment", "SecurityProfile", "ToolUniverse", "AccessPolicy", "AgentRoute"] },
+            "object": { "type": "string", "enum": ["AgentService", "AgentConfig", "ModelEndpoint", "ToolProvider", "AgentEnvironment", "SecurityProfile", "ToolUniverse", "AccessPolicy", "AgentRoute", "ResourceClass", "HostedToolServer"] },
             "path": { "type": "string" },
             "reason": { "type": "string" },
         }), &[]),
@@ -686,7 +686,9 @@ fn schemas() -> Value {
         "ToolServerForm": object(json!({
             "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$", "description": "The prefix of its tools; fixed after the create." },
             "title": { "type": "string", "minLength": 1, "maxLength": 128 },
-            "url": { "type": "string" },
+            "url": { "type": "string", "description": "Exactly one of `url` and `hostedServer`." },
+            "hostedServer": { "oneOf": [schema("HostedServerForm"), { "type": "null" }],
+                              "description": "The HostedToolServer behind it (`spec.mcp.serverRef`), which the operator runs. Its address is a plain `http` one inside the cluster, so an agent that uses it needs `allowInsecureHttp`. Exactly one of `url` and `hostedServer`." },
             "headers": { "type": "object", "additionalProperties": schema("HeaderForm"), "propertyNames": { "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$" }, "maxProperties": 32,
                          "description": "Request headers by header name (an HTTP token), at most 32." },
             "tools": { "type": "array", "maxItems": 32, "items": { "type": "string" } },
@@ -696,7 +698,11 @@ fn schemas() -> Value {
             "files": { "type": "boolean", "description": "Share the images, audio clips and blobs its tools return with the person as files of the run, instead of describing them to the model." },
             "requireApproval": { "type": "array", "maxItems": 32, "items": { "type": "string", "minLength": 1, "maxLength": 64 },
                                  "description": "The tools that wait for the person's yes before each call: a tool's name, or its start and a `*` (`*` for every tool). An agent can add to it and not take from it. The coder refuses a server that has any." },
-        }), &["headers", "tools", "optional", "when", "files", "requireApproval"]),
+        }), &["url", "hostedServer", "headers", "tools", "optional", "when", "files", "requireApproval"]),
+        "HostedServerForm": object(json!({
+            "name": { "type": "string", "minLength": 1, "maxLength": 50, "description": "The HostedToolServer of the namespace." },
+            "path": { "type": "string", "pattern": "^/[A-Za-z0-9/._~-]*$", "maxLength": 256, "description": "The path it answers MCP at. Absent: `/mcp`." },
+        }), &["path"]),
         "WhenForm": object(json!({
             "keywords": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 64 },
                           "description": "Any one of these words in the task (ignoring case) loads the server's tools. Each is trimmed and holds no control character." },
@@ -706,6 +712,8 @@ fn schemas() -> Value {
             "image": { "type": ["object", "null"], "required": ["ref"], "additionalProperties": false, "properties": { "ref": { "type": "string", "minLength": 1 } },
                        "description": "The agent image (`spec.image`). Absent: the operator's default." },
             "resources": { "type": ["object", "null"], "description": "Kubernetes `ResourceRequirements` of the agent container: `requests` and `limits` of quantities." },
+            "resourceClass": { "type": ["string", "null"], "description": "The ResourceClass that gives the size and the sandbox (`spec.resourceClassRef.name`). Exclusive with `resources` and `runtimeClassName`." },
+            "runtimeClassName": { "type": ["string", "null"], "maxLength": 253, "description": "The RuntimeClass of the pods. The deployment must allow it. Absent: the deployment's own." },
             "cache": { "type": ["object", "null"], "required": ["existingClaim"], "additionalProperties": false, "properties": { "existingClaim": { "type": "string", "minLength": 1 } },
                        "description": "A `ReadWriteMany` claim the agent mounts as a cache; the operator makes nothing." },
             "volumes": { "type": "array", "maxItems": 16, "items": { "type": "object", "required": ["name", "scope", "mountPath", "source"],
@@ -717,7 +725,7 @@ fn schemas() -> Value {
                                 "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 63 }, "audience": { "type": "string", "minLength": 1, "maxLength": 256 },
                                                 "expirationSeconds": { "type": "integer", "minimum": 600, "maximum": 86400 }, "mountPath": { "type": "string", "pattern": "^/" } } },
                                 "description": "Each name once, and not the name of a volume." },
-        }), &["image", "resources", "cache", "volumes", "terminationGracePeriodSeconds", "audienceTokens"]),
+        }), &["image", "resources", "resourceClass", "runtimeClassName", "cache", "volumes", "terminationGracePeriodSeconds", "audienceTokens"]),
         "SecurityProfileForm": object(json!({
             "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$", "description": "Fixed after the create." },
             "title": { "type": "string", "minLength": 1, "maxLength": 128 },
@@ -769,6 +777,30 @@ fn schemas() -> Value {
             "public": { "type": "boolean", "description": "Reachable beyond the cluster's own network. Refused (`PublicNotAllowed`) unless the provider allows public routes. Absent: false." },
             "tlsSecret": { "type": ["string", "null"], "maxLength": 253, "description": "The name of a TLS Secret of the namespace. Never a value." },
         }), &["public", "tlsSecret", "hostnames"]),
+        "ResourceClassForm": object(json!({
+            "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$", "description": "Fixed after the create." },
+            "resources": { "type": "object", "description": "Kubernetes `ResourceRequirements`: `requests` and `limits` of quantities." },
+            "runtimeClassName": { "type": ["string", "null"], "maxLength": 253, "description": "The RuntimeClass of the pods, such as a gVisor one. The deployment must allow it. Absent: the deployment's own." },
+        }), &["runtimeClassName"]),
+        "SecretEnvForm": object(json!({
+            "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "The variable." },
+            "secret": schema("SecretPick"),
+        }), &[]),
+        "HostedToolServerForm": object(json!({
+            "name": { "type": "string", "pattern": "^[a-z]([a-z0-9-]{0,48}[a-z0-9])?$", "description": "Fixed after the create." },
+            "image": { "type": "string", "maxLength": 512, "pattern": "^[^@\\s]+@sha256:[0-9a-f]{64}$", "description": "The image with its digest. The deployment must allow the repository, or the object is `Accepted=False` (`ImageNotAllowed`)." },
+            "port": { "type": "integer", "minimum": 1024, "maximum": 65535, "description": "The port the server listens on." },
+            "args": { "type": "array", "maxItems": 64, "items": { "type": "string" }, "description": "The arguments of the image's entrypoint." },
+            "env": { "type": "object", "maxProperties": 64, "additionalProperties": { "type": "string" }, "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" }, "description": "Plain variables. Never a secret: `secretEnv` is for those." },
+            "secretEnv": { "type": "array", "maxItems": 32, "items": schema("SecretEnvForm"), "description": "Variables from a Secret key. A name is in one of `env` and `secretEnv`, once." },
+            "resources": { "type": ["object", "null"], "description": "Kubernetes `ResourceRequirements`, with `limits.memory`. Exactly one of `resources` and `resourceClass`." },
+            "resourceClass": { "type": ["string", "null"], "description": "The ResourceClass that gives the size and the sandbox. It must exist and give a memory limit." },
+            "replicas": { "type": "integer", "minimum": 1, "maximum": 5, "description": "How many pods. Two or more only for a server that keeps nothing in memory between calls. Absent: 1." },
+            "egress": { "type": "array", "maxItems": 16, "items": { "type": "object", "additionalProperties": false, "required": ["cidr", "ports"],
+                        "properties": { "cidr": { "type": "string", "maxLength": 18, "description": "An IPv4 range, such as `203.0.113.0/24`. `0.0.0.0/0` is the internet and not the cluster." },
+                                        "ports": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "integer", "minimum": 1, "maximum": 65535 } } } },
+                        "description": "Where the server may connect to. Empty: nowhere." },
+        }), &["args", "env", "secretEnv", "resources", "resourceClass", "replicas", "egress"]),
         "SharedStatus": {
             "description": "What the operator observed of a model or a tool server (§60a, K2). Never a secret, a header value or a URL's credentials.",
             "type": "object",
@@ -778,7 +810,7 @@ fn schemas() -> Value {
                 "observedGeneration": { "type": "integer" },
                 "usedBy": { "type": "array", "items": { "type": "string" }, "description": "At most 64 names, sorted. Emptied for a caller without platform:agents.read." },
                 "usedByMore": { "type": "integer", "minimum": 1, "description": "How many more there are; absent when there are none." },
-                "conditions": { "type": "array", "items": schema("Condition"), "description": "Accepted, InUse and AgentsReady; on a ToolProvider the deployment probes, also Reachable (K3b)." },
+                "conditions": { "type": "array", "items": schema("Condition"), "description": "Accepted, InUse and AgentsReady; on a ToolProvider the deployment probes, also Reachable (K3b). On a HostedToolServer: Accepted and Ready." },
                 "probe": {
                     "description": "The MCP server's tools, on a ToolProvider the deployment probes (K3b, AD-053): at most 64 names, sorted, and a count of the rest. Absent when probing is off or the object was not probed; the reachability is the Reachable condition.",
                     "type": "object",
@@ -806,6 +838,10 @@ fn schemas() -> Value {
         "PolicyList": object(json!({ "policies": array_of(schema("PolicyDetail")) }), &[]),
         "RouteDetail": shared_detail("AgentRouteForm"),
         "RouteList": object(json!({ "routes": array_of(schema("RouteDetail")) }), &[]),
+        "ResourceClassDetail": shared_detail("ResourceClassForm"),
+        "ResourceClassList": object(json!({ "resourceClasses": array_of(schema("ResourceClassDetail")) }), &[]),
+        "HostedToolServerDetail": shared_detail("HostedToolServerForm"),
+        "HostedToolServerList": object(json!({ "hostedToolServers": array_of(schema("HostedToolServerDetail")) }), &[]),
         "OpenApiDocument": {
             "description": "This document.",
             "type": "object",
@@ -1115,6 +1151,49 @@ fn example_shared_detail(form: Value, name: &str, title: &str) -> Value {
     })
 }
 
+fn resource_class_form() -> Value {
+    json!({
+        "name": "medium",
+        "resources": { "requests": { "cpu": "500m", "memory": "1Gi" }, "limits": { "memory": "4Gi" } },
+    })
+}
+
+/// A class has no title, and an environment names it.
+fn example_resource_class_detail() -> Value {
+    json!({
+        "name": "medium", "title": null, "managedBy": "dashboard", "deleting": false,
+        "usedBy": ["AgentEnvironment/coder-pods"], "usedByCount": 1,
+        "status": { "observedGeneration": 1, "usedBy": ["coder"], "conditions": [
+            { "type": "Accepted", "status": "True", "reason": "Valid", "message": "the object is valid", "lastTransitionTime": "2026-11-14T10:00:00Z" } ] },
+        "representation": { "form": resource_class_form() },
+    })
+}
+
+fn hosted_tool_server_form() -> Value {
+    json!({
+        "name": "search",
+        "image": "ghcr.io/example/search-mcp@sha256:c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9",
+        "port": 8080,
+        "env": { "LOG_LEVEL": "info" },
+        "secretEnv": [{ "name": "SEARCH_TOKEN", "secret": { "secret": "agent-tools", "key": "SEARCH_TOKEN" } }],
+        "resourceClass": "medium",
+        "replicas": 1,
+        "egress": [{ "cidr": "0.0.0.0/0", "ports": [443] }],
+    })
+}
+
+/// A hosted server has no title, and a tool server names it.
+fn example_hosted_server_detail() -> Value {
+    json!({
+        "name": "search", "title": null, "managedBy": "dashboard", "deleting": false,
+        "usedBy": ["ToolProvider/search"], "usedByCount": 1,
+        "status": { "observedGeneration": 1, "usedBy": ["chat"], "conditions": [
+            { "type": "Accepted", "status": "True", "reason": "Accepted", "message": "the deployment runs the server", "lastTransitionTime": "2026-11-14T10:00:00Z" },
+            { "type": "Ready", "status": "True", "reason": "Ready", "message": "every pod can serve", "lastTransitionTime": "2026-11-14T10:00:09Z" } ] },
+        "representation": { "form": hosted_tool_server_form() },
+    })
+}
+
 fn example_revision_summary() -> Value {
     json!({
         "name": "chat-r2", "service": "chat", "number": 2, "configRef": "chat",
@@ -1226,6 +1305,130 @@ fn describe(id: RouteId) -> Op {
                 &[],
             )],
             errors: &[400, 401, 403, 503],
+        },
+        RouteId::ListResourceClasses => Op {
+            id: "listResourceClasses",
+            summary: "The resource classes",
+            description: "As `listModels`, not paginated. An environment names one with `resourceClass` (`spec.resourceClassRef`), a hosted tool server too. `usedBy` holds such objects as `<Kind>/<name>`, and the agents whose config names it itself; `status.usedBy` holds every agent that gets the size.",
+            name: false,
+            request: None,
+            ok: vec![ok(
+                200,
+                "The resource classes.",
+                Content::Json(
+                    "ResourceClassList",
+                    json!({ "resourceClasses": [example_resource_class_detail()] }),
+                ),
+                &[],
+            )],
+            errors: READ,
+        },
+        RouteId::GetResourceClass => Op {
+            id: "getResourceClass",
+            summary: "One resource class",
+            description: "As `getModel`.",
+            name: true,
+            request: None,
+            ok: vec![ok(
+                200,
+                "The resource class.",
+                Content::Json("ResourceClassDetail", example_resource_class_detail()),
+                &["ETag"],
+            )],
+            errors: READ_ONE,
+        },
+        RouteId::PutResourceClass => Op {
+            id: "putResourceClass",
+            summary: "Create or replace a resource class",
+            description: "As `putModel`. The form holds no secret. A change that the operator would refuse for an agent that gets the size is a 409 `breaks-agents`.",
+            name: true,
+            request: Some(("ResourceClassForm", resource_class_form())),
+            ok: vec![
+                ok(
+                    201,
+                    "Created.",
+                    Content::Json("ResourceClassDetail", example_resource_class_detail()),
+                    &["ETag", "Location"],
+                ),
+                ok(
+                    200,
+                    "Replaced.",
+                    Content::Json("ResourceClassDetail", example_resource_class_detail()),
+                    &["ETag"],
+                ),
+            ],
+            errors: WRITE,
+        },
+        RouteId::DeleteResourceClass => Op {
+            id: "deleteResourceClass",
+            summary: "Delete a resource class",
+            description: "As `deleteModel`: `If-Match` is required, and a 409 `referenced` while an environment, a hosted tool server or an agent names it.",
+            name: true,
+            request: None,
+            ok: vec![ok(204, "Gone.", Content::Empty, &[])],
+            errors: REMOVE,
+        },
+        RouteId::ListHostedToolServers => Op {
+            id: "listHostedToolServers",
+            summary: "The hosted tool servers",
+            description: "As `listModels`, not paginated. A tool server names one with `hostedServer` (`spec.mcp.serverRef`): `usedBy` holds those, as `ToolProvider/<name>`. `status.conditions` says whether the deployment runs it (`Accepted`) and whether it can serve (`Ready`).",
+            name: false,
+            request: None,
+            ok: vec![ok(
+                200,
+                "The hosted tool servers.",
+                Content::Json(
+                    "HostedToolServerList",
+                    json!({ "hostedToolServers": [example_hosted_server_detail()] }),
+                ),
+                &[],
+            )],
+            errors: READ,
+        },
+        RouteId::GetHostedToolServer => Op {
+            id: "getHostedToolServer",
+            summary: "One hosted tool server",
+            description: "As `getModel`.",
+            name: true,
+            request: None,
+            ok: vec![ok(
+                200,
+                "The hosted tool server.",
+                Content::Json("HostedToolServerDetail", example_hosted_server_detail()),
+                &["ETag"],
+            )],
+            errors: READ_ONE,
+        },
+        RouteId::PutHostedToolServer => Op {
+            id: "putHostedToolServer",
+            summary: "Create or replace a hosted tool server",
+            description: "As `putModel`. The operator runs it only where the deployment turned hosted tool servers on and allows the image: the answer to a write says nothing of that, the `Accepted` condition does.",
+            name: true,
+            request: Some(("HostedToolServerForm", hosted_tool_server_form())),
+            ok: vec![
+                ok(
+                    201,
+                    "Created.",
+                    Content::Json("HostedToolServerDetail", example_hosted_server_detail()),
+                    &["ETag", "Location"],
+                ),
+                ok(
+                    200,
+                    "Replaced.",
+                    Content::Json("HostedToolServerDetail", example_hosted_server_detail()),
+                    &["ETag"],
+                ),
+            ],
+            errors: WRITE,
+        },
+        RouteId::DeleteHostedToolServer => Op {
+            id: "deleteHostedToolServer",
+            summary: "Delete a hosted tool server",
+            description: "As `deleteModel`: `If-Match` is required, and a 409 `referenced` while a tool server names it. The operator then stops its pods.",
+            name: true,
+            request: None,
+            ok: vec![ok(204, "Gone.", Content::Empty, &[])],
+            errors: REMOVE,
         },
         RouteId::SecretKeys => Op {
             id: "listSecretKeys",
@@ -2148,6 +2351,8 @@ pub fn document() -> Value {
             { "name": "tool-universes", "description": "Shared, composable tool sets that agent configs name." },
             { "name": "policies", "description": "Shared access policies (an audience) that agent services name." },
             { "name": "routes", "description": "The hostnames of one agent. A route names the agent; no agent names a route." },
+            { "name": "resource-classes", "description": "Shared sizes and sandboxes that environments and hosted tool servers name." },
+            { "name": "hosted-tool-servers", "description": "Tool servers the operator runs. A tool server names one; no agent does." },
             { "name": "platform", "description": "The caller, the capabilities, the secret keys a form may name, and this document." },
         ],
         "paths": paths,
