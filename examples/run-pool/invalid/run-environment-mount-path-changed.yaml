@@ -1,0 +1,18 @@
+# The files of a parked run name the old path.
+# expect: storage.mountPath cannot change
+# old: ../old/run-environment-mount-path-changed.yaml
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+    mountPath: /elsewhere
+  requesters:
+    - serviceAccount: aap-coder

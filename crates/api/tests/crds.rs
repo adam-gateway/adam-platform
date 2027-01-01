@@ -4,7 +4,8 @@
 
 use aap_api::{
     AccessPolicy, AgentConfig, AgentEnvironment, AgentRevision, AgentRoute, AgentService, GROUP,
-    ModelEndpoint, SecurityProfile, ToolProvider, ToolUniverse, VERSION, crds,
+    ModelEndpoint, RunEnvironment, RunLease, SecurityProfile, ToolProvider, ToolUniverse, VERSION,
+    crds,
 };
 use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomResourceDefinition;
 use kube::core::CustomResourceExt;
@@ -65,7 +66,9 @@ fn every_kind_is_namespaced_v1alpha1_of_the_platform_group() {
             "accesspolicies.agents.vymalo.com",
             "securityprofiles.agents.vymalo.com",
             "agentenvironments.agents.vymalo.com",
-            "agentrevisions.agents.vymalo.com"
+            "agentrevisions.agents.vymalo.com",
+            "runenvironments.agents.vymalo.com",
+            "runleases.agents.vymalo.com"
         ]
     );
     for crd in &all {
@@ -94,6 +97,8 @@ fn every_kind_is_namespaced_v1alpha1_of_the_platform_group() {
         AgentEnvironment::crd().spec.names.plural,
         "agentenvironments"
     );
+    assert_eq!(RunEnvironment::crd().spec.names.plural, "runenvironments");
+    assert_eq!(RunLease::crd().spec.names.plural, "runleases");
 }
 
 /// The rules §59a, "Validation", lists for the CRD. `(rule, message)`.
@@ -418,6 +423,39 @@ const SPEC_RULES: &[(&str, &str)] = &[
     (
         "self.metadata.name.startsWith(self.spec.serviceRef.name + '-r') && self.metadata.name.substring(self.spec.serviceRef.name.size() + 2) == string(self.spec.number)",
         "an AgentRevision is named <serviceRef.name>-r<number>",
+    ),
+    // AD-034 to AD-036: a pool of run pods, and a lease on one of them
+    (
+        "self.size() > 0",
+        "requesters names at least one ServiceAccount: nobody else may lease",
+    ),
+    (
+        "self.minWarm <= self.maxPods",
+        "pool.minWarm is at most pool.maxPods",
+    ),
+    (
+        "self.renewSeconds * 2 <= self.ttlSeconds",
+        "lease.ttlSeconds is at least twice lease.renewSeconds",
+    ),
+    (
+        "self.maxDurationSeconds >= self.ttlSeconds",
+        "lease.maxDurationSeconds is at least lease.ttlSeconds",
+    ),
+    (
+        "self.startsWith('/')",
+        "storage.mountPath is an absolute path: it starts with `/`",
+    ),
+    ("self == oldSelf", "storage.mountPath cannot change"),
+    (
+        "self.matches('^[1-9][0-9]*(Mi|Gi|Ti)$')",
+        "storage.podVolume.size is a whole number of Mi, Gi or Ti, such as 20Gi",
+    ),
+    ("self == oldSelf", "a RunLease keeps its environmentRef"),
+    ("self == oldSelf", "a RunLease keeps its runId"),
+    ("self == oldSelf", "a RunLease keeps its owner"),
+    (
+        "oldSelf.all(r, self.exists(x, x == r))",
+        "a RunLease's repos may only grow",
     ),
 ];
 
@@ -820,4 +858,36 @@ fn an_agent_revision_is_immutable_and_its_name_rule_is_at_the_root() {
         status.is_some(),
         "the Reproducible condition has a subresource"
     );
+}
+
+#[test]
+fn a_run_pool_defaults_to_the_closed_modes_and_keeps_nothing_warm() {
+    let spec: aap_api::RunEnvironmentSpec = serde_json::from_value(serde_json::json!({
+        "sizeClass": "small",
+        "pool": { "maxPods": 2 },
+        "storage": { "podVolume": { "size": "20Gi" } },
+        "requesters": [{ "serviceAccount": "coder" }]
+    }))
+    .unwrap();
+    // No pod is kept ready unless somebody asks for it, and no pod is root.
+    assert_eq!(spec.pool.min_warm, 0);
+    assert_eq!(spec.pool.idle_ttl_seconds, 900);
+    assert_eq!(spec.security_context.run_as_user, 10_001);
+    assert!(spec.isolation.user_namespace);
+    assert_eq!(spec.storage.mount_path, "/work");
+    // The defaults of the lease obey the rules of the lease.
+    assert!(spec.lease.renew_seconds * 2 <= spec.lease.ttl_seconds);
+    assert!(spec.lease.max_duration_seconds >= spec.lease.ttl_seconds);
+
+    let schema = schema_of(&RunEnvironment::crd());
+    for (path, served) in [
+        (["spec", "isolation", "mode"], "PodPerLease"),
+        (["spec", "containers", "mode"], "None"),
+        (["spec", "storage", "mode"], "PodVolume"),
+    ] {
+        assert_eq!(
+            property(&schema, &path)["enum"],
+            serde_json::json!([served])
+        );
+    }
 }

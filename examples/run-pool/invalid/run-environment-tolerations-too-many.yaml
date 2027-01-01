@@ -1,0 +1,52 @@
+# 17 tolerations.
+# expect: Too many: 17: must have at most 16 items
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: aap-coder
+  scheduling:
+    tolerations:
+      - key: taint-0
+        operator: Exists
+      - key: taint-1
+        operator: Exists
+      - key: taint-2
+        operator: Exists
+      - key: taint-3
+        operator: Exists
+      - key: taint-4
+        operator: Exists
+      - key: taint-5
+        operator: Exists
+      - key: taint-6
+        operator: Exists
+      - key: taint-7
+        operator: Exists
+      - key: taint-8
+        operator: Exists
+      - key: taint-9
+        operator: Exists
+      - key: taint-10
+        operator: Exists
+      - key: taint-11
+        operator: Exists
+      - key: taint-12
+        operator: Exists
+      - key: taint-13
+        operator: Exists
+      - key: taint-14
+        operator: Exists
+      - key: taint-15
+        operator: Exists
+      - key: taint-16
+        operator: Exists

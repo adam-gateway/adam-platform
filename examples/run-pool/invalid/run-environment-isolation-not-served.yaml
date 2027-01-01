@@ -1,0 +1,18 @@
+# Several leases in one pod are not served (AD-037).
+# expect: spec.isolation.mode: Unsupported value: "UidPerLease": supported values: "PodPerLease"
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: aap-coder
+  isolation:
+    mode: UidPerLease

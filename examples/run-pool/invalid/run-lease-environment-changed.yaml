@@ -1,0 +1,23 @@
+# A lease cannot move to another pool.
+# expect: a RunLease keeps its environmentRef
+# old: ../old/run-lease-environment-changed.yaml
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunLease
+metadata:
+  name: run-1
+  namespace: another-agentic-system
+spec:
+  environmentRef:
+    name: other
+  runId: run-1
+  owner:
+    kind: User
+    id: person-1
+  repos:
+    - host: github.com
+      owner: example
+      name: app
+      access: Write
+  holder:
+    name: coder-0
+    uid: 7d1c6a52-3f0e-4b57-9f0b-0a6d3f3a8f10

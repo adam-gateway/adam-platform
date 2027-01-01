@@ -1,0 +1,16 @@
+# A size with no unit.
+# expect: storage.podVolume.size is a whole number of Mi, Gi or Ti, such as 20Gi
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: '20'
+  requesters:
+    - serviceAccount: aap-coder

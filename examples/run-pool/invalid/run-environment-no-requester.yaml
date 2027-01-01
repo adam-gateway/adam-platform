@@ -1,0 +1,15 @@
+# A pool that nobody may use.
+# expect: requesters names at least one ServiceAccount: nobody else may lease
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters: []

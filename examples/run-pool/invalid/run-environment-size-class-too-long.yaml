@@ -1,0 +1,16 @@
+# A size class of 64 characters.
+# expect: Too long: may not be more than 63 bytes
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: aap-coder

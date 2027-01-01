@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use aap_api::{
     AccessPolicy, AgentConfig, AgentEnvironment, AgentRevision, AgentRoute, AgentService,
-    ModelEndpoint, SecurityProfile, ToolProvider, ToolUniverse, crds,
+    ModelEndpoint, RunEnvironment, RunLease, SecurityProfile, ToolProvider, ToolUniverse, crds,
 };
 use kube::core::cel::Validator;
 use serde::Deserialize;
@@ -24,16 +24,22 @@ fn examples_dir() -> PathBuf {
 }
 
 /// The directories of valid examples: the ones a person writes, and the one the operator writes (`AgentRevision`, which
-/// `aapctl` does not read, so its examples are kept apart from `examples/invalid`, which `aapctl validate` must refuse in full).
-fn valid_dirs() -> [PathBuf; 2] {
-    [examples_dir(), examples_dir().join("operator-written")]
+/// `aapctl` does not read, so its examples are kept apart from `examples/invalid`, which `aapctl validate` must refuse in full),
+/// and the two kinds of a pool of run pods, which `aapctl` does not read either.
+fn valid_dirs() -> [PathBuf; 3] {
+    [
+        examples_dir(),
+        examples_dir().join("operator-written"),
+        examples_dir().join("run-pool"),
+    ]
 }
 
-/// The directories of invalid examples, the same two.
-fn invalid_dirs() -> [PathBuf; 2] {
+/// The directories of invalid examples, the same three.
+fn invalid_dirs() -> [PathBuf; 3] {
     [
         examples_dir().join("invalid"),
         examples_dir().join("operator-written/invalid"),
+        examples_dir().join("run-pool/invalid"),
     ]
 }
 
@@ -103,6 +109,15 @@ fn through_the_types(doc: &Value) -> Value {
         Some("AgentRevision") => {
             let typed: AgentRevision =
                 serde_json::from_value(doc.clone()).expect("an AgentRevision");
+            serde_json::to_value(&typed).expect("serialises")
+        }
+        Some("RunEnvironment") => {
+            let typed: RunEnvironment =
+                serde_json::from_value(doc.clone()).expect("a RunEnvironment");
+            serde_json::to_value(&typed).expect("serialises")
+        }
+        Some("RunLease") => {
+            let typed: RunLease = serde_json::from_value(doc.clone()).expect("a RunLease");
             serde_json::to_value(&typed).expect("serialises")
         }
         other => panic!("unexpected kind {other:?}"),
@@ -1067,6 +1082,115 @@ const BOUND_EXAMPLES: &[(&str, &str, &str, &str)] = &[
         "metadata.name",
         "maxLength",
         "revision-name-too-long",
+    ),
+    // the pool of run pods (AD-034 to AD-036)
+    (
+        "RunEnvironment",
+        "spec.sizeClass",
+        "maxLength",
+        "run-environment-size-class-too-long",
+    ),
+    (
+        "RunEnvironment",
+        "spec.serviceAccountName",
+        "maxLength",
+        "run-environment-service-account-too-long",
+    ),
+    (
+        "RunEnvironment",
+        "spec.storage.mountPath",
+        "maxLength",
+        "run-environment-mount-path-too-long",
+    ),
+    (
+        "RunEnvironment",
+        "spec.storage.podVolume.size",
+        "maxLength",
+        "run-environment-volume-size-too-long",
+    ),
+    (
+        "RunEnvironment",
+        "spec.storage.podVolume.storageClassName",
+        "maxLength",
+        "run-environment-storage-class-too-long",
+    ),
+    (
+        "RunEnvironment",
+        "spec.scheduling.nodeSelector",
+        "maxProperties",
+        "run-environment-node-selector-too-many",
+    ),
+    (
+        "RunEnvironment",
+        "spec.scheduling.tolerations",
+        "maxItems",
+        "run-environment-tolerations-too-many",
+    ),
+    (
+        "RunEnvironment",
+        "spec.requesters",
+        "maxItems",
+        "run-environment-requesters-too-many",
+    ),
+    (
+        "RunEnvironment",
+        "spec.requesters[].serviceAccount",
+        "maxLength",
+        "run-environment-requester-too-long",
+    ),
+    (
+        "RunLease",
+        "spec.environmentRef.name",
+        "maxLength",
+        "run-lease-environment-name-too-long",
+    ),
+    (
+        "RunLease",
+        "spec.runId",
+        "maxLength",
+        "run-lease-run-id-too-long",
+    ),
+    (
+        "RunLease",
+        "spec.owner.id",
+        "maxLength",
+        "run-lease-owner-id-too-long",
+    ),
+    (
+        "RunLease",
+        "spec.repos",
+        "maxItems",
+        "run-lease-repos-too-many",
+    ),
+    (
+        "RunLease",
+        "spec.repos[].host",
+        "maxLength",
+        "run-lease-repo-host-too-long",
+    ),
+    (
+        "RunLease",
+        "spec.repos[].owner",
+        "maxLength",
+        "run-lease-repo-owner-too-long",
+    ),
+    (
+        "RunLease",
+        "spec.repos[].name",
+        "maxLength",
+        "run-lease-repo-name-too-long",
+    ),
+    (
+        "RunLease",
+        "spec.holder.name",
+        "maxLength",
+        "run-lease-holder-name-too-long",
+    ),
+    (
+        "RunLease",
+        "spec.holder.uid",
+        "maxLength",
+        "run-lease-holder-uid-too-long",
     ),
 ];
 

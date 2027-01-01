@@ -1,0 +1,23 @@
+# One run's claim on a pod of the pool `workspaces` (§59b). The agent that runs the work writes it, and a person never does.
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunLease
+metadata:
+  name: run-1
+  namespace: another-agentic-system
+spec:
+  environmentRef:
+    name: workspaces
+  runId: run-1
+  # The pod it gets serves this owner only, until the pod is deleted.
+  owner:
+    kind: User
+    id: person-1
+  repos:
+    - host: github.com
+      owner: example
+      name: app
+      access: Write
+  holder:
+    name: coder-0
+    uid: 7d1c6a52-3f0e-4b57-9f0b-0a6d3f3a8f10
+  renewedAt: "2027-01-01T09:00:00Z"

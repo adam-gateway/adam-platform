@@ -1,0 +1,32 @@
+# 17 requesters.
+# expect: Too many: 17: must have at most 16 items
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: agent-0
+    - serviceAccount: agent-1
+    - serviceAccount: agent-2
+    - serviceAccount: agent-3
+    - serviceAccount: agent-4
+    - serviceAccount: agent-5
+    - serviceAccount: agent-6
+    - serviceAccount: agent-7
+    - serviceAccount: agent-8
+    - serviceAccount: agent-9
+    - serviceAccount: agent-10
+    - serviceAccount: agent-11
+    - serviceAccount: agent-12
+    - serviceAccount: agent-13
+    - serviceAccount: agent-14
+    - serviceAccount: agent-15
+    - serviceAccount: agent-16
