@@ -8,6 +8,10 @@ delete. **No operator calls it yet.** The two kinds it reads are
 It is pure. The caller reads the leases first and the pods second, and calls `plan(policy, pods, leases, now)`. It applies
 the actions in order. It plans again at the next event, or at `look_again_at`.
 
+`aap_domain::pool_spec` says what the pods are made from. It takes the size, the image and the nodes from the deployment's
+run pod settings, and refuses what the deployment does not offer. Its digest changes when a pod would be made differently,
+and not when the pool's size or its lease rules change.
+
 ## One pass
 
 ```mermaid

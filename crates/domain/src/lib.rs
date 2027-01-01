@@ -19,6 +19,7 @@ mod release;
 mod resolve;
 mod run_pods;
 pub mod run_pool;
+mod run_pool_spec;
 mod security_profile;
 mod snapshot;
 mod syntax;
@@ -40,6 +41,7 @@ pub use run_pods::{
     RepositoryImageSettings, RunImage, RunPodClass, RunPodNetworkSettings, RunPodQuotaSettings,
     RunPodSettings, SizeWeight,
 };
+pub use run_pool_spec::pool_spec;
 pub use security_profile::{ResolvedSecurity, SecurityIssue, check_images, resolve_security};
 pub use snapshot::{Reproduced, reproduces, resolve_revision};
 pub use syntax::{approval_list_issues, is_dns_subdomain, quantity_nanos};

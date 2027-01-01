@@ -23,6 +23,7 @@ mod leader;
 mod objects;
 mod revision_activity;
 mod route;
+mod run_pod;
 mod runtime;
 mod spec;
 mod store;
@@ -68,6 +69,10 @@ pub use revision_activity::{Drain, NoRevisionActivity, RevisionActivity, Revisio
 pub use route::{
     MAX_HOSTNAME_CHARS, MAX_HOSTNAMES, NoRouteProvider, RouteError, RouteId, RouteProvider,
     RouteRefusal, RouteSpec, RouteState,
+};
+pub use run_pod::{
+    MAX_POOL_NAME, RunPod, RunPodError, RunPodLease, RunPodOwner, RunPodPhase, RunPodProvider,
+    RunPodRef, RunPodTemplate, RunPoolId, RunPoolSpec,
 };
 pub use runtime::{
     Capabilities, DeleteOutcome, Endpoint, Issue, IssueReason, Phase, RetainedVolumes,

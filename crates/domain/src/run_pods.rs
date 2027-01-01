@@ -1040,7 +1040,7 @@ impl RunPodSettings {
     /// go anywhere), or made the one term when there is none. A `null` where a map or a list belongs is absent, as the API server reads
     /// it; a value of another type, which cannot be pinned, is an error naming the path, and `validate` asks the same function so the
     /// operator refuses to start rather than drop the pin.
-    fn node_affinity_for_template(&self) -> Result<Option<Value>, String> {
+    pub(crate) fn node_affinity_for_template(&self) -> Result<Option<Value>, String> {
         let written = self.node_affinity_value().cloned();
         if self.node_type.is_empty() {
             return Ok(written);

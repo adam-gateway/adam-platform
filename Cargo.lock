@@ -462,6 +462,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "aap-runpool-kubernetes"
+version = "0.32.0"
+dependencies = [
+ "aap-api",
+ "aap-ports",
+ "aap-runtime-kubernetes",
+ "futures",
+ "http",
+ "k8s-openapi",
+ "kube",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+]
+
+[[package]]
 name = "aap-runtime-kubernetes"
 version = "0.32.0"
 dependencies = [

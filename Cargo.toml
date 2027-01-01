@@ -27,6 +27,7 @@ members = [
     "crates/activator",
     "crates/activator-kubernetes",
     "crates/route-ingress",
+    "crates/runpool-kubernetes",
     "crates/usage",
     "crates/usage-otlp",
     "crates/usage-broker",
