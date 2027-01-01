@@ -1488,7 +1488,7 @@ impl<'a> Cx<'a> {
                 ));
                 e.extend(github_app_env(g.app));
                 e.push(lit(env::GITHUB_ACCESS, g.access.as_str()));
-                e.push(lit(env::GITHUB_ONLY_FOR, g.account));
+                e.push(lit(env::GITHUB_ONLY_FOR, g.only_for));
             }
             if let Some(c) = self.coder {
                 if !c.allowed_repo_hosts.is_empty() {

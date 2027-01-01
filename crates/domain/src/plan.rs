@@ -136,8 +136,8 @@ pub struct FolderGithub<'a> {
     pub app: &'a aap_api::GithubApp,
     /// What the config lets the agent do.
     pub access: aap_api::GithubAccess,
-    /// The person: the `spec.account` of the service.
-    pub account: &'a str,
+    /// Whose messages may use it, as the agent reads it: the person (`spec.account` of the service), or `*`.
+    pub only_for: &'a str,
 }
 
 /// The GitHub this agent folder gets (`harness.adam.github`), or `None`: the config asks for none, the service has no
@@ -160,7 +160,10 @@ pub fn folder_github<'a>(
     (installed && !account.is_empty()).then_some(FolderGithub {
         app,
         access: asked.access,
-        account,
+        only_for: match asked.callers {
+            Some(aap_api::GithubCallers::Everyone) => "*",
+            Some(aap_api::GithubCallers::Person) | None => account,
+        },
     })
 }
 

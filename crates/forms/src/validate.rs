@@ -375,6 +375,12 @@ fn check_agent(
             }
         }
         AgentKindForm::Folder(f) => {
+            if f.github_callers.is_some() && f.github_access.is_none() {
+                e.add(
+                    "agent.githubCallers",
+                    "says whose messages use the agent's GitHub: set githubAccess too",
+                );
+            }
             for path in f.files.keys() {
                 if path == "mcp.json" || path.ends_with("/mcp.json") {
                     e.add(
@@ -1157,6 +1163,7 @@ fn probe(
             files: [("instructions.md".to_owned(), "probe\n".to_owned())].into(),
             max_access_tier: None,
             github_access: None,
+            github_callers: None,
         }),
     };
     let r = to_resources(&form, &probe_deployment(), namespace);
@@ -1517,6 +1524,7 @@ impl Defaults {
                 files: [("instructions.md".to_owned(), "sample\n".to_owned())].into(),
                 max_access_tier: None,
                 github_access: None,
+                github_callers: None,
             })),
         ];
         // An A2A image (K11b): its own image, no model, and the two ways to give it a variable.

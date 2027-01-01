@@ -666,7 +666,7 @@ spec:
                         description: |-
                           The GitHub of the agent's person, for an agent that is a **folder** (adam-rs#1143): the operator finds the App that the
                           person in `spec.account` of the `AgentService` made for this agent, else the one they made for all their agents, mounts
-                          its key and runs the GitHub MCP server beside the agent. Only that person's own messages may use it. With no App or no
+                          its key and runs the GitHub MCP server beside the agent. Only that person's own messages may use it, unless `callers` says everyone. With no App or no
                           account the agent runs without it. It names nobody, so a config cannot name someone else's App. Unset: no GitHub.
                           The coder has its own, `coder.github`.
                         nullable: true
@@ -677,6 +677,13 @@ spec:
                             - read
                             - ask
                             - write
+                            type: string
+                          callers:
+                            description: Whose messages may use the GitHub App of an agent folder.
+                            enum:
+                            - person
+                            - everyone
+                            nullable: true
                             type: string
                         required:
                         - access

@@ -374,6 +374,10 @@ pub struct FolderSettings {
     /// `write`. It names nobody and no key, so it needs no `platform:secrets.pick`. Absent: no GitHub, and absent on the wire.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub github_access: Option<aap_api::GithubAccess>,
+    /// Whose messages may use it (`harness.adam.github.callers`): `person` or `everyone`. Only with `githubAccess`. Absent: the
+    /// person's alone, and absent on the wire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub github_callers: Option<aap_api::GithubCallers>,
 }
 
 /// What an image that serves A2A itself has of its own (§60a, *A2A image*; AD-054, K11b): the image, where

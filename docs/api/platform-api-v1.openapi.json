@@ -2386,11 +2386,19 @@
             "type": "object"
           },
           "githubAccess": {
-            "description": "What the agent may do with the GitHub App its person (`account`) connected (GITHUB_ACCESS): read; also change issues, pull requests and files, each after a yes; the same with no question. Only that person's messages use it, and with no App the agent runs without GitHub. Absent: no GitHub.",
+            "description": "What the agent may do with the GitHub App its person (`account`) connected (GITHUB_ACCESS): read; also change issues, pull requests and files, each after a yes; the same with no question. Only that person's messages use it unless `githubCallers` says everyone, and with no App the agent runs without GitHub. Absent: no GitHub.",
             "enum": [
               "read",
               "ask",
               "write"
+            ],
+            "type": "string"
+          },
+          "githubCallers": {
+            "description": "Whose messages may use that GitHub App (GITHUB_ONLY_FOR): the person's, or those of everybody the agent answers. Only with `githubAccess` (422). Absent: person.",
+            "enum": [
+              "person",
+              "everyone"
             ],
             "type": "string"
           },

@@ -93,6 +93,21 @@ fn a_folder_uses_the_app_of_its_person_and_nobody_elses_messages_do() {
 }
 
 #[test]
+fn a_shared_folder_takes_the_messages_of_every_caller_only_when_its_config_says_so() {
+    for (callers, only_for) in [(json!("person"), "account-1"), (json!("everyone"), "*")] {
+        let r = must_resolve_with(
+            "chat",
+            &externals().with_github_app(app(&["alice"])),
+            |s, c| {
+                folder("write")(s, c);
+                set(c, &format!("{GITHUB}/callers"), callers);
+            },
+        );
+        assert_eq!(variable(&r, "GITHUB_ONLY_FOR").as_deref(), Some(only_for));
+    }
+}
+
+#[test]
 fn the_server_beside_a_folder_holds_no_key_and_changes_nothing_when_the_agent_only_reads() {
     for (access, read_only) in [("read", true), ("ask", false), ("write", false)] {
         let r = must_resolve_with(
