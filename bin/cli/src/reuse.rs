@@ -1,4 +1,4 @@
-//! Judging the reusable kinds and the route on their own: `AgentEnvironment`, `ResourceClass`, `SecurityProfile`, `ToolUniverse`, `AccessPolicy`
+//! Judging the reusable kinds and the route on their own: `AgentEnvironment`, `ResourceClass`, `HostedToolServer`, `SecurityProfile`, `ToolUniverse`, `AccessPolicy`
 //! and `AgentRoute`.
 //!
 //! The CRDs say most of these rules as schema bounds and CEL, which only an API server reads. Here they are said again, in
@@ -8,8 +8,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use aap_api::{
-    AccessPolicy, AgentEnvironment, AgentRoute, MAX_ENVIRONMENT_TOKENS, MAX_ENVIRONMENT_VOLUMES,
-    MAX_EXTENDS, MAX_UNIVERSE_SERVERS, ResourceClass, SecurityProfile, ToolProvider, ToolUniverse,
+    AccessPolicy, AgentEnvironment, AgentRoute, HostedToolServer, MAX_ENVIRONMENT_TOKENS,
+    MAX_ENVIRONMENT_VOLUMES, MAX_EXTENDS, MAX_UNIVERSE_SERVERS, ResourceClass, SecurityProfile,
+    ToolProvider, ToolUniverse,
 };
 use aap_domain::{ConfigIssue, SecurityIssue, UniverseIssue};
 
@@ -78,6 +79,18 @@ pub fn check(objects: &[Object], allow_missing: bool, out: &mut Outcome) {
                 if let Err(issues) = aap_domain::validate_resource_class(&class) {
                     out.issues
                         .extend(issues.iter().map(|i| line(object, text_of(i))));
+                }
+            }
+            "HostedToolServer" => {
+                let Some(server) = typed::<HostedToolServer>(object, &mut out.issues) else {
+                    continue;
+                };
+                if let Err(issues) = aap_domain::validate_tool_server(&server) {
+                    out.issues.extend(
+                        issues
+                            .iter()
+                            .map(|i| line(object, format!("{}: {}", i.field, i.message))),
+                    );
                 }
             }
             "SecurityProfile" => {

@@ -1,0 +1,13 @@
+# Refused: the path does not start with `/`.
+# expect: serverRef.path starts with `/` and holds letters, digits and / . _ ~ - only
+apiVersion: agents.vymalo.com/v1alpha1
+kind: ToolProvider
+metadata:
+  name: invalid-tool-provider-server-path-relative
+  namespace: another-agentic-system
+spec:
+  title: Search
+  mcp:
+    serverRef:
+      name: search
+      path: mcp

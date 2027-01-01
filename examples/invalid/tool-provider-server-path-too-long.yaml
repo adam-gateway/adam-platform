@@ -1,0 +1,13 @@
+# Refused: the path has 257 characters; at most 256 (a bound of the schema, not a CEL rule).
+# expect: Too long: may not be more than 256 bytes
+apiVersion: agents.vymalo.com/v1alpha1
+kind: ToolProvider
+metadata:
+  name: invalid-tool-provider-server-path-too-long
+  namespace: another-agentic-system
+spec:
+  title: Search
+  mcp:
+    serverRef:
+      name: search
+      path: /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

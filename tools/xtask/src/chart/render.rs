@@ -34,6 +34,7 @@ mod run_pods_values;
 mod run_pool;
 mod shared_postgres;
 mod shared_postgres_values;
+mod tool_servers;
 mod workload;
 mod workload_values;
 
@@ -120,6 +121,7 @@ pub fn run(update: bool) -> Result<()> {
     cpu_guard::run(&helm, &mut report)?;
     own_pods::run(&helm, &mut report)?;
     run_pool::run(&helm, &mut report)?;
+    tool_servers::run(&helm, &mut report)?;
     release::run(&helm, &mut report)?;
     e2e::run(&helm, &mut report)?;
     e2e_run_pods::run(&helm, &mut report)?;

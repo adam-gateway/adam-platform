@@ -1,0 +1,32 @@
+[package]
+name = "aap-toolserver-kubernetes"
+description = "The Kubernetes `ToolServerProvider` (§32): the Deployment, Service, account and network policy of a HostedToolServer"
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+aap-api.workspace = true
+aap-ports.workspace = true
+# The field manager and the `managed-by` label: one place names them.
+aap-runtime-kubernetes.workspace = true
+futures.workspace = true
+k8s-openapi.workspace = true
+kube = { workspace = true, features = ["client", "rustls-tls", "aws-lc-rs"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+aap-ports = { workspace = true, features = ["testkit"] }
+# The fake API server of tests/support: a tower service in place of the HTTP client.
+http.workspace = true
+tokio.workspace = true
+tower = { workspace = true, features = ["util"] }
+
+[lints]
+workspace = true

@@ -119,6 +119,16 @@ data:
     runPool:
       enabled: true
     {{- end }}
+    {{- if include "aap.toolServers" . }}
+    # The HostedToolServers: which images they may run, and the pods that answer names for them.
+    toolServers:
+      enabled: true
+      allowedImages:
+        {{- toYaml .Values.toolServers.allowedImages | nindent 8 }}
+      dnsNamespace: {{ .Values.toolServers.dnsNamespace | quote }}
+      dnsPodLabels:
+        {{- toYaml .Values.toolServers.dnsPodLabels | nindent 8 }}
+    {{- end }}
     {{- if .Values.toolProbe.to }}
     toolProbe:
       enabled: true

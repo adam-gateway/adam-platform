@@ -84,6 +84,10 @@ pub struct Config {
     /// The pools of ready run pods (`RunEnvironment`, `RunLease`): off by default.
     #[serde(default)]
     pub run_pool: RunPoolSection,
+
+    /// Whether this operator runs `HostedToolServer`s, and which images they may use. Absent: none runs.
+    #[serde(default)]
+    pub tool_servers: ToolServersSection,
     /// The `Lease` of a leader election (K7a).
     #[serde(default)]
     pub leader_election: LeaderElectionSection,
@@ -386,6 +390,26 @@ pub struct RunPoolSection {
     /// Run the controller of the pools. Needs `runPods`: the size classes, the images and the quota are that section's.
     #[serde(default)]
     pub enabled: bool,
+}
+
+/// `toolServers`: what this deployment allows of the `HostedToolServer`s it runs. Their sandbox is that of the agents:
+/// `defaults.agentRuntimeClass`, or one of `defaults.allowedRuntimeClasses` when the size names it.
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ToolServersSection {
+    /// Run the controller of the kind.
+    #[serde(default)]
+    pub enabled: bool,
+    /// The repositories an image may come from (`registry.example.com/tools/search`), with no tag and no digest. Empty: every server is
+    /// refused.
+    #[serde(default)]
+    pub allowed_images: Vec<String>,
+    /// The namespace of the pods that answer names. Default `kube-system`.
+    #[serde(default)]
+    pub dns_namespace: Option<String>,
+    /// The labels of those pods. Default `k8s-app: kube-dns`.
+    #[serde(default)]
+    pub dns_pod_labels: Option<std::collections::BTreeMap<String, String>>,
 }
 
 /// `routes` (AD-090): how an `AgentRoute` is made real. A route names one provider of this file by its key (`providerRef.name`);
@@ -952,6 +976,8 @@ pub struct Settings {
     pub routes: std::collections::BTreeMap<String, RouteProviderSetting>,
     /// Whether the controller of the run pools runs (`runPool.enabled`).
     pub run_pool: bool,
+    /// What the tool servers may be. `None`: the operator runs none.
+    pub tool_servers: Option<aap_domain::ToolServerSettings>,
     /// The pod-minute meter, when `metering.enabled` is set.
     pub metering: Option<Metering>,
     /// The shared PostgreSQL cluster, when the file names one.
@@ -1293,6 +1319,11 @@ impl Config {
             );
         }
 
+        let tool_servers = Self::tool_server_settings(
+            self.tool_servers,
+            agent_runtime_class.clone(),
+            &allowed_runtime_classes,
+        )?;
         let routes = Self::route_settings(self.routes)?;
         if !(1..=500).contains(&self.revisions.keep) {
             bail!(
@@ -1413,6 +1444,7 @@ impl Config {
             metering,
             routes,
             run_pool: self.run_pool.enabled,
+            tool_servers,
             shared_postgres,
             activator,
             log_filter: self.log.filter,
@@ -1420,6 +1452,30 @@ impl Config {
             signing,
             telemetry: self.telemetry.otlp,
         })
+    }
+
+    /// `toolServers`, checked also when it is off: a list that is wrong is found before the day it is turned on.
+    fn tool_server_settings(
+        section: ToolServersSection,
+        runtime_class: Option<String>,
+        allowed_runtime_classes: &[String],
+    ) -> anyhow::Result<Option<aap_domain::ToolServerSettings>> {
+        let mut settings = aap_domain::ToolServerSettings::allowing(
+            section.allowed_images.iter().map(|i| i.trim()),
+        );
+        if let Some(namespace) = section.dns_namespace {
+            settings.dns_namespace = namespace;
+        }
+        if let Some(labels) = section.dns_pod_labels {
+            settings.dns_pod_labels = labels;
+        }
+        settings.runtime_class = runtime_class;
+        settings.allowed_runtime_classes = allowed_runtime_classes.iter().cloned().collect();
+        let problems = settings.problems();
+        if !problems.is_empty() {
+            bail!("toolServers.{}", problems.join("; toolServers."));
+        }
+        Ok(section.enabled.then_some(settings))
     }
 
     /// `routes.providers`: a name each, the `ingress` entries checked by the provider's own rules (AD-090).
@@ -2765,6 +2821,35 @@ mod tests {
             run_pods["networkPolicy"]["enabled"] = serde_json::json!(false);
         }));
         assert!(error.contains("enabled"), "{error}");
+    }
+
+    #[test]
+    fn the_tool_servers_are_off_until_said_and_allow_what_is_listed() {
+        let with = |section: serde_json::Value| {
+            serde_json::json!({ "version": 1, "toolServers": section }).to_string()
+        };
+        assert!(settings(&minimal()).tool_servers.is_none());
+        let image = "registry.example.test/tools/search";
+        let off = settings(&with(serde_json::json!({ "allowedImages": [image] })));
+        assert!(off.tool_servers.is_none());
+        let on = settings(&with(serde_json::json!({
+            "enabled": true, "allowedImages": [image], "dnsNamespace": "names",
+            "dnsPodLabels": { "app": "dns" },
+        })))
+        .tool_servers
+        .unwrap();
+        assert!(on.allowed_images.contains(image));
+        assert_eq!(on.dns_namespace, "names");
+        assert_eq!(on.dns_pod_labels["app"], "dns");
+        for bad in [
+            "registry.example.test/tools/search:1",
+            "registry.example.test/*",
+            "search",
+            "",
+        ] {
+            let why = refused(&with(serde_json::json!({ "allowedImages": [bad] })));
+            assert!(why.contains("toolServers.allowedImages"), "{why}");
+        }
     }
 
     #[test]

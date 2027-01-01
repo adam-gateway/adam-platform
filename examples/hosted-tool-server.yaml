@@ -1,0 +1,39 @@
+# A HostedToolServer: a tool server the operator runs in the cluster, and the ToolProvider that gives it to agents. An agent names the
+# provider (`spec.tools.mcpServers.<name>.providerRef`) and says `tools.allowInsecureHttp: true`, because the address is a plain http one
+# inside the cluster. It is for a deployment that sets `toolServers.enabled` and lists the repository in `toolServers.allowedImages`.
+apiVersion: agents.vymalo.com/v1alpha1
+kind: HostedToolServer
+metadata:
+  name: search
+  namespace: another-agentic-system
+spec:
+  image:
+    ref: registry.example.invalid/tools/search@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  port: 8080
+  env:
+    LOG_LEVEL: info
+  secretEnv:
+    - name: SEARCH_API_KEY
+      secretRef:
+        name: search
+        key: SEARCH_API_KEY
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  egress:
+    - cidr: 0.0.0.0/0
+      ports: [443]
+---
+apiVersion: agents.vymalo.com/v1alpha1
+kind: ToolProvider
+metadata:
+  name: search
+  namespace: another-agentic-system
+spec:
+  title: Search
+  mcp:
+    serverRef:
+      name: search

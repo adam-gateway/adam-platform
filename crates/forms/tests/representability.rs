@@ -698,6 +698,17 @@ fn a_model_endpoint_and_a_tool_server_are_forms_unless_they_hold_what_a_form_can
     set(&mut stored_tool.spec, "/mcp/futureField", json!(true));
     let loaded = ToolServerForm::load(&stored_tool);
     assert_eq!(loaded.reasons()[0].path, "spec.mcp.futureField");
+    // A server the operator runs has no address to show.
+    stored_tool.spec = json!({ "title": "Search", "mcp": { "serverRef": { "name": "search" } } });
+    let loaded = ToolServerForm::load(&stored_tool);
+    assert!(
+        loaded
+            .reasons()
+            .iter()
+            .any(|r| r.path == "spec.mcp.serverRef"),
+        "{:?}",
+        loaded.reasons()
+    );
     stored_tool.spec = json!({ "title": 3 });
     assert!(ToolServerForm::load(&stored_tool).form().is_none());
 }

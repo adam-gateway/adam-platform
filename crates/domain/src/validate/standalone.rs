@@ -3,13 +3,13 @@
 use aap_api::AgentConfig;
 
 use super::config::check_config;
-use super::environment::check_environment_at;
+use super::environment::{check_environment_at, check_resources_at};
 use super::{ConfigIssue, Issues, name_issue, secret_ref};
 use crate::contract::env;
 use crate::refs::Origins;
 use crate::syntax::{
     MAX_WHEN_KEYWORDS, approval_covers, approval_list_issues, is_adam_tool_name, is_config_key,
-    is_env_name, is_http_token, parse_http_url, shown_url, when_keyword_issue,
+    is_dns_label, is_env_name, is_http_token, parse_http_url, shown_url, when_keyword_issue,
 };
 
 /// Check an `AgentConfig` by itself: the rules of [`validate`] that need no `AgentService` and no
@@ -167,6 +167,76 @@ pub fn validate_resource_class(class: &aap_api::ResourceClass) -> Result<(), Vec
     if v.0.is_empty() { Ok(()) } else { Err(v.0) }
 }
 
+/// Check a `HostedToolServer` by itself: its name, its variables and its size. Whether the deployment allows it is
+/// [`tool_server_spec`](crate::tool_server_spec)'s to say.
+///
+/// # Errors
+///
+/// Every issue found, each naming its field (`spec.secretEnv[1].name`).
+pub fn validate_tool_server(server: &aap_api::HostedToolServer) -> Result<(), Vec<ConfigIssue>> {
+    let name = server.metadata.name.as_deref().unwrap_or_default();
+    let spec = &server.spec;
+    let mut v = Issues(Vec::new());
+    if !is_dns_label(name) || name.len() > aap_api::MAX_TOOL_SERVER_NAME {
+        v.add(
+            "metadata.name",
+            format!(
+                "{name:?} is not a DNS label of at most {} characters, and the objects of the server are named after it",
+                aap_api::MAX_TOOL_SERVER_NAME
+            ),
+        );
+    }
+    let not_a_name = "not the name of a variable ([A-Za-z_][A-Za-z0-9_]*)";
+    for variable in spec.env.keys().filter(|n| !is_env_name(n)) {
+        v.add(format!("spec.env.{variable}"), not_a_name);
+    }
+    let mut names = std::collections::BTreeSet::new();
+    for (i, e) in spec.secret_env.iter().enumerate() {
+        let at = format!("spec.secretEnv[{i}]");
+        if !is_env_name(&e.name) {
+            v.add(format!("{at}.name"), not_a_name);
+        }
+        if spec.env.contains_key(&e.name) || !names.insert(&e.name) {
+            v.add(format!("{at}.name"), format!("{:?} is set twice", e.name));
+        }
+        secret_ref(&mut v, &format!("{at}.secretRef"), &e.secret_ref);
+    }
+    let digest = spec.image.reference.split_once("@sha256:");
+    if !digest.is_some_and(|(image, hex)| {
+        !image.is_empty()
+            && hex.len() == 64
+            && hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    }) {
+        v.add(
+            "spec.image.ref",
+            "ends with the digest of the image: @sha256: and 64 hexadecimal digits",
+        );
+    }
+    for (i, e) in spec.egress.iter().enumerate() {
+        if crate::tool_server::peer(e).is_none() {
+            v.add(
+                format!("spec.egress[{i}].cidr"),
+                format!(
+                    "{:?} is not an IPv4 range that starts at its first address",
+                    e.cidr
+                ),
+            );
+        }
+    }
+    check_resources_at(
+        &mut v,
+        "spec",
+        &aap_api::Environment {
+            resources: spec.resources.clone(),
+            ..aap_api::Environment::default()
+        },
+    );
+    if spec.resources.is_some() && spec.resource_class_ref.is_some() {
+        v.add("spec.resourceClassRef", "exclusive with resources");
+    }
+    if v.0.is_empty() { Ok(()) } else { Err(v.0) }
+}
+
 /// The address of a model: a URL, or the Secret key that holds one. Shared by an inline model and a `ModelEndpoint`.
 pub(super) fn check_base_url(v: &mut Issues, base_at: &str, base: &aap_api::BaseUrl) {
     match (&base.value, &base.secret_ref) {
@@ -180,6 +250,31 @@ pub(super) fn check_base_url(v: &mut Issues, base_at: &str, base: &aap_api::Base
         }
         (None, Some(r)) => secret_ref(v, &format!("{base_at}.secretRef"), r),
         _ => v.add(base_at, "exactly one of value and secretRef"),
+    }
+}
+
+/// The server a provider points at: its address is made of these two, so neither may change what the address says.
+pub(crate) fn check_server_ref(v: &mut Issues, at: &str, server: &aap_api::ToolServerRef) {
+    let longest = aap_api::MAX_TOOL_SERVER_NAME;
+    if !is_dns_label(&server.name) || server.name.len() > longest {
+        v.add(
+            format!("{at}.name"),
+            format!(
+                "{:?} is not the name of a HostedToolServer: a DNS label of at most {longest} characters",
+                server.name
+            ),
+        );
+    }
+    if !server.path.starts_with('/')
+        || !server
+            .path
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/._~-".contains(&b))
+    {
+        v.add(
+            format!("{at}.path"),
+            "starts with `/` and holds letters, digits and / . _ ~ - only",
+        );
     }
 }
 
@@ -332,7 +427,15 @@ pub fn validate_provider(provider: &aap_api::ToolProvider) -> Result<(), Vec<Con
     if spec.title.trim().is_empty() {
         v.add(format!("{at}.title"), "the title is empty");
     }
-    check_mcp_url(&mut v, &format!("{at}.mcp.url"), &mcp.url);
+    match (&mcp.url, &mcp.server_ref) {
+        (Some(url), None) => {
+            check_mcp_url(&mut v, &format!("{at}.mcp.url"), url);
+        }
+        (None, Some(r)) => {
+            check_server_ref(&mut v, &format!("{at}.mcp.serverRef"), r);
+        }
+        _ => v.add(format!("{at}.mcp"), "exactly one of url and serverRef"),
+    }
     for (header, h) in &mcp.headers {
         let header_at = format!("{at}.mcp.headers[{header}]");
         check_header(&mut v, &header_at, header, h);

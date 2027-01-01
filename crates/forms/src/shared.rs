@@ -317,7 +317,8 @@ impl ToolServerForm {
             provider_type: None,
             visibility: None,
             mcp: ProviderMcp {
-                url: self.url.clone(),
+                url: Some(self.url.clone()),
+                server_ref: None,
                 transport: None,
                 headers: self
                     .headers
@@ -375,10 +376,17 @@ impl ToolServerForm {
             }
         };
         let mut reasons = dropped(Kind::ToolProvider, &object.spec, &json(&spec));
+        if spec.mcp.server_ref.is_some() {
+            reasons.push(Unrepresentable {
+                object: Kind::ToolProvider,
+                path: "spec.mcp.serverRef".to_owned(),
+                reason: "the form takes the address of a server, not a HostedToolServer".to_owned(),
+            });
+        }
         let form = Self {
             name: object.name.clone(),
             title: spec.title.clone(),
-            url: spec.mcp.url.clone(),
+            url: spec.mcp.url.clone().unwrap_or_default(),
             headers: spec
                 .mcp
                 .headers

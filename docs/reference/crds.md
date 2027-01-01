@@ -1,7 +1,7 @@
 # Custom resources
 
 The generated CRDs are checked in as [`deploy/crds/agents.vymalo.com.yaml`](../../deploy/crds/agents.vymalo.com.yaml)
-(`AgentService`, `AgentConfig`, `ModelEndpoint`, `ToolProvider`, `AgentRoute`, `ToolUniverse`, `AccessPolicy`, `SecurityProfile`, `AgentEnvironment`, `AgentRevision`, `RunEnvironment`, `RunLease`, `ResourceClass`). One page per kind is generated from that file
+(`AgentService`, `AgentConfig`, `ModelEndpoint`, `ToolProvider`, `AgentRoute`, `ToolUniverse`, `AccessPolicy`, `SecurityProfile`, `AgentEnvironment`, `AgentRevision`, `RunEnvironment`, `RunLease`, `ResourceClass`, `HostedToolServer`). One page per kind is generated from that file
 (`npm --prefix docs run crds`), and `npm --prefix docs run check-crds` fails when the CRDs change and the pages do not.
 The design is [§59a](../architecture/README.md).
 
@@ -20,5 +20,6 @@ The design is [§59a](../architecture/README.md).
 | [`RunEnvironment`](crds/RunEnvironment.md) | A pool of pods where an agent's work runs, and its limits. Read only with `runPool.enabled` |
 | [`RunLease`](crds/RunLease.md) | One run's claim on a pod of a `RunEnvironment`, written by the agent. Read only with `runPool.enabled` |
 | [`ResourceClass`](crds/ResourceClass.md) | The CPU, memory and sandbox of an agent's pod, set once and named by many |
+| [`HostedToolServer`](crds/HostedToolServer.md) | A tool server that the operator runs in the cluster. Read only with `toolServers.enabled` |
 
 The command line is [`aapctl`](cli.md): `validate` and `render` offline, and the Platform API's commands.

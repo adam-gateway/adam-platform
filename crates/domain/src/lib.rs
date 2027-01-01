@@ -23,6 +23,7 @@ mod run_pool_spec;
 mod security_profile;
 mod snapshot;
 mod syntax;
+mod tool_server;
 mod tool_universe;
 mod validate;
 
@@ -45,11 +46,12 @@ pub use run_pool_spec::pool_spec;
 pub use security_profile::{ResolvedSecurity, SecurityIssue, check_images, resolve_security};
 pub use snapshot::{Reproduced, reproduces, resolve_revision};
 pub use syntax::{approval_list_issues, is_dns_subdomain, quantity_nanos};
+pub use tool_server::{ToolServerRefusal, ToolServerSettings, tool_server_spec};
 pub use tool_universe::{
     Flattened, Narrowed, UniverseIssue, check_chain, flatten, narrow, unknown_includes,
 };
 pub use validate::{
     ConfigIssue, name_issue, validate, validate_access_policy, validate_config, validate_endpoint,
     validate_environment, validate_provider, validate_resource_class, validate_security_profile,
-    validate_tool_universe,
+    validate_tool_server, validate_tool_universe,
 };

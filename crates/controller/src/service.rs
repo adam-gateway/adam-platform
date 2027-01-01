@@ -217,6 +217,7 @@ pub(crate) fn base_externals<R, S>(ctx: &Context<R, S>) -> Externals {
         default_image: ctx.options.default_agent_image.clone(),
         agent_runtime_class: ctx.options.agent_runtime_class.clone(),
         allowed_runtime_classes: ctx.options.allowed_runtime_classes.clone(),
+        tool_servers_off: !ctx.options.tool_servers,
         run_pods: ctx.options.run_pods.clone(),
         cache_claims: ctx.options.cache_claims.clone(),
         max_access_tier: ctx.options.max_access_tier,

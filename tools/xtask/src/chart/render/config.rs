@@ -18,7 +18,7 @@ const ACTIVITY: [&str; 3] = [
 ];
 
 /// Renders whose operator configuration is checked.
-const OPERATOR: [(&str, &[&str]); 18] = [
+const OPERATOR: [(&str, &[&str]); 19] = [
     ("the default render", &[]),
     ("the netcup render", &["examples/netcup.values.yaml"]),
     ("tests/secret.values.yaml", &["tests/secret.values.yaml"]),
@@ -27,6 +27,13 @@ const OPERATOR: [(&str, &[&str]); 18] = [
     (
         "the run pools on",
         &["tests/runpods.values.yaml", "runPool.enabled=true"],
+    ),
+    (
+        "the tool servers on",
+        &[
+            "toolServers.enabled=true",
+            r#"json:toolServers.allowedImages=["registry.example.test/tools/search"]"#,
+        ],
     ),
     (
         "tests/e2e/shared-kinds.values.yaml",

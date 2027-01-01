@@ -837,10 +837,17 @@ fn outside_validate(file_name: &str) -> bool {
             "model-endpoint-title-empty.yaml",
             "model-endpoint-title-too-long.yaml",
             "tool-provider-headers-too-many.yaml",
+            "tool-provider-server-path-too-long.yaml",
             "tool-provider-title-empty.yaml",
             "tool-provider-title-too-long.yaml",
             "tool-provider-tools-too-many.yaml",
             "tool-provider-url-too-long.yaml",
+            "tool-server-args-too-many.yaml",
+            "tool-server-egress-ports-too-many.yaml",
+            "tool-server-egress-too-many.yaml",
+            "tool-server-env-too-many.yaml",
+            "tool-server-image-too-long.yaml",
+            "tool-server-secret-env-too-many.yaml",
         ]
         .contains(&file_name)
 }
@@ -887,6 +894,16 @@ fn the_shape_rules_of_the_crd_hold_without_an_api_server() {
             assert!(
                 aap_domain::validate_resource_class(&class).is_err(),
                 "{} was accepted by validate_resource_class",
+                path.display()
+            );
+            covered += 1;
+            continue;
+        }
+        if kind == "HostedToolServer" {
+            let server = serde_json::from_value(doc.clone()).unwrap();
+            assert!(
+                aap_domain::validate_tool_server(&server).is_err(),
+                "{} was accepted by validate_tool_server",
                 path.display()
             );
             covered += 1;
@@ -1009,12 +1026,19 @@ fn the_shape_rules_of_the_crd_hold_without_an_api_server() {
             "scaling-wake-without-idle-timeout.yaml",
             "tool-provider-external-mcp.yaml",
             "tool-provider-headers-too-many.yaml",
+            "tool-provider-server-path-too-long.yaml",
             "tool-provider-title-empty.yaml",
             "tool-provider-title-too-long.yaml",
             "tool-provider-tools-too-many.yaml",
             "tool-provider-transport-stdio.yaml",
             "tool-provider-type-openapi.yaml",
             "tool-provider-url-too-long.yaml",
+            "tool-server-args-too-many.yaml",
+            "tool-server-egress-ports-too-many.yaml",
+            "tool-server-egress-too-many.yaml",
+            "tool-server-env-too-many.yaml",
+            "tool-server-image-too-long.yaml",
+            "tool-server-secret-env-too-many.yaml",
             "tool-universe-extends-name-too-long.yaml",
             "tool-universe-extends-too-many.yaml",
             "tool-universe-extends-twice.yaml",

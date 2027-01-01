@@ -8,6 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{McpHeader, McpWhen};
+use crate::hosted_tool_server::{MAX_TOOL_SERVER_NAME, tool_server_url};
 use crate::status::SharedStatus;
 
 /// Where some tools come from: one remote MCP server. An `AgentConfig` names it with
@@ -89,15 +90,53 @@ fn yes() -> bool {
     true
 }
 
+/// The `HostedToolServer` behind a provider.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, KubeSchema)]
+pub struct ToolServerRef {
+    /// Its name.
+    #[schemars(length(min = 1, max = MAX_TOOL_SERVER_NAME))]
+    pub name: String,
+
+    /// The path it answers MCP at. Default `/mcp`.
+    #[serde(default = "mcp_path")]
+    #[schemars(length(max = 256))]
+    #[x_kube(validation = Rule::new("self.matches('^/[A-Za-z0-9/._~-]*$')").message("serverRef.path starts with `/` and holds letters, digits and / . _ ~ - only"))]
+    pub path: String,
+}
+
+fn mcp_path() -> String {
+    "/mcp".to_owned()
+}
+
+impl ProviderMcp {
+    /// The address agents of `namespace` call: the URL, or that of the hosted server. Nothing when neither is set, which the schema
+    /// refuses.
+    pub fn address(&self, namespace: &str) -> Option<String> {
+        match (&self.url, &self.server_ref) {
+            (Some(url), _) => Some(url.clone()),
+            (None, Some(r)) => Some(tool_server_url(namespace, &r.name, &r.path)),
+            (None, None) => None,
+        }
+    }
+}
+
 /// One remote MCP server, in the shape of an inline `AgentConfig` `mcpServers` entry, plus the
 /// allow-list of its tools.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, KubeSchema)]
 #[serde(rename_all = "camelCase")]
+#[x_kube(validation = Rule::new("has(self.url) != has(self.serverRef)").message("exactly one of mcp.url and mcp.serverRef"))]
 pub struct ProviderMcp {
     /// Its `http` or `https` URL, 1 to 2048 characters. The operator checks it as an inline
     /// server's: no user name, password or `${…}` in it, which would put a secret in a log.
+    /// Exclusive with `serverRef`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(length(min = 1, max = 2048))]
-    pub url: String,
+    pub url: Option<String>,
+
+    /// A `HostedToolServer` of this namespace instead of a URL. Its address is a plain `http` one inside the cluster, so an agent
+    /// that uses the provider says `tools.allowInsecureHttp`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_ref: Option<ToolServerRef>,
 
     /// How the server is reached. Absent means `streamable-http`, the only transport served.
     #[serde(default, skip_serializing_if = "Option::is_none")]

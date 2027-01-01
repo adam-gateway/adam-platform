@@ -178,9 +178,34 @@ pub(crate) fn materialize(config: &AgentConfig, externals: &Externals) -> Materi
         ) {
             Ok(provider) => {
                 let mcp = &provider.spec.mcp;
+                if let Some(server) = &mcp.server_ref {
+                    let mut v = crate::validate::Issues(Vec::new());
+                    let at = format!("ToolProvider {} spec.mcp.serverRef", r.name);
+                    crate::validate::check_server_ref(&mut v, &at, server);
+                    if mcp.url.is_some() {
+                        v.0.push(ConfigIssue {
+                            field: at,
+                            message: "exclusive with url".to_owned(),
+                        });
+                    }
+                    issues.extend(v.0);
+                }
+                if let Some(server) = mcp
+                    .server_ref
+                    .as_ref()
+                    .filter(|_| externals.tool_servers_off)
+                {
+                    issues.push(ConfigIssue {
+                        field: format!("ToolProvider {} spec.mcp.serverRef", r.name),
+                        message: format!(
+                            "this deployment runs no HostedToolServer, so {:?} has no address: turn on toolServers.enabled in the operator's chart, or give a url",
+                            server.name
+                        ),
+                    });
+                }
                 if let Some(s) = out.spec.tools.mcp_servers.get_mut(id) {
                     s.provider_ref = None;
-                    s.url = Some(mcp.url.clone());
+                    s.url = mcp.address(namespace.unwrap_or("default"));
                     s.headers.clone_from(&mcp.headers);
                     // The server is optional when either the agent's entry or the provider says so:
                     // the agent's field has a default (false), so "absent" cannot be told from

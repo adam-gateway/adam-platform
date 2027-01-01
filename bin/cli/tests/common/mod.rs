@@ -148,8 +148,8 @@ pub fn invalid_with_partner(invalid: &Path, dir: &Path) -> PathBuf {
         }
         // The reusable kinds and the route are read alone: no config names the first, and the CLI does not look for the agent of the
         // second. Each stands on its own.
-        "AgentEnvironment" | "ResourceClass" | "SecurityProfile" | "ToolUniverse"
-        | "AccessPolicy" | "AgentRoute" => {
+        "AgentEnvironment" | "ResourceClass" | "HostedToolServer" | "SecurityProfile"
+        | "ToolUniverse" | "AccessPolicy" | "AgentRoute" => {
             set(&mut doc, "/metadata/name", json!("invalid"));
             set(&mut doc, "/metadata/namespace", json!(ns));
         }

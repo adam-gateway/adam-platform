@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 
 use aap_api::{
     AccessPolicy, AgentConfig, AgentEnvironment, AgentRevision, AgentRoute, AgentService,
-    ModelEndpoint, ResourceClass, RunEnvironment, RunLease, SecurityProfile, ToolProvider,
-    ToolUniverse, crds,
+    HostedToolServer, ModelEndpoint, ResourceClass, RunEnvironment, RunLease, SecurityProfile,
+    ToolProvider, ToolUniverse, crds,
 };
 use kube::core::cel::Validator;
 use serde::Deserialize;
@@ -119,6 +119,11 @@ fn through_the_types(doc: &Value) -> Value {
         }
         Some("RunLease") => {
             let typed: RunLease = serde_json::from_value(doc.clone()).expect("a RunLease");
+            serde_json::to_value(&typed).expect("serialises")
+        }
+        Some("HostedToolServer") => {
+            let typed: HostedToolServer =
+                serde_json::from_value(doc.clone()).expect("a HostedToolServer");
             serde_json::to_value(&typed).expect("serialises")
         }
         Some("ResourceClass") => {
@@ -1215,6 +1220,66 @@ const BOUND_EXAMPLES: &[(&str, &str, &str, &str)] = &[
         "spec.holder.uid",
         "maxLength",
         "run-lease-holder-uid-too-long",
+    ),
+    (
+        "HostedToolServer",
+        "spec.image.ref",
+        "maxLength",
+        "tool-server-image-too-long",
+    ),
+    (
+        "HostedToolServer",
+        "spec.args",
+        "maxItems",
+        "tool-server-args-too-many",
+    ),
+    (
+        "HostedToolServer",
+        "spec.env",
+        "maxProperties",
+        "tool-server-env-too-many",
+    ),
+    (
+        "HostedToolServer",
+        "spec.secretEnv",
+        "maxItems",
+        "tool-server-secret-env-too-many",
+    ),
+    (
+        "HostedToolServer",
+        "spec.egress",
+        "maxItems",
+        "tool-server-egress-too-many",
+    ),
+    (
+        "HostedToolServer",
+        "spec.egress[].cidr",
+        "maxLength",
+        "tool-server-egress-cidr-too-long",
+    ),
+    (
+        "HostedToolServer",
+        "spec.egress[].ports",
+        "maxItems",
+        "tool-server-egress-ports-too-many",
+    ),
+    (
+        "ToolProvider",
+        "spec.mcp.serverRef.name",
+        "minLength",
+        "tool-provider-server-name-empty",
+    ),
+    (
+        "ToolProvider",
+        "spec.mcp.serverRef.name",
+        "maxLength",
+        "tool-provider-server-name-too-long",
+    ),
+    (
+        "ToolProvider",
+        "spec.mcp.serverRef.path",
+        "maxLength",
+        "tool-provider-server-path-too-long",
     ),
 ];
 

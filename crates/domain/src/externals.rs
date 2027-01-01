@@ -58,6 +58,9 @@ pub struct Externals {
     /// The `RuntimeClass`es an agent may ask for instead (the file key `defaults.allowedRuntimeClasses`). Empty (the default):
     /// an agent runs with the deployment's own, and one that asks for another is invalid.
     pub allowed_runtime_classes: BTreeSet<String>,
+    /// The deployment runs no `HostedToolServer`, so a provider that points at one is refused. `false` also where nobody knows, as in
+    /// `aapctl`.
+    pub tool_servers_off: bool,
     /// How the operator polls an agent's activity (AD-058, ANR-1030a). `None` (the default): the operator does not,
     /// and an agent gets no listener, no port and no rule for it.
     pub activity: Option<ActivityExternals>,
