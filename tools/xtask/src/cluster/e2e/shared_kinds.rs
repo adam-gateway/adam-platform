@@ -12,6 +12,7 @@
 //! - that the audience of an AccessPolicy reaches Keycloak: the operator lists the service in the policy's `usedBy`, and does no more.
 //! - the Platform API (off) and its routes for these kinds (api-e2e's), the registry, run pods, a second namespace or a second replica.
 //! - that an agent asks for a run pod by itself: this test writes the lease, as the agent's account and with its pod's name in the request.
+//! - that a run pod starts in a user namespace of its own, which is the default of a pool: kind has none to give.
 //! - that the network plugin enforces the policy of a run pod.
 //!
 //! It needs kubectl and helm, and a kind cluster that has the operator image (`OPERATOR_IMAGE_*`, by default `operator:smoke`) and the
@@ -536,6 +537,8 @@ fn a_run_pool(run: &Run) -> Result<()> {
         json!({
             "sizeClass": "standard",
             "image": {"ref": stand_in()},
+            // The container runtime of a kind node cannot mount /sys in a user namespace: the node is itself a container.
+            "isolation": {"userNamespace": false},
             "pool": {"maxPods": 1, "minWarm": 1},
             "storage": {"podVolume": {"size": "64Mi"}},
             "requesters": [{"serviceAccount": account}],
