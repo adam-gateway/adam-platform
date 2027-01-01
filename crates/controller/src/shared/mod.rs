@@ -26,6 +26,7 @@ mod access_policy;
 mod endpoint;
 mod environment;
 mod provider;
+mod resource_class;
 mod security_profile;
 mod tool_universe;
 
@@ -36,8 +37,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aap_api::{
-    AgentConfig, AgentService, MAX_USED_BY, ProbeStatus, ServiceState, SharedStatus, ToolUniverse,
-    condition_type, reason,
+    AgentConfig, AgentEnvironment, AgentService, MAX_USED_BY, ProbeStatus, ServiceState,
+    SharedStatus, ToolUniverse, condition_type, reason,
 };
 use aap_domain::ConfigIssue;
 use aap_tool_probe::{ProbeOutcome, ProbeReason};
@@ -74,6 +75,8 @@ pub struct SharedContext {
     pub(crate) probe: Probe,
     /// The cache of the `ToolUniverse`s, for the users of one: a universe's users are those of the universes that extend it.
     pub(crate) universes: Option<Store<ToolUniverse>>,
+    /// The cache of the `AgentEnvironment`s, for the users of a `ResourceClass`: an agent may name one through its environment.
+    pub(crate) environments: Option<Store<AgentEnvironment>>,
 }
 
 impl SharedContext {
@@ -95,7 +98,15 @@ impl SharedContext {
             tracer: aap_trace::Tracer::off(),
             probe: Probe::default(),
             universes: None,
+            environments: None,
         }
+    }
+
+    /// Read the users of a `ResourceClass` through the environments that name it, from this cache.
+    #[must_use]
+    pub fn with_environments(mut self, environments: Store<AgentEnvironment>) -> Self {
+        self.environments = Some(environments);
+        self
     }
 
     /// Read the users of a `ToolUniverse` through the universes that extend it, from this cache.
@@ -151,6 +162,8 @@ pub(crate) trait Shared:
     const WOKEN_BY_UNIVERSES: bool = false;
     /// Whether an edit of a `ToolProvider` can change this kind's own status ([`woken_by_provider`](Self::woken_by_provider)).
     const WOKEN_BY_PROVIDERS: bool = false;
+    /// Whether an `AgentEnvironment` can name an object of this kind, so that an edit of one changes who uses it.
+    const NAMED_BY_ENVIRONMENTS: bool = false;
     fn judge(&self) -> Result<(), Vec<ConfigIssue>>;
     fn users(&self, ctx: &SharedContext) -> Vec<Arc<AgentService>>;
     fn current(&self) -> Option<&SharedStatus>;
@@ -637,6 +650,22 @@ pub(crate) fn touched_by_universe<K: Shared>(
     named: impl Fn(&AgentConfig) -> Vec<ObjectRef<K>>,
 ) -> Vec<ObjectRef<K>> {
     let out = crate::watches::users_of_tool_universe(services, configs, Some(universes), universe)
+        .iter()
+        .flat_map(|service| touched_by_service(service, configs, shared, &named))
+        .collect();
+    dedup(out)
+}
+
+/// The objects of kind `K` a changed or deleted `environment` concerns: for each service that uses it, those its config now gets
+/// through it and those that still list the service (a name the edit dropped).
+pub(crate) fn touched_by_environment<K: Shared>(
+    environment: &AgentEnvironment,
+    services: &Store<AgentService>,
+    configs: &Store<AgentConfig>,
+    shared: &Store<K>,
+    named: impl Fn(&AgentConfig) -> Vec<ObjectRef<K>>,
+) -> Vec<ObjectRef<K>> {
+    let out = crate::watches::users_of_environment(services, configs, environment)
         .iter()
         .flat_map(|service| touched_by_service(service, configs, shared, &named))
         .collect();

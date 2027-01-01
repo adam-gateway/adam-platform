@@ -1,0 +1,13 @@
+# Refused: an environment names a class and sets resources too.
+# expect: resourceClassRef is exclusive with resources and runtimeClassName
+apiVersion: agents.vymalo.com/v1alpha1
+kind: AgentEnvironment
+metadata:
+  name: environment-resource-class-and-resources
+  namespace: another-agentic-system
+spec:
+  resourceClassRef:
+    name: medium
+  resources:
+    requests:
+      cpu: 500m

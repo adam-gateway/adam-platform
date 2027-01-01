@@ -4,8 +4,8 @@
 
 use aap_api::{
     AccessPolicy, AgentConfig, AgentEnvironment, AgentRevision, AgentRoute, AgentService, GROUP,
-    ModelEndpoint, RunEnvironment, RunLease, SecurityProfile, ToolProvider, ToolUniverse, VERSION,
-    crds,
+    ModelEndpoint, ResourceClass, RunEnvironment, RunLease, SecurityProfile, ToolProvider,
+    ToolUniverse, VERSION, crds,
 };
 use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomResourceDefinition;
 use kube::core::CustomResourceExt;
@@ -68,7 +68,8 @@ fn every_kind_is_namespaced_v1alpha1_of_the_platform_group() {
             "agentenvironments.agents.vymalo.com",
             "agentrevisions.agents.vymalo.com",
             "runenvironments.agents.vymalo.com",
-            "runleases.agents.vymalo.com"
+            "runleases.agents.vymalo.com",
+            "resourceclasses.agents.vymalo.com"
         ]
     );
     for crd in &all {
@@ -99,6 +100,7 @@ fn every_kind_is_namespaced_v1alpha1_of_the_platform_group() {
     );
     assert_eq!(RunEnvironment::crd().spec.names.plural, "runenvironments");
     assert_eq!(RunLease::crd().spec.names.plural, "runleases");
+    assert_eq!(ResourceClass::crd().spec.names.plural, "resourceclasses");
 }
 
 /// The rules §59a, "Validation", lists for the CRD. `(rule, message)`.
@@ -362,7 +364,7 @@ const SPEC_RULES: &[(&str, &str)] = &[
     ),
     // AD-088 to AD-091: a shared kind is named by a `*Ref` or written inline, never both
     (
-        "(!has(self.environmentRef) || !has(self.environment) || (!has(self.environment.image) && !has(self.environment.resources) && !has(self.environment.cache) && !has(self.environment.terminationGracePeriodSeconds) && (!has(self.environment.volumes) || self.environment.volumes.size() == 0) && (!has(self.environment.audienceTokens) || self.environment.audienceTokens.size() == 0)))",
+        "(!has(self.environmentRef) || !has(self.environment) || (!has(self.environment.image) && !has(self.environment.resources) && !has(self.environment.resourceClassRef) && !has(self.environment.runtimeClassName) && !has(self.environment.cache) && !has(self.environment.terminationGracePeriodSeconds) && (!has(self.environment.volumes) || self.environment.volumes.size() == 0) && (!has(self.environment.audienceTokens) || self.environment.audienceTokens.size() == 0)))",
         "environmentRef is exclusive with environment",
     ),
     (
@@ -414,6 +416,10 @@ const SPEC_RULES: &[(&str, &str)] = &[
     (
         "!has(self.audienceTokens) || self.audienceTokens.all(t, t.mountPath.startsWith('/'))",
         "an audience token's mountPath is an absolute path: it starts with `/`",
+    ),
+    (
+        "!has(self.resourceClassRef) || (!has(self.resources) && !has(self.runtimeClassName))",
+        "resourceClassRef is exclusive with resources and runtimeClassName",
     ),
     // AD-088: an AgentRevision is immutable, and named for its service and number (this one is at the root of the schema)
     (

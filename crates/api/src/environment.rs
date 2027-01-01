@@ -10,6 +10,7 @@ use kube::{CustomResource, KubeSchema};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::common::NameRef;
 use crate::config::{AudienceToken, Cache, Environment, Image, Volume, VolumeScope, VolumeSource};
 use crate::status::SharedStatus;
 
@@ -46,6 +47,7 @@ pub const MAX_ENVIRONMENT_TOKENS: usize = 8;
 #[x_kube(validation = Rule::new("!has(self.audienceTokens) || !has(self.volumes) || self.audienceTokens.all(t, !self.volumes.exists(v, v.name == t.name))").message("an audience token has the name of a volume"))]
 #[x_kube(validation = Rule::new("!has(self.volumes) || self.volumes.all(v, v.mountPath.startsWith('/'))").message("a volume's mountPath is an absolute path: it starts with `/`"))]
 #[x_kube(validation = Rule::new("!has(self.audienceTokens) || self.audienceTokens.all(t, t.mountPath.startsWith('/'))").message("an audience token's mountPath is an absolute path: it starts with `/`"))]
+#[x_kube(validation = Rule::new("!has(self.resourceClassRef) || (!has(self.resources) && !has(self.runtimeClassName))").message("resourceClassRef is exclusive with resources and runtimeClassName"))]
 pub struct AgentEnvironmentSpec {
     /// The image. Absent: the operator's default agent image, as for an inline environment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -54,6 +56,16 @@ pub struct AgentEnvironmentSpec {
     /// CPU and memory of the agent container.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resources: Option<ResourceRequirements>,
+
+    /// The `ResourceClass` of this namespace that gives `resources` and `runtimeClassName`. Exclusive with both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_class_ref: Option<NameRef>,
+
+    /// The `RuntimeClass` of the pod, such as a gVisor one. The deployment must allow it (the operator's file key
+    /// `defaults.allowedRuntimeClasses`). Absent: the deployment's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1, max = 253))]
+    pub runtime_class_name: Option<String>,
 
     /// The shared package cache: a claim you manage, mounted at `/cache`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -175,6 +187,8 @@ impl AgentEnvironmentSpec {
         Environment {
             image: self.image.clone(),
             resources: self.resources.clone(),
+            resource_class_ref: self.resource_class_ref.clone(),
+            runtime_class_name: self.runtime_class_name.clone(),
             cache: self.cache.clone(),
             volumes: self.volumes.iter().cloned().map(Volume::from).collect(),
             termination_grace_period_seconds: self.termination_grace_period_seconds,
@@ -193,6 +207,8 @@ impl From<&Environment> for AgentEnvironmentSpec {
         Self {
             image: e.image.clone(),
             resources: e.resources.clone(),
+            resource_class_ref: e.resource_class_ref.clone(),
+            runtime_class_name: e.runtime_class_name.clone(),
             cache: e.cache.clone(),
             volumes: e
                 .volumes

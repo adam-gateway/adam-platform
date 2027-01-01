@@ -97,8 +97,9 @@ fn install(run: &Run, values: &AgentValues) -> Result<String> {
         "agentrevisions",
         "runenvironments",
         "runleases",
+        "resourceclasses",
     ])?;
-    ok("the twelve CRDs of the platform are installed and Established");
+    ok("the thirteen CRDs of the platform are installed and Established");
 
     step("4. the agent's Secrets, and the chart with a route provider of kind ingress");
     run.home().agent_secrets(values)?;

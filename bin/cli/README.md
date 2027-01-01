@@ -29,7 +29,7 @@ cargo run -q -p aap-cli -- render -f examples/ --default-agent-image ghcr.io/exa
 | `aapctl logout [--force]` | Forget the kept tokens, keep the server. A file that is not aapctl's is never deleted: `--force` moves it aside to `<file>.unusable-<time>` |
 | `aapctl version`, `aapctl --help` | |
 
-The documents are `AgentService`, `AgentConfig`, `ModelEndpoint`, `ToolProvider`, `AgentEnvironment`, `SecurityProfile`, `ToolUniverse`, `AccessPolicy` and `AgentRoute` of `agents.vymalo.com/v1alpha1`. The call is `aap_domain::resolve`, which runs `validate`, as the operator's controller does. It judges each service with the config its `configRef` names and the shared objects that config names, **in the same namespace**, among the documents given. A config, a model endpoint or a tool provider that no service reaches is judged on its own
+The documents are `AgentService`, `AgentConfig`, `ModelEndpoint`, `ToolProvider`, `AgentEnvironment`, `ResourceClass`, `SecurityProfile`, `ToolUniverse`, `AccessPolicy` and `AgentRoute` of `agents.vymalo.com/v1alpha1`. The call is `aap_domain::resolve`, which runs `validate`, as the operator's controller does. It judges each service with the config its `configRef` names and the shared objects that config names, **in the same namespace**, among the documents given. A config, a model endpoint or a tool provider that no service reaches is judged on its own
 (`validate_config`, `validate_endpoint`, `validate_provider`). An environment, a security profile, a tool universe, an access policy and a route are always judged on their own. The CLI does not look for a route's agent. The CLI does not read a schema or run CEL, so `src/reuse.rs` says their bounds again in Rust. The CLI resolves a config's `environmentRef`, `securityRef` and `toolUniverseRef`, and a service's policy, with the objects among the documents. It reads the universes a universe extends too.
 
 ## What is read
@@ -84,9 +84,10 @@ written back through its type and what was lost is unknown.
 | `--activity-file <file>` | both | none: no agent gets an activity listener, as an operator whose `activity.enabled` is off. The file is the operator's `activity` block (ANR-1030b): `enabled`, `port` (8081), `agentTokensSecret` and `operatorPod` are read, `token` and `timeoutSecs` ignored, and the operator's own constructor judges it (port 8080 or below 1024, an empty selector and a missing part are exit 2). Without it a service with `scaling.idleTimeout` renders with no listener, port or rule for it |
 | `--max-access-tier <tier>` | both | `auto` (`plan`, `edits`, `auto`, `bypass`) |
 | `--cache-allowed-claims a,b` | both | none: no agent may have a cache |
+| `--allowed-runtime-classes a,b` | both | none: no agent may ask for a `RuntimeClass` |
 | `--owner-uid <uid>` | `render` | `00000000-0000-0000-0000-000000000000`. Empty or blank is exit 2: an object with no owner is one the operator never applies |
 
-The flags carry the settings of the operator's configuration file (`defaults.agentImage`, `defaults.maxAccessTier`, `defaults.cacheAllowedClaims`, `runPods`) with the operator's defaults; aapctl does not read that file. **The environment is not read** (the operator once read `DEFAULT_AGENT_IMAGE` and the like): the same files give the same answer on every machine.
+The flags carry the settings of the operator's configuration file (`defaults.agentImage`, `defaults.maxAccessTier`, `defaults.cacheAllowedClaims`, `defaults.allowedRuntimeClasses`, `runPods`) with the operator's defaults; aapctl does not read that file. **The environment is not read** (the operator once read `DEFAULT_AGENT_IMAGE` and the like): the same files give the same answer on every machine.
 
 `--owner-uid`: the objects are not applied, so no service has a uid, and the owner reference of each object names this one.
 It is a placeholder; the goldens of `aap-runtime-kubernetes` use `0b1f3c5e-1111-4222-8333-444455556666`, which is how the

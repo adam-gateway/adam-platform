@@ -83,8 +83,11 @@ storeCnpgDatabases: false
 # object of the ADMINISTRATOR'S, which this chart never makes (AD-052 decision 4): name one that exists. gVisor's handler is `runsc`,
 # not `runsc-kvm` (decision 5: the nodes are virtual machines). Empty: every agent's pod is scheduled as it was, and the config digest
 # does not move.
+# `allowedRuntimeClasses` (the file's defaults.allowedRuntimeClasses): the other RuntimeClasses an agent may ask for, with a ResourceClass or
+# with `environment.runtimeClassName`. Empty: none, and an agent that asks for another is ConfigInvalid.
 agent:
   runtimeClassName: ""
+  allowedRuntimeClasses: []
 
 # ---- Run pods (§60a, slice D15a; adam-rs ADR 0019 and 0041) --------------------------------------------------------------
 # `coder.runPods` of an AgentConfig puts the commands of a run (`run_command`, `run_checks`, OpenCode) in a pod of their own that sees

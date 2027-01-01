@@ -16,8 +16,8 @@ use std::sync::Arc;
 
 use aap_api::{
     AccessPolicy, AgentConfig, AgentEnvironment, AgentService, AgentServiceStatus, ConfigStatus,
-    Endpoints, ModelEndpoint, RevisionPhase, SecurityProfile, ServiceState, ToolProvider,
-    ToolUniverse,
+    Endpoints, ModelEndpoint, ResourceClass, RevisionPhase, SecurityProfile, ServiceState,
+    ToolProvider, ToolUniverse,
 };
 use aap_domain::{Externals, ResolvedAgent, name_issue, references, resolve};
 use aap_ports::{
@@ -216,6 +216,7 @@ pub(crate) fn base_externals<R, S>(ctx: &Context<R, S>) -> Externals {
     Externals {
         default_image: ctx.options.default_agent_image.clone(),
         agent_runtime_class: ctx.options.agent_runtime_class.clone(),
+        allowed_runtime_classes: ctx.options.allowed_runtime_classes.clone(),
         run_pods: ctx.options.run_pods.clone(),
         cache_claims: ctx.options.cache_claims.clone(),
         max_access_tier: ctx.options.max_access_tier,
@@ -257,6 +258,25 @@ pub(crate) async fn read_referents<R, S>(
                 externals
                     .kinds_not_installed
                     .insert(AgentEnvironment::kind(&()).into_owned());
+            }
+        }
+    }
+    // The class the config names itself, or the one its environment names.
+    let class = wanted.resource_class.clone().or_else(|| {
+        let environment = externals.environments.get(wanted.environment.as_ref()?)?;
+        aap_domain::class_of_environment(environment)
+    });
+    if let Some(name) = class {
+        let api: Api<ResourceClass> = Api::namespaced(ctx.client.clone(), ns);
+        match read_referent(&api, &name).await? {
+            Referent::Found(found) => {
+                externals.resource_classes.insert(name, found);
+            }
+            Referent::Absent => {}
+            Referent::KindNotInstalled => {
+                externals
+                    .kinds_not_installed
+                    .insert(ResourceClass::kind(&()).into_owned());
             }
         }
     }

@@ -367,6 +367,14 @@
           ],
           "default": null
         },
+        "allowedRuntimeClasses": {
+          "description": "The `RuntimeClass`es an `AgentConfig`, an `AgentEnvironment` or a `ResourceClass` may ask for instead of\n`agentRuntimeClass`. Empty: an agent that asks for another is invalid.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
         "cacheAllowedClaims": {
           "description": "The claims the deployment allows as an agent's package cache (K1). Empty: no agent may have one.",
           "type": "array",

@@ -110,6 +110,10 @@ struct Deployment {
     /// agent may have a cache.
     #[arg(long, value_name = "CLAIMS", value_delimiter = ',')]
     cache_allowed_claims: Vec<String>,
+    /// The `RuntimeClass`es an agent may ask for (as the operator's `defaults.allowedRuntimeClasses`), comma separated. None: no
+    /// agent may ask for one.
+    #[arg(long, value_name = "CLASSES", value_delimiter = ',')]
+    allowed_runtime_classes: Vec<String>,
 }
 
 /// Where the documents come from.
@@ -225,6 +229,12 @@ fn settings(d: &Deployment, owner_uid: &str) -> Result<Settings, String> {
         activity,
         cache_claims: d
             .cache_allowed_claims
+            .iter()
+            .map(|c| c.trim().to_owned())
+            .filter(|c| !c.is_empty())
+            .collect(),
+        runtime_classes: d
+            .allowed_runtime_classes
             .iter()
             .map(|c| c.trim().to_owned())
             .filter(|c| !c.is_empty())

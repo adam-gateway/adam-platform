@@ -367,6 +367,7 @@ fn validate_refuses_every_invalid_example() {
                     "ModelEndpoint/",
                     "ToolProvider/",
                     "AgentEnvironment/",
+                    "ResourceClass/",
                     "SecurityProfile/",
                     "ToolUniverse/",
                     "AccessPolicy/",
@@ -742,4 +743,56 @@ fn a_universe_include_that_its_provider_does_not_list_is_a_warning() {
     let out = aapctl(&["validate", "-f", s(&file)], None);
     assert_eq!(out.code, 0, "{}", out.stderr);
     assert!(!out.stderr.contains("no_such_tool"), "{}", out.stderr);
+}
+
+/// A `ResourceClass` is read from the documents, for a config that names it. Its `RuntimeClass` needs the flag, and `apply`
+/// says that the Platform API does not serve the kind.
+#[test]
+fn a_resource_class_is_read_from_the_documents() {
+    let dir = scratch("resource-class");
+    let mut docs = read_docs(&example("coder.yaml"));
+    for d in &mut docs {
+        if d["kind"] == "AgentConfig" {
+            let environment = d["spec"]["environment"].as_object_mut().unwrap();
+            environment.remove("resources");
+            environment.insert("resourceClassRef".into(), json!({"name": "medium"}));
+        }
+    }
+    let agents = docs.clone();
+    docs.extend(read_docs(&example("resource-class.yaml")));
+    let file = dir.join("class.yaml");
+
+    write_docs(&file, &docs);
+    let out = aapctl(
+        &[
+            "validate",
+            "-f",
+            s(&file),
+            "--allowed-runtime-classes",
+            "gvisor",
+        ],
+        None,
+    );
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let out = aapctl(&["validate", "-f", s(&file)], None);
+    assert_eq!(out.code, 1);
+    assert!(
+        out.stderr
+            .contains("ResourceClass/medium: spec.runtimeClassName")
+            && out.stderr.contains("(aapctl: --allowed-runtime-classes)"),
+        "{}",
+        out.stderr
+    );
+
+    write_docs(&file, &agents);
+    let out = aapctl(&["validate", "-f", s(&file)], None);
+    assert_eq!(out.code, 1);
+    assert!(
+        out.stderr
+            .contains("ResourceClass \"medium\" was not found"),
+        "{}",
+        out.stderr
+    );
+    let out = aapctl(&["validate", "-f", s(&file), "--allow-missing-refs"], None);
+    assert_eq!(out.code, 0, "{}", out.stderr);
 }

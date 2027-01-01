@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use aap_api::{
     AccessPolicy, AccessTierCap, AgentConfig, AgentEnvironment, AgentService, GithubApp,
-    ModelEndpoint, SecurityProfile, ToolProvider, ToolUniverse,
+    ModelEndpoint, ResourceClass, SecurityProfile, ToolProvider, ToolUniverse,
 };
 
 use crate::run_pods::RunPodSettings;
@@ -26,6 +26,8 @@ pub struct Externals {
     pub tool_providers: BTreeMap<String, ToolProvider>,
     /// The `AgentEnvironment`s of the config's namespace, by name.
     pub environments: BTreeMap<String, AgentEnvironment>,
+    /// The `ResourceClass`es of the config's namespace, by name.
+    pub resource_classes: BTreeMap<String, ResourceClass>,
     /// The `AccessPolicy`s of the service's namespace, by name: the one `authorization.policyRef` names.
     pub access_policies: BTreeMap<String, AccessPolicy>,
     /// The `ToolUniverse`s of the config's namespace, by name: the one a config names and every one it extends.
@@ -53,6 +55,9 @@ pub struct Externals {
     /// serialises exactly as it did before the field existed. **Named, it is part of the digest**, so naming it rolls the
     /// agents once, as a new image would.
     pub agent_runtime_class: Option<String>,
+    /// The `RuntimeClass`es an agent may ask for instead (the file key `defaults.allowedRuntimeClasses`). Empty (the default):
+    /// an agent runs with the deployment's own, and one that asks for another is invalid.
+    pub allowed_runtime_classes: BTreeSet<String>,
     /// How the operator polls an agent's activity (AD-058, ANR-1030a). `None` (the default): the operator does not,
     /// and an agent gets no listener, no port and no rule for it.
     pub activity: Option<ActivityExternals>,
@@ -245,7 +250,11 @@ impl Externals {
             || wanted
                 .environment
                 .as_ref()
-                .is_some_and(|n| !self.environments.contains_key(n))
+                .is_some_and(|n| self.lacks_environment(n))
+            || wanted
+                .resource_class
+                .as_ref()
+                .is_some_and(|n| !self.resource_classes.contains_key(n))
             || wanted
                 .tool_universe
                 .as_ref()
@@ -258,6 +267,21 @@ impl Externals {
                 .tool_providers
                 .iter()
                 .any(|n| !self.tool_providers.contains_key(n))
+    }
+
+    /// Whether the environment `name`, or the class it names, is not here.
+    fn lacks_environment(&self, name: &str) -> bool {
+        self.environments.get(name).is_none_or(|e| {
+            class_of_environment(e).is_some_and(|n| !self.resource_classes.contains_key(&n))
+        })
+    }
+
+    /// A `ResourceClass`, kept under its name.
+    #[must_use]
+    pub fn with_resource_class(mut self, class: ResourceClass) -> Self {
+        let name = class.metadata.name.clone().unwrap_or_default();
+        self.resource_classes.insert(name, class);
+        self
     }
 
     /// An `AgentEnvironment`, kept under its name.
@@ -345,6 +369,8 @@ pub struct References {
     pub model_endpoint: Option<String>,
     /// `spec.environmentRef.name`.
     pub environment: Option<String>,
+    /// `spec.environment.resourceClassRef.name`. The class an `AgentEnvironment` names is read from it ([`class_of_environment`]).
+    pub resource_class: Option<String>,
     /// `spec.toolUniverseRef.name`: the universe the config names. The ones it extends are read from it.
     pub tool_universe: Option<String>,
     /// `spec.securityRef.name`.
@@ -358,6 +384,7 @@ impl References {
     pub fn is_empty(&self) -> bool {
         self.model_endpoint.is_none()
             && self.environment.is_none()
+            && self.resource_class.is_none()
             && self.tool_universe.is_none()
             && self.security_profile.is_none()
             && self.tool_providers.is_empty()
@@ -382,6 +409,12 @@ pub fn references(config: &AgentConfig) -> References {
             .as_ref()
             .map(|r| r.name.clone())
             .filter(|n| is_dns_subdomain(n)),
+        resource_class: spec
+            .environment
+            .resource_class_ref
+            .as_ref()
+            .map(|r| r.name.clone())
+            .filter(|n| is_dns_subdomain(n)),
         tool_universe: spec
             .tool_universe_ref
             .as_ref()
@@ -401,4 +434,15 @@ pub fn references(config: &AgentConfig) -> References {
             .filter(|n| is_dns_subdomain(n))
             .collect(),
     }
+}
+
+/// The `ResourceClass` an `AgentEnvironment` names, when the name can be one.
+#[must_use]
+pub fn class_of_environment(environment: &AgentEnvironment) -> Option<String> {
+    environment
+        .spec
+        .resource_class_ref
+        .as_ref()
+        .map(|r| r.name.clone())
+        .filter(|n| is_dns_subdomain(n))
 }

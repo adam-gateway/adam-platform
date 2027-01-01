@@ -882,6 +882,16 @@ fn the_shape_rules_of_the_crd_hold_without_an_api_server() {
             covered += 1;
             continue;
         }
+        if kind == "ResourceClass" {
+            let class = serde_json::from_value(doc.clone()).unwrap();
+            assert!(
+                aap_domain::validate_resource_class(&class).is_err(),
+                "{} was accepted by validate_resource_class",
+                path.display()
+            );
+            covered += 1;
+            continue;
+        }
         let (mut s, mut c) = (coder_service.clone(), coder_config.clone());
         let mut externals = Externals::default();
         match kind {

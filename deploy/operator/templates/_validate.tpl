@@ -162,12 +162,20 @@ agents': the run-signer holds the run's key, and a moving reference would swap t
 {{- fail "agent must be a map (agent.runtimeClassName, empty by default)" -}}
 {{- end -}}
 {{- range $k, $v := .Values.agent -}}
-{{- if not (has $k (list "runtimeClassName")) -}}
-{{- fail (printf "agent.%s is not a setting: runtimeClassName" $k) -}}
+{{- if not (has $k (list "runtimeClassName" "allowedRuntimeClasses")) -}}
+{{- fail (printf "agent.%s is not a setting: runtimeClassName or allowedRuntimeClasses" $k) -}}
 {{- end -}}
 {{- end -}}
 {{- if not (and (kindIs "string" .Values.agent.runtimeClassName) (regexMatch `^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` (toString .Values.agent.runtimeClassName))) -}}
 {{- fail (printf "agent.runtimeClassName must be the name of a RuntimeClass (a DNS subdomain) or empty, got %q: the RuntimeClass object is the administrator's and this chart never makes one" (toString .Values.agent.runtimeClassName)) -}}
+{{- end -}}
+{{- if not (kindIs "slice" (.Values.agent.allowedRuntimeClasses | default list)) -}}
+{{- fail "agent.allowedRuntimeClasses must be a list of names of RuntimeClasses" -}}
+{{- end -}}
+{{- range .Values.agent.allowedRuntimeClasses -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*$" (toString .)) -}}
+{{- fail (printf "agent.allowedRuntimeClasses: %q is not the name of a RuntimeClass (a DNS subdomain)" (toString .)) -}}
+{{- end -}}
 {{- end -}}
 {{- /* The service account. */ -}}
 {{- $_ := include "aap.serviceAccountName" . -}}

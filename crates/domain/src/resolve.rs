@@ -417,7 +417,12 @@ impl<'a> Cx<'a> {
         Self {
             max_tier: externals.max_access_tier,
             model_profiles: adam.and_then(|_| model_profiles(config, origins, externals)),
-            agent_runtime_class: externals.agent_runtime_class.clone(),
+            agent_runtime_class: config
+                .spec
+                .environment
+                .runtime_class_name
+                .clone()
+                .or_else(|| externals.agent_runtime_class.clone()),
             activity: plan::activity(config, externals),
             folder_github: plan::folder_github(service, config, externals),
             service,

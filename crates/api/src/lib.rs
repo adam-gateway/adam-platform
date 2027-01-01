@@ -11,6 +11,7 @@ mod config;
 mod environment;
 mod model_endpoint;
 pub mod permission;
+mod resource_class;
 mod revision;
 mod route;
 mod run_environment;
@@ -29,6 +30,7 @@ pub use common::{ConfigMapKeyRef, Empty, NameRef, SecretKeyRef};
 pub use config::*;
 pub use environment::*;
 pub use model_endpoint::*;
+pub use resource_class::*;
 pub use revision::*;
 pub use route::*;
 pub use run_environment::*;
@@ -47,7 +49,8 @@ pub const VERSION: &str = "v1alpha1";
 
 /// The CustomResourceDefinitions of every kind, in a fixed order: `AgentConfig`, `AgentService`,
 /// `ModelEndpoint`, `ToolProvider`, `AgentRoute`, `ToolUniverse`, `AccessPolicy`, `SecurityProfile`,
-/// `AgentEnvironment`, `AgentRevision`, `RunEnvironment`, `RunLease`.
+/// `AgentEnvironment`, `AgentRevision`, `RunEnvironment`, `RunLease`,
+/// `ResourceClass`.
 pub fn crds() -> Vec<CustomResourceDefinition> {
     vec![
         AgentConfig::crd(),
@@ -62,5 +65,6 @@ pub fn crds() -> Vec<CustomResourceDefinition> {
         revision_crd(),
         RunEnvironment::crd(),
         RunLease::crd(),
+        ResourceClass::crd(),
     ]
 }

@@ -25,7 +25,7 @@ use self::deployment::{check_deployment_limits, check_run_pods_offered};
 use self::security::check_security_images;
 pub use self::standalone::{
     validate_access_policy, validate_config, validate_endpoint, validate_environment,
-    validate_provider, validate_security_profile, validate_tool_universe,
+    validate_provider, validate_resource_class, validate_security_profile, validate_tool_universe,
 };
 use self::{config::check_config, model::check_reasoning, service::check_service};
 
@@ -142,6 +142,16 @@ fn name_tool_universe(v: &mut Issues, origins: &Origins) {
 /// An issue about a field the config took from a shared object names that object and the field in it, as
 /// the check of the object on its own does (`AgentEnvironment shared spec.image.ref`), and not the config.
 fn name_shared_origins(v: &mut Issues, origins: &Origins) {
+    if let Some(name) = &origins.resource_class {
+        for issue in &mut v.0 {
+            for field in ["resources", "runtimeClassName"] {
+                let inline = format!("AgentConfig spec.environment.{field}");
+                if let Some(rest) = issue.field.strip_prefix(&inline) {
+                    issue.field = format!("ResourceClass {name} spec.{field}{rest}");
+                }
+            }
+        }
+    }
     if let Some(name) = &origins.environment {
         for issue in &mut v.0 {
             if let Some(rest) = issue.field.strip_prefix("AgentConfig spec.environment") {

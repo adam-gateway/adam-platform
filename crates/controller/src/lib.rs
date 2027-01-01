@@ -89,5 +89,5 @@ pub use sleeper::{
 };
 pub use watches::{
     services_of_access_policy, services_of_endpoint, services_of_environment, services_of_provider,
-    services_of_security_profile, services_of_tool_universe,
+    services_of_resource_class, services_of_security_profile, services_of_tool_universe,
 };

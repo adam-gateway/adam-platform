@@ -29,6 +29,7 @@ const CONFIGS: &str = "agentconfigs";
 const ENDPOINTS: &str = "modelendpoints";
 const PROVIDERS: &str = "toolproviders";
 const ENVIRONMENTS: &str = "agentenvironments";
+const CLASSES: &str = "resourceclasses";
 const POLICIES: &str = "accesspolicies";
 const UNIVERSES: &str = "tooluniverses";
 const SECURITY_PROFILES: &str = "securityprofiles";
@@ -1049,6 +1050,71 @@ async fn a_shared_environment_is_read_followed_and_given_a_status() {
     let message = r.message("team", "chat");
     assert!(message.contains("AgentEnvironment \"shared\""), "{message}");
     assert_eq!(r.digest("team", "chat"), followed, "what runs is what ran");
+    r.stop().await;
+}
+
+/// An agent whose `AgentEnvironment` names a `ResourceClass` follows an edit of the class, and the class says who uses it, also
+/// when it is the environment alone that changes.
+#[tokio::test]
+async fn a_resource_class_named_by_an_environment_is_followed_and_given_a_status() {
+    let r = start(&[]).await;
+    let (service, config, mut environment) = chat_with_shared_environment("team");
+    environment["spec"]
+        .as_object_mut()
+        .unwrap()
+        .remove("resources");
+    environment["spec"]["resourceClassRef"] = json!({ "name": "small" });
+    let class = |name: &str, cpu: &str| {
+        json!({
+            "apiVersion": "agents.vymalo.com/v1alpha1", "kind": "ResourceClass",
+            "metadata": {"name": name, "namespace": "team"},
+            "spec": {"resources": {"requests": {"cpu": cpu, "memory": "256Mi"}}},
+        })
+    };
+    let users = |name: &str| {
+        r.fake.get(CLASSES, "team", name).unwrap()["status"]["usedBy"]
+            .as_array()
+            .map_or(0, Vec::len)
+    };
+    r.fake.put(CLASSES, class("small", "100m"));
+    r.fake.put(CLASSES, class("large", "400m"));
+    r.fake.put(ENVIRONMENTS, environment.clone());
+    r.fake.put(CONFIGS, config);
+    r.fake.put(SERVICES, service);
+    eventually("Ready", || {
+        r.state("team", "chat").as_deref() == Some("Ready")
+    })
+    .await;
+    eventually("the class to list its user", || users("small") == 1).await;
+    let first = r.digest("team", "chat");
+
+    // Only the class changes.
+    r.fake.put(CLASSES, class("small", "200m"));
+    eventually("the service to follow the class", || {
+        r.digest("team", "chat") != first
+    })
+    .await;
+    let second = r.digest("team", "chat");
+
+    // Only the environment changes: the old class loses its user and the new one gets it.
+    environment["spec"]["resourceClassRef"] = json!({ "name": "large" });
+    r.fake.put(ENVIRONMENTS, environment);
+    eventually("the service to follow the other class", || {
+        r.digest("team", "chat") != second
+    })
+    .await;
+    eventually("the classes to say who uses them", || {
+        users("small") == 0 && users("large") == 1
+    })
+    .await;
+
+    r.fake.delete(CLASSES, "team", "large");
+    eventually("Blocked by the deletion", || {
+        r.state("team", "chat").as_deref() == Some("Blocked")
+    })
+    .await;
+    let message = r.message("team", "chat");
+    assert!(message.contains("ResourceClass \"large\""), "{message}");
     r.stop().await;
 }
 

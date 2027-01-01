@@ -286,7 +286,7 @@ rules:
     verbs: [get, list, watch, patch]
   # aap-controller: the shared objects of the dashboard (AD-029) are read (the kinds after the first two are granted ahead of their CRDs, AD-088 to AD-091: a kind that is not installed makes its words grant nothing), to resolve a reference and to watch it, and never written (their status is, below).
   - apiGroups: [agents.vymalo.com]
-    resources: [modelendpoints, toolproviders, agentenvironments, securityprofiles, tooluniverses, accesspolicies, agentroutes]
+    resources: [modelendpoints, toolproviders, agentenvironments, securityprofiles, tooluniverses, accesspolicies, agentroutes, resourceclasses]
     verbs: [get, list, watch]
   # aap-controller, AD-088: the AgentRevision snapshots of a service that has spec.release. The operator makes each once and deletes the ones past revisions.keep, and never patches one: the spec is immutable. Its status is patched below.
   - apiGroups: [agents.vymalo.com]
@@ -298,7 +298,7 @@ rules:
   # aap-controller, K2: the status of the shared kinds (who uses them, whether they are valid, whether their agents are Ready), written
   # by server-side apply and nothing more: `patch` on the status subresource only. The two kinds themselves stay read-only (the rule above).
   - apiGroups: [agents.vymalo.com]
-    resources: [modelendpoints/status, toolproviders/status, agentenvironments/status, securityprofiles/status, tooluniverses/status, accesspolicies/status, agentroutes/status, agentrevisions/status]
+    resources: [modelendpoints/status, toolproviders/status, agentenvironments/status, securityprofiles/status, tooluniverses/status, accesspolicies/status, agentroutes/status, resourceclasses/status, agentrevisions/status]
     verbs: [patch]
   - apiGroups: [events.k8s.io]
     resources: [events]

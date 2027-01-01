@@ -107,6 +107,17 @@ spec:
                     required:
                     - ref
                     type: object
+                  resourceClassRef:
+                    description: The `ResourceClass` of this namespace that gives `resources` and `runtimeClassName`. Exclusive with both.
+                    nullable: true
+                    properties:
+                      name:
+                        description: Name of the referenced object.
+                        minLength: 1
+                        type: string
+                    required:
+                    - name
+                    type: object
                   resources:
                     description: CPU and memory of the agent container.
                     nullable: true
@@ -144,6 +155,14 @@ spec:
                         description: 'Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/'
                         type: object
                     type: object
+                  runtimeClassName:
+                    description: |-
+                      The `RuntimeClass` of the pod, such as a gVisor one. The deployment must allow it (the operator's file key
+                      `defaults.allowedRuntimeClasses`). Absent: the deployment's own.
+                    maxLength: 253
+                    minLength: 1
+                    nullable: true
+                    type: string
                   terminationGracePeriodSeconds:
                     description: The pod's `terminationGracePeriodSeconds`.
                     format: int64
@@ -202,6 +221,9 @@ spec:
                       type: object
                     type: array
                 type: object
+                x-kubernetes-validations:
+                - message: resourceClassRef is exclusive with resources and runtimeClassName
+                  rule: '!has(self.resourceClassRef) || (!has(self.resources) && !has(self.runtimeClassName))'
               environmentRef:
                 description: |-
                   A shared `AgentEnvironment` of the same namespace that stands for `environment`. Exclusive with `environment`. A
@@ -1217,7 +1239,7 @@ spec:
             - message: harness.type adam-rs needs spec.model
               rule: self.harness.type != 'adam-rs' || has(self.model)
             - message: environmentRef is exclusive with environment
-              rule: (!has(self.environmentRef) || !has(self.environment) || (!has(self.environment.image) && !has(self.environment.resources) && !has(self.environment.cache) && !has(self.environment.terminationGracePeriodSeconds) && (!has(self.environment.volumes) || self.environment.volumes.size() == 0) && (!has(self.environment.audienceTokens) || self.environment.audienceTokens.size() == 0)))
+              rule: (!has(self.environmentRef) || !has(self.environment) || (!has(self.environment.image) && !has(self.environment.resources) && !has(self.environment.resourceClassRef) && !has(self.environment.runtimeClassName) && !has(self.environment.cache) && !has(self.environment.terminationGracePeriodSeconds) && (!has(self.environment.volumes) || self.environment.volumes.size() == 0) && (!has(self.environment.audienceTokens) || self.environment.audienceTokens.size() == 0)))
             - message: securityRef is exclusive with security
               rule: (!has(self.securityRef) || !has(self.security) || (!has(self.security.runAsUser) && !has(self.security.runAsGroup) && !has(self.security.fsGroup) && !has(self.security.fsGroupChangePolicy)))
             - message: toolUniverseRef is exclusive with tools
@@ -3745,6 +3767,17 @@ spec:
                 required:
                 - ref
                 type: object
+              resourceClassRef:
+                description: The `ResourceClass` of this namespace that gives `resources` and `runtimeClassName`. Exclusive with both.
+                nullable: true
+                properties:
+                  name:
+                    description: Name of the referenced object.
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
               resources:
                 description: CPU and memory of the agent container.
                 nullable: true
@@ -3782,6 +3815,14 @@ spec:
                     description: 'Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/'
                     type: object
                 type: object
+              runtimeClassName:
+                description: |-
+                  The `RuntimeClass` of the pod, such as a gVisor one. The deployment must allow it (the operator's file key
+                  `defaults.allowedRuntimeClasses`). Absent: the deployment's own.
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                type: string
               terminationGracePeriodSeconds:
                 description: The pod's `terminationGracePeriodSeconds`.
                 format: int64
@@ -3856,6 +3897,8 @@ spec:
               rule: '!has(self.volumes) || self.volumes.all(v, v.mountPath.startsWith(''/''))'
             - message: 'an audience token''s mountPath is an absolute path: it starts with `/`'
               rule: '!has(self.audienceTokens) || self.audienceTokens.all(t, t.mountPath.startsWith(''/''))'
+            - message: resourceClassRef is exclusive with resources and runtimeClassName
+              rule: '!has(self.resourceClassRef) || (!has(self.resources) && !has(self.runtimeClassName))'
           status:
             description: |-
               What the controller observed of a shared object, one that `AgentConfig`s name by a reference (a `ModelEndpoint`, a
@@ -4820,6 +4863,183 @@ spec:
         required:
         - spec
         title: RunLease
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: resourceclasses.agents.vymalo.com
+spec:
+  group: agents.vymalo.com
+  names:
+    kind: ResourceClass
+    plural: resourceclasses
+    singular: resourceclass
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.resources.requests.cpu
+      name: CPU
+      type: string
+    - jsonPath: .spec.resources.requests.memory
+      name: Memory
+      type: string
+    - jsonPath: .spec.runtimeClassName
+      name: Runtime
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: The CPU, memory and sandbox of an agent's pod, set once and named by the AgentConfigs and AgentEnvironments that share it (resourceClassRef).
+        properties:
+          spec:
+            description: |-
+              A size that agents name instead of repeating its numbers. An `AgentConfig` names it with
+              `spec.environment.resourceClassRef`, and an `AgentEnvironment` with `spec.resourceClassRef`.
+            properties:
+              resources:
+                description: CPU and memory of the agent container.
+                properties:
+                  claims:
+                    description: |-
+                      Claims lists the names of resources, defined in spec.resourceClaims, that are used by this container.
+
+                      This is an alpha field and requires enabling the DynamicResourceAllocation feature gate.
+
+                      This field is immutable. It can only be set for containers.
+                    items:
+                      description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                      properties:
+                        name:
+                          description: Name must match the name of one entry in pod.spec.resourceClaims of the Pod where this field is used. It makes that resource available inside a container.
+                          type: string
+                        request:
+                          description: Request is the name chosen for a request in the referenced claim. If empty, everything from the claim is made available, otherwise only the result of this request.
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                  limits:
+                    additionalProperties:
+                      description: "Quantity is a fixed-point representation of a number. It provides convenient marshaling/unmarshaling in JSON and YAML, in addition to String() and AsInt64() accessors.\n\nThe serialization format is:\n\n``` <quantity>        ::= <signedNumber><suffix>\n\n\t(Note that <suffix> may be empty, from the \"\" case in <decimalSI>.)\n\n<digit>           ::= 0 | 1 | ... | 9 <digits>          ::= <digit> | <digit><digits> <number>          ::= <digits> | <digits>.<digits> | <digits>. | .<digits> <sign>            ::= \"+\" | \"-\" <signedNumber>    ::= <number> | <sign><number> <suffix>          ::= <binarySI> | <decimalExponent> | <decimalSI> <binarySI>        ::= Ki | Mi | Gi | Ti | Pi | Ei\n\n\t(International System of units; See: http://physics.nist.gov/cuu/Units/binary.html)\n\n<decimalSI>       ::= m | \"\" | k | M | G | T | P | E\n\n\t(Note that 1024 = 1Ki but 1000 = 1k; I didn't choose the capitalization.)\n\n<decimalExponent> ::= \"e\" <signedNumber> | \"E\" <signedNumber> ```\n\nNo matter which of the three exponent forms is used, no quantity may represent a number greater than 2^63-1 in magnitude, nor may it have more than 3 decimal places. Numbers larger or more precise will be capped or rounded up. (E.g.: 0.1m will rounded up to 1m.) This may be extended in the future if we require larger or smaller quantities.\n\nWhen a Quantity is parsed from a string, it will remember the type of suffix it had, and will use the same type again when it is serialized.\n\nBefore serializing, Quantity will be put in \"canonical form\". This means that Exponent/suffix will be adjusted up or down (with a corresponding increase or decrease in Mantissa) such that:\n\n- No precision is lost - No fractional digits will be emitted - The exponent (or suffix) is as large as possible.\n\nThe sign will be omitted unless the number is negative.\n\nExamples:\n\n- 1.5 will be serialized as \"1500m\" - 1.5Gi will be serialized as \"1536Mi\"\n\nNote that the quantity will NEVER be internally represented by a floating point number. That is the whole point of this exercise.\n\nNon-canonical values will still parse as long as they are well formed, but will be re-emitted in their canonical form. (So always use canonical form, or don't diff.)\n\nThis format is intended to make it difficult to use these numbers without writing some sort of special handling code in the hopes that that will cause implementors to also use a fixed point implementation."
+                      x-kubernetes-int-or-string: true
+                    description: 'Limits describes the maximum amount of compute resources allowed. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/'
+                    type: object
+                  requests:
+                    additionalProperties:
+                      description: "Quantity is a fixed-point representation of a number. It provides convenient marshaling/unmarshaling in JSON and YAML, in addition to String() and AsInt64() accessors.\n\nThe serialization format is:\n\n``` <quantity>        ::= <signedNumber><suffix>\n\n\t(Note that <suffix> may be empty, from the \"\" case in <decimalSI>.)\n\n<digit>           ::= 0 | 1 | ... | 9 <digits>          ::= <digit> | <digit><digits> <number>          ::= <digits> | <digits>.<digits> | <digits>. | .<digits> <sign>            ::= \"+\" | \"-\" <signedNumber>    ::= <number> | <sign><number> <suffix>          ::= <binarySI> | <decimalExponent> | <decimalSI> <binarySI>        ::= Ki | Mi | Gi | Ti | Pi | Ei\n\n\t(International System of units; See: http://physics.nist.gov/cuu/Units/binary.html)\n\n<decimalSI>       ::= m | \"\" | k | M | G | T | P | E\n\n\t(Note that 1024 = 1Ki but 1000 = 1k; I didn't choose the capitalization.)\n\n<decimalExponent> ::= \"e\" <signedNumber> | \"E\" <signedNumber> ```\n\nNo matter which of the three exponent forms is used, no quantity may represent a number greater than 2^63-1 in magnitude, nor may it have more than 3 decimal places. Numbers larger or more precise will be capped or rounded up. (E.g.: 0.1m will rounded up to 1m.) This may be extended in the future if we require larger or smaller quantities.\n\nWhen a Quantity is parsed from a string, it will remember the type of suffix it had, and will use the same type again when it is serialized.\n\nBefore serializing, Quantity will be put in \"canonical form\". This means that Exponent/suffix will be adjusted up or down (with a corresponding increase or decrease in Mantissa) such that:\n\n- No precision is lost - No fractional digits will be emitted - The exponent (or suffix) is as large as possible.\n\nThe sign will be omitted unless the number is negative.\n\nExamples:\n\n- 1.5 will be serialized as \"1500m\" - 1.5Gi will be serialized as \"1536Mi\"\n\nNote that the quantity will NEVER be internally represented by a floating point number. That is the whole point of this exercise.\n\nNon-canonical values will still parse as long as they are well formed, but will be re-emitted in their canonical form. (So always use canonical form, or don't diff.)\n\nThis format is intended to make it difficult to use these numbers without writing some sort of special handling code in the hopes that that will cause implementors to also use a fixed point implementation."
+                      x-kubernetes-int-or-string: true
+                    description: 'Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/'
+                    type: object
+                type: object
+              runtimeClassName:
+                description: 'The `RuntimeClass` of the pod, such as a gVisor one. The deployment must allow it. Absent: the deployment''s own.'
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                type: string
+            required:
+            - resources
+            type: object
+          status:
+            description: |-
+              What the controller observed of a shared object, one that `AgentConfig`s name by a reference (a `ModelEndpoint`, a
+              `ToolProvider` or any other shared kind): who uses it, whether it is valid and whether the agents that use it are
+              `Ready`. **No secret is ever in it**: no header value, no URL with credentials, no token; the names are those of
+              `AgentService`s of the object's own namespace.
+            nullable: true
+            properties:
+              conditions:
+                default: []
+                description: |-
+                  `Accepted`, `InUse` and `AgentsReady`; on a `ToolProvider` the deployment probes, also `Reachable` (K3b); on an accepted
+                  `ToolUniverse`, also `ToolsResolved`, which informs and gates nothing (AD-089).
+                items:
+                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      type: string
+                    observedGeneration:
+                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      format: int64
+                      type: integer
+                    reason:
+                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              observedGeneration:
+                description: The `metadata.generation` the controller last judged.
+                format: int64
+                nullable: true
+                type: integer
+              probe:
+                description: |-
+                  The MCP server's tools, on a `ToolProvider` the deployment probes (K3b, AD-053). Absent when probing is off, or
+                  when the object was not probed (invalid, a header is needed, or the server is unreachable). The reachability is the
+                  `Reachable` condition; **no tool description, schema or URL is here**.
+                nullable: true
+                properties:
+                  incomplete:
+                    description: |-
+                      The server still named a `nextCursor` after the operator read its five pages: there may be more tools than those
+                      listed, so the count is a lower bound (absent when false).
+                    type: boolean
+                  tools:
+                    default: []
+                    description: |-
+                      The tool names the server listed, sorted, each once, **at most 64** (the operator's bound: the schema has none,
+                      because only the operator writes it): the rest are counted in `toolsMore`.
+                    items:
+                      type: string
+                    type: array
+                  toolsMore:
+                    description: How many tool names are not in `tools` (absent when there are at most 64).
+                    format: int32
+                    type: integer
+                type: object
+              usedBy:
+                default: []
+                description: |-
+                  The `AgentService`s of the namespace that run a config naming this object, sorted, each once, **at most
+                  [`MAX_USED_BY`]** (the operator's bound: the schema has none, because only the operator writes it): the rest are counted
+                  in `usedByMore`.
+                items:
+                  type: string
+                type: array
+              usedByMore:
+                description: How many users are not in `usedBy` (absent when there are at most [`MAX_USED_BY`]).
+                format: int32
+                type: integer
+            type: object
+        required:
+        - spec
+        title: ResourceClass
         type: object
     served: true
     storage: true

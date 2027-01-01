@@ -60,7 +60,7 @@ use std::time::Duration;
 
 use aap_api::{
     AccessPolicy, AgentConfig, AgentEnvironment, AgentRoute, AgentService, ModelEndpoint,
-    RunEnvironment, RunLease, SecurityProfile, ToolProvider, ToolUniverse,
+    ResourceClass, RunEnvironment, RunLease, SecurityProfile, ToolProvider, ToolUniverse,
 };
 use aap_ports::annotations::RUN_POOL_LABEL;
 use aap_ports::{AlwaysLeader, LeaderElection, RuntimeId, RuntimeProvider, StoreProvisioner};
@@ -86,14 +86,14 @@ use crate::run_pool::{RunPoolContext, RunPools, reconcile_run_pool, run_pool_err
 use crate::service::{reconcile_service, service_error_policy};
 use crate::shared::{
     Shared, SharedContext, reconcile_shared, shared_error_policy, touched_by_config,
-    touched_by_service, touched_by_universe,
+    touched_by_environment, touched_by_service, touched_by_universe,
 };
 use crate::watches::{
     endpoint_of_config, environment_of_config, no_policy_of_config,
-    providers_of_config_through_universes, security_profile_of_config, services_of_access_policy,
-    services_of_endpoint, services_of_environment, services_of_provider,
-    services_of_provider_through_universes, services_of_security_profile,
-    services_of_tool_universe, tool_universes_of_config,
+    providers_of_config_through_universes, resource_class_of_config, security_profile_of_config,
+    services_of_access_policy, services_of_endpoint, services_of_environment, services_of_provider,
+    services_of_provider_through_universes, services_of_resource_class,
+    services_of_security_profile, services_of_tool_universe, tool_universes_of_config,
 };
 
 /// A handle that says whether the controllers have listed the cluster. `/readyz` reads it.
@@ -845,6 +845,14 @@ async fn run_shard<R, S>(
         (reader.clone(), config_reader.clone(), universes.clone());
     let provider_universes = universes.clone();
     let (profile_services, profile_configs) = (reader.clone(), config_reader.clone());
+    // The cache of the environments: a `ResourceClass` has users through the environments that name it. Their changes go to the
+    // services' controller and to the status controller of the classes.
+    let (environments, environment_events) =
+        reflected_by_generation(api_in::<AgentEnvironment>(&client, namespace.as_deref()));
+    let mut environment_fan = Fan::new(environment_events);
+    let environment_events = environment_fan.subscribe();
+    let (class_services, class_configs, class_environments) =
+        (reader.clone(), config_reader.clone(), environments.clone());
     let service_leader = leader.clone();
     let services = services
         .with_config(cfg.clone())
@@ -883,10 +891,18 @@ async fn run_shard<R, S>(
                 services
             },
         )
+        .watches_stream(environment_events, move |environment| {
+            services_of_environment(&environment_services, &environment_configs, &environment)
+        })
         .watches_stream(
-            isolated(api_in::<AgentEnvironment>(&client, namespace.as_deref())),
-            move |environment| {
-                services_of_environment(&environment_services, &environment_configs, &environment)
+            isolated(api_in::<ResourceClass>(&client, namespace.as_deref())),
+            move |class| {
+                services_of_resource_class(
+                    &class_services,
+                    &class_configs,
+                    &class_environments,
+                    &class,
+                )
             },
         )
         .watches_stream(universe_events, move |universe| {
@@ -976,9 +992,11 @@ async fn run_shard<R, S>(
         configs: shared_configs,
         services: shared_services,
         universes: universes.clone(),
+        environments: environments.clone(),
         config_events: Fan::new(config_events),
         service_events: Fan::new(service_events),
         universe_events: universe_fan,
+        environment_events: environment_fan,
     };
     // One line a kind: its controller, in the order they are listed in the log.
     let kinds: Vec<Pin<Box<dyn Future<Output = ()> + Send>>> = vec![
@@ -1017,6 +1035,12 @@ async fn run_shard<R, S>(
             providers_of_config_through_universes(universes.clone()),
             "toolprovider",
             true,
+        )),
+        Box::pin(shared_controller(
+            &mut deps,
+            resource_class_of_config(environments),
+            "resourceclass",
+            false,
         )),
     ];
     let feeds = deps.feeds();
@@ -1105,19 +1129,22 @@ struct SharedDeps {
     configs: Store<AgentConfig>,
     services: Store<AgentService>,
     universes: Store<ToolUniverse>,
+    environments: Store<AgentEnvironment>,
     config_events: Fan<AgentConfig>,
     service_events: Fan<AgentService>,
     universe_events: Fan<ToolUniverse>,
+    environment_events: Fan<AgentEnvironment>,
 }
 
 impl SharedDeps {
-    /// The future that drives both feeds. Every controller must have been made first: a copy is made for each.
+    /// The future that drives the feeds. Every controller must have been made first: a copy is made for each.
     fn feeds(self) -> impl Future<Output = ()> {
         let (scope, stopped) = (self.scope, self.stopped);
-        let (configs, services, universes) = (
+        let (configs, services, universes, environments) = (
             self.config_events.drive(),
             self.service_events.drive(),
             self.universe_events.drive(),
+            self.environment_events.drive(),
         );
         async move {
             until_stopped(
@@ -1125,7 +1152,7 @@ impl SharedDeps {
                 &scope,
                 GRACE,
                 async {
-                    futures::join!(configs, services, universes);
+                    futures::join!(configs, services, universes, environments);
                 },
                 signal_of(stopped),
             )
@@ -1162,7 +1189,8 @@ where
         .with_pass_timeout(deps.pass_timeout)
         .with_tracer(deps.tracer.clone())
         .with_probe(deps.probe)
-        .with_universes(deps.universes.clone()),
+        .with_universes(deps.universes.clone())
+        .with_environments(deps.environments.clone()),
     );
     let (own_c, services_c, configs_s) = (own.clone(), deps.services.clone(), deps.configs.clone());
     let config_events = deps.config_events.subscribe();
@@ -1185,6 +1213,17 @@ where
         .watches_stream(service_events, move |service| {
             touched_by_service(&service, &configs_s, &own, &named)
         });
+    // An environment that changes reaches the objects its users' configs get through it, and those that list those users.
+    let controller = if K::NAMED_BY_ENVIRONMENTS {
+        let events = deps.environment_events.subscribe();
+        let (own, named) = (own_u.clone(), named_u.clone());
+        let (services, configs) = (deps.services.clone(), deps.configs.clone());
+        controller.watches_stream(events, move |environment| {
+            touched_by_environment(&environment, &services, &configs, &own, &named)
+        })
+    } else {
+        controller
+    };
     // A universe's own status reads its parents: an edit of one reaches those that extend it.
     let controller = if K::WOKEN_BY_UNIVERSES {
         let (universes, events) = (deps.universes.clone(), deps.universe_events.subscribe());

@@ -1,4 +1,4 @@
-//! Which services a changed `ModelEndpoint`, `ToolProvider`, `ToolUniverse`, `SecurityProfile`, `AccessPolicy` or `AgentEnvironment` concerns (§60a, AD-029).
+//! Which services a changed `ModelEndpoint`, `ToolProvider`, `ToolUniverse`, `SecurityProfile`, `AccessPolicy`, `AgentEnvironment` or `ResourceClass` concerns (§60a, AD-029).
 //!
 //! A service names its config and a config names its referents, so the way from a referent to the
 //! services is two hops through the caches the controllers already keep: the configs of the
@@ -10,10 +10,10 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use aap_api::{
-    AccessPolicy, AgentConfig, AgentEnvironment, AgentService, ModelEndpoint, SecurityProfile,
-    ToolProvider, ToolUniverse,
+    AccessPolicy, AgentConfig, AgentEnvironment, AgentService, ModelEndpoint, ResourceClass,
+    SecurityProfile, ToolProvider, ToolUniverse,
 };
-use aap_domain::{References, references};
+use aap_domain::{References, class_of_environment, references};
 use kube::ResourceExt;
 use kube::runtime::reflector::{ObjectRef, Store};
 
@@ -115,6 +115,61 @@ pub(crate) fn environment_of_config(config: &AgentConfig) -> Vec<ObjectRef<Agent
         return Vec::new();
     };
     vec![ObjectRef::new(&name).within(&ns)]
+}
+
+/// The class a config with the references `r` gets in `namespace`: the one it names, or the one its environment names.
+fn class_of(
+    r: &References,
+    environments: Option<&Store<AgentEnvironment>>,
+    namespace: &str,
+) -> Option<String> {
+    r.resource_class.clone().or_else(|| {
+        let name = r.environment.as_ref()?;
+        let environment =
+            environments?.get(&ObjectRef::<AgentEnvironment>::new(name).within(namespace))?;
+        class_of_environment(&environment)
+    })
+}
+
+/// The services that run a config that gets `class` (the users of a `ResourceClass`).
+pub(crate) fn users_of_resource_class(
+    services: &Store<AgentService>,
+    configs: &Store<AgentConfig>,
+    environments: Option<&Store<AgentEnvironment>>,
+    class: &ResourceClass,
+) -> Vec<Arc<AgentService>> {
+    let (name, namespace) = (class.name_any(), class.namespace().unwrap_or_default());
+    users(services, configs, Some(&namespace), |r| {
+        class_of(r, environments, &namespace).as_deref() == Some(name.as_str())
+    })
+}
+
+/// The services to reconcile when `class` changes or is deleted: those whose config names it, itself or through its environment.
+pub fn services_of_resource_class(
+    services: &Store<AgentService>,
+    configs: &Store<AgentConfig>,
+    environments: &Store<AgentEnvironment>,
+    class: &ResourceClass,
+) -> Vec<ObjectRef<AgentService>> {
+    users_of_resource_class(services, configs, Some(environments), class)
+        .iter()
+        .map(|s| ObjectRef::from_obj(&**s))
+        .collect()
+}
+
+/// The class of a namespace that `config` gets. A closure over the cache of the environments, because one may name it.
+pub(crate) fn resource_class_of_config(
+    environments: Store<AgentEnvironment>,
+) -> impl Fn(&AgentConfig) -> Vec<ObjectRef<ResourceClass>> + Clone + Send + Sync + 'static {
+    move |config| {
+        let Some(ns) = config.namespace() else {
+            return Vec::new();
+        };
+        class_of(&references(config), Some(&environments), &ns)
+            .map(|name| ObjectRef::new(&name).within(&ns))
+            .into_iter()
+            .collect()
+    }
 }
 
 /// `root` and every universe of `namespace` that `root` extends, however far, as the cache has them.

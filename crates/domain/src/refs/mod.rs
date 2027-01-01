@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 mod environment;
+mod resource_class;
 mod security;
 mod tool_universe;
 
@@ -33,6 +34,8 @@ pub(crate) struct Origins {
     pub endpoint: Option<String>,
     /// The `AgentEnvironment` `spec.environment` was read from.
     pub environment: Option<String>,
+    /// The `ResourceClass` the environment's `resources` and `runtimeClassName` were read from.
+    pub resource_class: Option<String>,
     /// The `ToolUniverse` `spec.tools` was read from (the one the config names; its parents are folded into it).
     pub tool_universe: Option<String>,
     /// The universe whose entry won, by server name (`tools.mcpServers`), and the one that gave `githubMcp`: an issue about a
@@ -262,6 +265,7 @@ pub(crate) fn materialize(config: &AgentConfig, externals: &Externals) -> Materi
 
     // The shared environment: read into `spec.environment`, or an issue that names it.
     environment::read(config, externals, &mut out, &mut origins, &mut issues);
+    resource_class::read(externals, &mut out, &mut origins, &mut issues);
     // The shared security profile: read into `spec.security`, or an issue that names it.
     security::read(config, externals, &mut out, &mut origins, &mut issues);
 

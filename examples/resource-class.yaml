@@ -1,0 +1,16 @@
+# A ResourceClass: the CPU, memory and sandbox of an agent's pod, set once. An AgentConfig names it with
+# `spec.environment.resourceClassRef`, an AgentEnvironment with `spec.resourceClassRef`. The agent runs as if the values were written there.
+# `runtimeClassName` is for a deployment that allows it (the operator chart's `agent.allowedRuntimeClasses`).
+apiVersion: agents.vymalo.com/v1alpha1
+kind: ResourceClass
+metadata:
+  name: medium
+  namespace: another-agentic-system
+spec:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 4Gi
+  runtimeClassName: gvisor
