@@ -1,0 +1,22 @@
+# A host of 254 characters.
+# expect: Too long: may not be more than 253 bytes
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunLease
+metadata:
+  name: run-1
+  namespace: another-agentic-system
+spec:
+  environmentRef:
+    name: workspaces
+  runId: run-1
+  owner:
+    kind: User
+    id: person-1
+  repos:
+    - host: hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+      owner: example
+      name: app
+      access: Write
+  holder:
+    name: coder-0
+    uid: 7d1c6a52-3f0e-4b57-9f0b-0a6d3f3a8f10

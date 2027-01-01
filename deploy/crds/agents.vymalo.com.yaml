@@ -4187,3 +4187,641 @@ spec:
     storage: true
     subresources:
       status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: runenvironments.agents.vymalo.com
+spec:
+  group: agents.vymalo.com
+  names:
+    kind: RunEnvironment
+    plural: runenvironments
+    singular: runenvironment
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.sizeClass
+      name: Size
+      type: string
+    - jsonPath: .spec.pool.maxPods
+      name: Max
+      type: integer
+    - jsonPath: .status.pods.free
+      name: Free
+      type: integer
+    - jsonPath: .status.pods.leased
+      name: Leased
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: A pool of pods where an agent's work runs, kept ready and limited by the operator. An agent asks for a pod with a RunLease. No operator reads this kind yet.
+        properties:
+          spec:
+            description: |-
+              A pool of pods where work runs. The operator makes and owns the pods; an agent asks for one with a `RunLease`. The pods
+              hold no credential and no API token, and their hardening is fixed in code: nothing here can loosen it.
+            properties:
+              containers:
+                default:
+                  mode: None
+                description: Whether a pod offers a container daemon.
+                properties:
+                  mode:
+                    default: None
+                    description: '`None`, the only mode served.'
+                    enum:
+                    - None
+                    type: string
+                type: object
+              image:
+                description: 'The image of the run container. Absent: the operator''s default workspace image.'
+                nullable: true
+                properties:
+                  ref:
+                    description: 'The reference: a tag, or a tag and a digest.'
+                    minLength: 1
+                    type: string
+                required:
+                - ref
+                type: object
+              isolation:
+                default:
+                  mode: PodPerLease
+                  userNamespace: true
+                description: What keeps one lease from another.
+                properties:
+                  mode:
+                    default: PodPerLease
+                    description: '`PodPerLease`, the only mode served.'
+                    enum:
+                    - PodPerLease
+                    type: string
+                  userNamespace:
+                    default: true
+                    description: 'The pod has a user namespace of its own (`hostUsers: false`, AD-048). Turn it off only on a cluster that lacks them.'
+                    type: boolean
+                type: object
+              lease:
+                default:
+                  maxDurationSeconds: 28800
+                  maxRepos: 8
+                  renewSeconds: 60
+                  ttlSeconds: 180
+                description: How long a lease lives, and what it may hold.
+                properties:
+                  maxDurationSeconds:
+                    default: 28800
+                    description: The most seconds a lease holds a pod, renewed or not, up to 7 days.
+                    format: uint32
+                    maximum: 604800.0
+                    minimum: 30.0
+                    type: integer
+                  maxRepos:
+                    default: 8
+                    description: The most repositories of one lease, 1 to 16.
+                    format: uint32
+                    maximum: 16.0
+                    minimum: 1.0
+                    type: integer
+                  renewSeconds:
+                    default: 60
+                    description: 'How often the holder renews, in seconds: a hint to the holder.'
+                    format: uint32
+                    maximum: 1800.0
+                    minimum: 10.0
+                    type: integer
+                  ttlSeconds:
+                    default: 180
+                    description: Seconds without a renewal after which a lease expires, 30 to 3600.
+                    format: uint32
+                    maximum: 3600.0
+                    minimum: 30.0
+                    type: integer
+                type: object
+                x-kubernetes-validations:
+                - message: lease.ttlSeconds is at least twice lease.renewSeconds
+                  rule: self.renewSeconds * 2 <= self.ttlSeconds
+                - message: lease.maxDurationSeconds is at least lease.ttlSeconds
+                  rule: self.maxDurationSeconds >= self.ttlSeconds
+              pool:
+                description: How many pods there are, and how long a free one stays.
+                properties:
+                  idleTTLSeconds:
+                    default: 900
+                    description: Seconds a free pod stays, 60 to 86400. The pods of `minWarm` stay longer.
+                    format: uint32
+                    maximum: 86400.0
+                    minimum: 60.0
+                    type: integer
+                  maxPods:
+                    description: The most pods at once, 1 to 64, whatever their state.
+                    format: uint32
+                    maximum: 64.0
+                    minimum: 1.0
+                    type: integer
+                  minWarm:
+                    default: 0
+                    description: |-
+                      Pods kept ready that no owner has used yet, 0 to 64. A pod that has served an owner is that owner's and does not
+                      count: it would not make another person's first lease any faster.
+                    format: uint32
+                    maximum: 64.0
+                    minimum: 0.0
+                    type: integer
+                required:
+                - maxPods
+                type: object
+                x-kubernetes-validations:
+                - message: pool.minWarm is at most pool.maxPods
+                  rule: self.minWarm <= self.maxPods
+              requesters:
+                description: Who may lease a pod, 1 to 16. A pool that names nobody would serve nobody, so an empty list is refused.
+                items:
+                  description: Who may lease.
+                  properties:
+                    serviceAccount:
+                      description: A ServiceAccount of the same namespace.
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                  required:
+                  - serviceAccount
+                  type: object
+                maxItems: 16
+                type: array
+                x-kubernetes-validations:
+                - message: 'requesters names at least one ServiceAccount: nobody else may lease'
+                  rule: self.size() > 0
+              scheduling:
+                default: {}
+                description: Which nodes the pods may go to, beside what the size class and the deployment say.
+                properties:
+                  nodeSelector:
+                    additionalProperties:
+                      type: string
+                    description: Labels a node must have, at most 16.
+                    maxProperties: 16
+                    type: object
+                  tolerations:
+                    description: Taints the pods accept, at most 16.
+                    items:
+                      description: The pod this Toleration is attached to tolerates any taint that matches the triple <key,value,effect> using the matching operator <operator>.
+                      properties:
+                        effect:
+                          description: Effect indicates the taint effect to match. Empty means match all taint effects. When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
+                          type: string
+                        key:
+                          description: Key is the taint key that the toleration applies to. Empty means match all taint keys. If the key is empty, operator must be Exists; this combination means to match all values and all keys.
+                          type: string
+                        operator:
+                          description: Operator represents a key's relationship to the value. Valid operators are Exists and Equal. Defaults to Equal. Exists is equivalent to wildcard for value, so that a pod can tolerate all taints of a particular category.
+                          type: string
+                        tolerationSeconds:
+                          description: TolerationSeconds represents the period of time the toleration (which must be of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default, it is not set, which means tolerate the taint forever (do not evict). Zero and negative values will be treated as 0 (evict immediately) by the system.
+                          format: int64
+                          type: integer
+                        value:
+                          description: Value is the taint value the toleration matches to. If the operator is Exists, the value should be empty, otherwise just a regular string.
+                          type: string
+                      type: object
+                    maxItems: 16
+                    type: array
+                type: object
+              securityContext:
+                default:
+                  fsGroup: 10001
+                  runAsGroup: 10001
+                  runAsUser: 10001
+                description: The numbers the run container runs as.
+                properties:
+                  fsGroup:
+                    default: 10001
+                    description: The group of the volume's files.
+                    format: int64
+                    minimum: 1.0
+                    type: integer
+                  runAsGroup:
+                    default: 10001
+                    description: The group.
+                    format: int64
+                    minimum: 1.0
+                    type: integer
+                  runAsUser:
+                    default: 10001
+                    description: The user.
+                    format: int64
+                    minimum: 1.0
+                    type: integer
+                type: object
+              serviceAccountName:
+                description: 'A ServiceAccount you manage. Absent: the operator makes one. Its token is never mounted in a run pod.'
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                type: string
+              sizeClass:
+                description: 'A size class of the operator chart''s `runPodClasses`, by name: CPU, memory, disk and, for a sandbox, the runtime class.'
+                maxLength: 63
+                minLength: 1
+                type: string
+              storage:
+                description: Where the files of a lease are.
+                properties:
+                  mode:
+                    default: PodVolume
+                    description: '`PodVolume`, the only mode served.'
+                    enum:
+                    - PodVolume
+                    type: string
+                  mountPath:
+                    default: /work
+                    description: 'Where the volume is mounted, an absolute path. It cannot change: the files of a parked run name it.'
+                    maxLength: 253
+                    type: string
+                    x-kubernetes-validations:
+                    - message: 'storage.mountPath is an absolute path: it starts with `/`'
+                      rule: self.startsWith('/')
+                    - message: storage.mountPath cannot change
+                      rule: self == oldSelf
+                  podVolume:
+                    description: The volume each pod gets, made and deleted with it.
+                    properties:
+                      size:
+                        description: Its size, in whole `Mi`, `Gi` or `Ti`.
+                        maxLength: 16
+                        type: string
+                        x-kubernetes-validations:
+                        - message: storage.podVolume.size is a whole number of Mi, Gi or Ti, such as 20Gi
+                          rule: self.matches('^[1-9][0-9]*(Mi|Gi|Ti)$')
+                      storageClassName:
+                        description: 'The StorageClass, which also says how the volume is replicated. Absent: the cluster''s default.'
+                        maxLength: 253
+                        minLength: 1
+                        nullable: true
+                        type: string
+                    required:
+                    - size
+                    type: object
+                required:
+                - podVolume
+                type: object
+            required:
+            - pool
+            - requesters
+            - sizeClass
+            - storage
+            type: object
+          status:
+            description: What the operator observed of a pool.
+            nullable: true
+            properties:
+              conditions:
+                default: []
+                description: '`Ready` and `Saturated`.'
+                items:
+                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      type: string
+                    observedGeneration:
+                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      format: int64
+                      type: integer
+                    reason:
+                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              leases:
+                default:
+                  bound: 0
+                  pending: 0
+                description: The leases, counted.
+                properties:
+                  bound:
+                    default: 0
+                    description: Holding one.
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  pending:
+                    default: 0
+                    description: Waiting for a pod.
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                type: object
+              observedGeneration:
+                description: The `metadata.generation` the operator last judged.
+                format: int64
+                nullable: true
+                type: integer
+              pods:
+                default:
+                  free: 0
+                  leased: 0
+                  starting: 0
+                  total: 0
+                description: The pods, counted.
+                properties:
+                  free:
+                    default: 0
+                    description: Ready, and serving no lease.
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  leased:
+                    default: 0
+                    description: Serving a lease.
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  starting:
+                    default: 0
+                    description: Not ready yet.
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  total:
+                    default: 0
+                    description: All of them.
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                type: object
+            type: object
+        required:
+        - spec
+        title: RunEnvironment
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: runleases.agents.vymalo.com
+spec:
+  group: agents.vymalo.com
+  names:
+    kind: RunLease
+    plural: runleases
+    singular: runlease
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.environmentRef.name
+      name: Environment
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.podName
+      name: Pod
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: One run's claim on a pod of a RunEnvironment. The agent that runs the work writes it; the operator answers in the status. No operator reads this kind yet.
+        properties:
+          spec:
+            description: A run's claim on a pod. The holder creates it, renews it and deletes it.
+            properties:
+              environmentRef:
+                description: The pool, of the same namespace.
+                properties:
+                  name:
+                    description: The `RunEnvironment`'s name.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: a RunLease keeps its environmentRef
+                  rule: self == oldSelf
+              holder:
+                description: The pod that holds the lease now. Another worker that takes the run over writes itself here.
+                properties:
+                  name:
+                    description: The pod's name.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                  uid:
+                    description: 'The pod''s uid: a pod made again under the same name is another holder.'
+                    maxLength: 64
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                - uid
+                type: object
+              owner:
+                description: Whom the work is for. A pod serves one owner in its life.
+                properties:
+                  id:
+                    description: The platform's own opaque id, never an e-mail address or a login at a code host.
+                    maxLength: 128
+                    minLength: 1
+                    type: string
+                  kind:
+                    description: A person or an organization.
+                    enum:
+                    - User
+                    - Org
+                    type: string
+                required:
+                - id
+                - kind
+                type: object
+                x-kubernetes-validations:
+                - message: a RunLease keeps its owner
+                  rule: self == oldSelf
+              renewedAt:
+                description: When the holder last renewed, by its own clock. The operator looks only at whether it changed.
+                format: date-time
+                nullable: true
+                type: string
+              repos:
+                default: []
+                description: |-
+                  The repositories of the run, at most 16. The list may only grow. It is a count for the pool and grants nothing:
+                  whoever holds the credentials decides what may be cloned.
+                items:
+                  description: One repository of a run.
+                  properties:
+                    access:
+                      description: What the run does with it.
+                      enum:
+                      - Read
+                      - Write
+                      type: string
+                    host:
+                      description: The code host, `github.com`.
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                    name:
+                      description: Its name.
+                      maxLength: 255
+                      minLength: 1
+                      type: string
+                    owner:
+                      description: Its owner there.
+                      maxLength: 255
+                      minLength: 1
+                      type: string
+                  required:
+                  - access
+                  - host
+                  - name
+                  - owner
+                  type: object
+                maxItems: 16
+                type: array
+                x-kubernetes-validations:
+                - message: a RunLease's repos may only grow
+                  rule: oldSelf.all(r, self.exists(x, x == r))
+              runId:
+                description: The run the work belongs to, as the agent names it.
+                maxLength: 128
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: a RunLease keeps its runId
+                  rule: self == oldSelf
+            required:
+            - environmentRef
+            - holder
+            - owner
+            - runId
+            type: object
+          status:
+            description: What the operator answered.
+            nullable: true
+            properties:
+              boundAt:
+                description: When the lease got its pod, by the operator's clock.
+                format: date-time
+                nullable: true
+                type: string
+              conditions:
+                default: []
+                description: '`Assigned` and `HolderAlive`.'
+                items:
+                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      type: string
+                    observedGeneration:
+                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      format: int64
+                      type: integer
+                    reason:
+                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              directory:
+                description: The lease's own directory in the pod. The holder runs its commands there.
+                nullable: true
+                type: string
+              endedAt:
+                description: When the lease ended (`Expired`, `Failed` or `Denied`). The operator deletes it ten minutes later.
+                format: date-time
+                nullable: true
+                type: string
+              expiresAt:
+                description: When the lease expires without another renewal.
+                format: date-time
+                nullable: true
+                type: string
+              phase:
+                description: Where a lease is in its life.
+                enum:
+                - Pending
+                - Bound
+                - Expired
+                - Failed
+                - Denied
+                nullable: true
+                type: string
+              podName:
+                description: The pod, once `Bound`.
+                nullable: true
+                type: string
+              podNamespace:
+                description: The pod's namespace.
+                nullable: true
+                type: string
+              renewal:
+                description: 'The `spec.renewedAt` the operator last saw, and when it saw it: liveness is judged by the operator''s clock alone.'
+                nullable: true
+                properties:
+                  renewedAt:
+                    description: 'The holder''s `spec.renewedAt`. Absent: it had written none.'
+                    format: date-time
+                    nullable: true
+                    type: string
+                  seenAt:
+                    description: When the operator first saw that value.
+                    format: date-time
+                    type: string
+                required:
+                - seenAt
+                type: object
+            type: object
+        required:
+        - spec
+        title: RunLease
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

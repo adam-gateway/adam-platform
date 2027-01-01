@@ -1,0 +1,18 @@
+# Work never runs as root.
+# expect: Invalid value: 0: spec.securityContext.runAsUser in body should be greater than or equal to 1
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: aap-coder
+  securityContext:
+    runAsUser: 0

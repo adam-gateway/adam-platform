@@ -1,0 +1,17 @@
+# A volume that pods share is not served (AD-038).
+# expect: spec.storage.mode: Unsupported value: "SharedClaim": supported values: "PodVolume"
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+    mode: SharedClaim
+  requesters:
+    - serviceAccount: aap-coder

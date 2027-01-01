@@ -1,0 +1,22 @@
+# A holder uid of 65 characters.
+# expect: Too long: may not be more than 64 bytes
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunLease
+metadata:
+  name: run-1
+  namespace: another-agentic-system
+spec:
+  environmentRef:
+    name: workspaces
+  runId: run-1
+  owner:
+    kind: User
+    id: person-1
+  repos:
+    - host: github.com
+      owner: example
+      name: app
+      access: Write
+  holder:
+    name: coder-0
+    uid: uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu

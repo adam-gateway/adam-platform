@@ -62,6 +62,10 @@ flowchart LR
 
 The pure release resolver (R2 and the first part of R3 of AD-059) has its own page: [release channels](docs/release-channels.md).
 
+## Pool of run pods
+
+`run_pool::plan`: [its page](docs/run-pool.md).
+
 ## What `resolve` makes
 
 One `Workload` per process kind: a `combined` service has one (role `All`, `<svc>`, `scaling.workers`

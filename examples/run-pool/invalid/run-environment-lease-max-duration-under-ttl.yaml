@@ -1,0 +1,18 @@
+# A lease would be too old before it could expire.
+# expect: lease.maxDurationSeconds is at least lease.ttlSeconds
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: aap-coder
+  lease:
+    maxDurationSeconds: 120

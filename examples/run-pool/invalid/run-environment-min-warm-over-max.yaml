@@ -1,0 +1,17 @@
+# More ready pods than the pool may have.
+# expect: pool.minWarm is at most pool.maxPods
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+    minWarm: 5
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: aap-coder

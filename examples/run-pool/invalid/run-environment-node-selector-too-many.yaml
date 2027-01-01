@@ -1,0 +1,35 @@
+# 17 node labels.
+# expect: Too many: 17: must have at most 16 items
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: aap-coder
+  scheduling:
+    nodeSelector:
+      label-0: x
+      label-1: x
+      label-2: x
+      label-3: x
+      label-4: x
+      label-5: x
+      label-6: x
+      label-7: x
+      label-8: x
+      label-9: x
+      label-10: x
+      label-11: x
+      label-12: x
+      label-13: x
+      label-14: x
+      label-15: x
+      label-16: x

@@ -1,0 +1,42 @@
+# A pool of pods where an agent's work runs (§59b). No operator reads this kind yet: the object is stored and nothing starts.
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  # A size class of the operator chart's `runPodClasses`.
+  sizeClass: small
+  pool:
+    maxPods: 4
+    # Pods kept ready that nobody has used yet. Each one costs its size, all day.
+    minWarm: 0
+    idleTTLSeconds: 900
+  lease:
+    ttlSeconds: 180
+    renewSeconds: 60
+    maxDurationSeconds: 28800
+    maxRepos: 8
+  storage:
+    mountPath: /work
+    podVolume:
+      size: 20Gi
+  # Only these ServiceAccounts of the namespace may lease a pod.
+  requesters:
+    - serviceAccount: aap-coder
+---
+# The same with the defaults left out.
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces-large
+  namespace: another-agentic-system
+spec:
+  sizeClass: large
+  pool:
+    maxPods: 1
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: aap-coder

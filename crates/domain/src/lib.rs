@@ -18,6 +18,7 @@ mod refs;
 mod release;
 mod resolve;
 mod run_pods;
+pub mod run_pool;
 mod security_profile;
 mod snapshot;
 mod syntax;

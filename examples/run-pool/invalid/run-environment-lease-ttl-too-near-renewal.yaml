@@ -1,0 +1,19 @@
+# One late renewal would end the lease.
+# expect: lease.ttlSeconds is at least twice lease.renewSeconds
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: aap-coder
+  lease:
+    ttlSeconds: 60
+    renewSeconds: 40

@@ -1,0 +1,18 @@
+# A container daemon is not served (AD-043).
+# expect: spec.containers.mode: Unsupported value: "Engine": supported values: "None"
+apiVersion: agents.vymalo.com/v1alpha1
+kind: RunEnvironment
+metadata:
+  name: workspaces
+  namespace: another-agentic-system
+spec:
+  sizeClass: small
+  pool:
+    maxPods: 4
+  storage:
+    podVolume:
+      size: 20Gi
+  requesters:
+    - serviceAccount: aap-coder
+  containers:
+    mode: Engine

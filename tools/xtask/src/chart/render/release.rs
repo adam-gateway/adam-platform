@@ -55,12 +55,12 @@ fn crds_chart(helm: &Helm, crds: &Path, t: &mut Report) -> Result<()> {
     );
     let definitions = render.kind("CustomResourceDefinition");
     t.check(
-        "it holds the ten CRDs and nothing else",
-        definitions.len() == 10
+        "it holds the twelve CRDs and nothing else",
+        definitions.len() == 12
             && definitions
                 .iter()
                 .all(|crd| crd.has(&[r"^  name: .*\.agents\.vymalo\.com$"]))
-            && render.0.lines().filter(|l| l.starts_with("kind: ")).count() == 10,
+            && render.0.lines().filter(|l| l.starts_with("kind: ")).count() == 12,
     );
     Ok(())
 }

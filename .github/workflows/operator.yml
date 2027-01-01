@@ -252,7 +252,7 @@ jobs:
           done
       - name: The examples are accepted
         run: |
-          for f in examples/*.yaml; do
+          for f in examples/*.yaml examples/run-pool/*.yaml; do
             echo "::group::apply $f"
             kubectl apply -f "$f"
             echo "::endgroup::"
@@ -307,9 +307,14 @@ jobs:
       - name: Each invalid example is refused, for the reason it states
         run: |
           failed=0
-          for f in examples/invalid/*.yaml; do
+          for f in examples/invalid/*.yaml examples/run-pool/invalid/*.yaml; do
             expect=$(sed -n 's/^# expect: //p' "$f")
             if [ -z "$expect" ]; then echo "::error file=$f::no '# expect:' line"; failed=1; continue; fi
+            # A rule on a change is judged against the stored object that the example names.
+            old=$(sed -n 's/^# old: //p' "$f")
+            if [ -n "$old" ] && ! kubectl apply -f "$(dirname "$f")/$old"; then
+              echo "::error file=$f::the object it updates was refused"; failed=1; continue
+            fi
             if out=$(kubectl apply -f "$f" 2>&1); then
               echo "::error file=$f::was accepted: $out"; failed=1
             elif ! printf '%s' "$out" | grep -qF -- "$expect"; then
