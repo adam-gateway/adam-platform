@@ -44,6 +44,14 @@ pub(super) fn check_environment_at(v: &mut Issues, at_env: &str, e: &Environment
         Some(image) => check_image_ref(v, &format!("{at_env}.image.ref"), &image.reference),
     }
     check_resources_at(v, at_env, e);
+    if let Some(class) = &e.runtime_class_name
+        && !is_dns_subdomain(class)
+    {
+        v.add(
+            format!("{at_env}.runtimeClassName"),
+            "the name of a RuntimeClass: lower-case letters, digits, `-` and `.`, at most 253 characters",
+        );
+    }
 
     if let Some(cache) = &e.cache
         && !is_dns_subdomain(&cache.existing_claim)

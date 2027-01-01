@@ -45,7 +45,7 @@ use crate::status::AgentConfigStatus;
 )]
 #[serde(rename_all = "camelCase")]
 #[x_kube(validation = Rule::new("self.harness.type != 'adam-rs' || has(self.model)").message("harness.type adam-rs needs spec.model"))]
-#[x_kube(validation = Rule::new("(!has(self.environmentRef) || !has(self.environment) || (!has(self.environment.image) && !has(self.environment.resources) && !has(self.environment.cache) && !has(self.environment.terminationGracePeriodSeconds) && (!has(self.environment.volumes) || self.environment.volumes.size() == 0) && (!has(self.environment.audienceTokens) || self.environment.audienceTokens.size() == 0)))").message("environmentRef is exclusive with environment"))]
+#[x_kube(validation = Rule::new("(!has(self.environmentRef) || !has(self.environment) || (!has(self.environment.image) && !has(self.environment.resources) && !has(self.environment.resourceClassRef) && !has(self.environment.runtimeClassName) && !has(self.environment.cache) && !has(self.environment.terminationGracePeriodSeconds) && (!has(self.environment.volumes) || self.environment.volumes.size() == 0) && (!has(self.environment.audienceTokens) || self.environment.audienceTokens.size() == 0)))").message("environmentRef is exclusive with environment"))]
 #[x_kube(validation = Rule::new("(!has(self.securityRef) || !has(self.security) || (!has(self.security.runAsUser) && !has(self.security.runAsGroup) && !has(self.security.fsGroup) && !has(self.security.fsGroupChangePolicy)))").message("securityRef is exclusive with security"))]
 #[x_kube(validation = Rule::new("(!has(self.toolUniverseRef) || !has(self.tools) || (!has(self.tools.githubMcp) && (!has(self.tools.mcpServers) || self.tools.mcpServers.size() == 0) && (!has(self.tools.allowInsecureHttp) || !self.tools.allowInsecureHttp)))").message("toolUniverseRef is exclusive with tools"))]
 pub struct AgentConfigSpec {
@@ -1037,8 +1037,9 @@ pub struct McpHeader {
 
 /// The image, resources and volumes of the agent's pods. It has the shape of the spec of the
 /// later `AgentEnvironment` (§8), so a `*Ref` can join it additively.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, KubeSchema)]
 #[serde(rename_all = "camelCase")]
+#[x_kube(validation = Rule::new("!has(self.resourceClassRef) || (!has(self.resources) && !has(self.runtimeClassName))").message("resourceClassRef is exclusive with resources and runtimeClassName"))]
 pub struct Environment {
     /// The image. adam-rs ships one image for both binaries. Absent: the operator's default coder
     /// image (AD-029, the operator's file key `defaults.agentImage`; with no default configured, a config
@@ -1049,6 +1050,16 @@ pub struct Environment {
     /// CPU and memory of the agent container.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resources: Option<ResourceRequirements>,
+
+    /// The `ResourceClass` of this namespace that gives `resources` and `runtimeClassName`. Exclusive with both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_class_ref: Option<NameRef>,
+
+    /// The `RuntimeClass` of the pod, such as a gVisor one. The deployment must allow it (the operator's file key
+    /// `defaults.allowedRuntimeClasses`). Absent: the deployment's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1, max = 253))]
+    pub runtime_class_name: Option<String>,
 
     /// The shared package cache: a claim you manage, mounted at `/cache` in every pod that runs
     /// toolchains (adam-rs ADR 0040). Unset: `/cache` is a directory of the container.

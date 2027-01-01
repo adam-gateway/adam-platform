@@ -54,7 +54,7 @@ data:
       token:
         file: /var/run/secrets/aap/registry/token
     {{- end }}
-    {{- if or .Values.defaultAgentImage .Values.agent.runtimeClassName .Values.cacheAllowedClaims (and .Values.maxAccessTier (ne (toString .Values.maxAccessTier) "auto")) }}
+    {{- if or .Values.defaultAgentImage .Values.agent.runtimeClassName .Values.agent.allowedRuntimeClasses .Values.cacheAllowedClaims (and .Values.maxAccessTier (ne (toString .Values.maxAccessTier) "auto")) }}
     defaults:
       {{- with .Values.defaultAgentImage }}
       # AD-029: the image of an agent whose AgentConfig names none. A new value rolls those agents, and no other.
@@ -63,6 +63,13 @@ data:
       {{- with .Values.agent.runtimeClassName }}
       # K14a (AD-052): the RuntimeClass of every agent's own pod.
       agentRuntimeClass: {{ . | quote }}
+      {{- end }}
+      {{- with .Values.agent.allowedRuntimeClasses }}
+      # The RuntimeClasses an agent may ask for instead, itself or through a ResourceClass.
+      allowedRuntimeClasses:
+        {{- range . }}
+        - {{ . | quote }}
+        {{- end }}
       {{- end }}
       {{- with .Values.cacheAllowedClaims }}
       # K1: the claims an AgentConfig may name as its package cache.

@@ -131,6 +131,39 @@ pub fn validate_environment(
         &format!("AgentEnvironment {name} spec"),
         &environment.spec.to_environment(),
     );
+    if let Some(r) = &environment.spec.resource_class_ref {
+        let at = format!("AgentEnvironment {name} spec.resourceClassRef");
+        if environment.spec.resources.is_some() || environment.spec.runtime_class_name.is_some() {
+            v.add(
+                &at,
+                "resourceClassRef is exclusive with resources and runtimeClassName",
+            );
+        }
+        if !crate::syntax::is_dns_subdomain(&r.name) {
+            v.add(&at, format!("{:?} is not the name of an object", r.name));
+        }
+    }
+    if v.0.is_empty() { Ok(()) } else { Err(v.0) }
+}
+
+/// Judge a `ResourceClass` on its own, by the rules its values meet inline in an environment. Whether the deployment allows its
+/// `RuntimeClass` is `validate`'s `externals`. The controller writes the result as the `Accepted` condition.
+///
+/// # Errors
+///
+/// Every issue found, each naming its field (`ResourceClass medium spec.resources.limits.memory`).
+pub fn validate_resource_class(class: &aap_api::ResourceClass) -> Result<(), Vec<ConfigIssue>> {
+    let name = class.metadata.name.as_deref().unwrap_or("(unnamed)");
+    let mut v = Issues(Vec::new());
+    check_environment_at(
+        &mut v,
+        &format!("ResourceClass {name} spec"),
+        &aap_api::Environment {
+            resources: Some(class.spec.resources.clone()),
+            runtime_class_name: class.spec.runtime_class_name.clone(),
+            ..aap_api::Environment::default()
+        },
+    );
     if v.0.is_empty() { Ok(()) } else { Err(v.0) }
 }
 

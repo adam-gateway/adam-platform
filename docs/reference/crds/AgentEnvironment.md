@@ -21,12 +21,15 @@ The object is `agents.vymalo.com/v1alpha1`, namespaced, kind `AgentEnvironment`,
 | <code>spec.cache.existingClaim</code> | string | yes | — | minLength <code>1</code> | The name of a PersistentVolumeClaim in the service's namespace, `ReadWriteMany`, that you manage and whose root is writable by uid and gid 10001. The operator creates and deletes nothing; a missing claim keeps the pod `Pending`. |
 | <code>spec.image</code> | object | no | — | — | The image. Absent: the operator's default agent image, as for an inline environment. |
 | <code>spec.image.ref</code> | string | yes | — | minLength <code>1</code> | The reference: a tag, or a tag and a digest. |
+| <code>spec.resourceClassRef</code> | object | no | — | — | The `ResourceClass` of this namespace that gives `resources` and `runtimeClassName`. Exclusive with both. |
+| <code>spec.resourceClassRef.name</code> | string | yes | — | minLength <code>1</code> | Name of the referenced object. |
 | <code>spec.resources</code> | object | no | — | — | CPU and memory of the agent container. |
 | <code>spec.resources.claims</code> | array of object | no | — | — | Claims lists the names of resources, defined in spec.resourceClaims, that are used by this container. This is an alpha field and requires enabling the DynamicResourceAllocation feature gate. This field is immutable. It can only be set for containers. |
 | <code>spec.resources.claims[].name</code> | string | yes | — | — | Name must match the name of one entry in pod.spec.resourceClaims of the Pod where this field is used. It makes that resource available inside a container. |
 | <code>spec.resources.claims[].request</code> | string | no | — | — | Request is the name chosen for a request in the referenced claim. If empty, everything from the claim is made available, otherwise only the result of this request. |
 | <code>spec.resources.limits</code> | map of — | no | — | — | Limits describes the maximum amount of compute resources allowed. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/ |
 | <code>spec.resources.requests</code> | map of — | no | — | — | Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https:/… |
+| <code>spec.runtimeClassName</code> | string | no | — | minLength <code>1</code>; maxLength <code>253</code> | The `RuntimeClass` of the pod, such as a gVisor one. The deployment must allow it (the operator's file key `defaults.allowedRuntimeClasses`). Absent: the deployment's own. |
 | <code>spec.terminationGracePeriodSeconds</code> | integer | no | — | format <code>int64</code>; minimum <code>0</code> | The pod's `terminationGracePeriodSeconds`. |
 | <code>spec.volumes</code> | array of object | no | <code>[]</code> | maxItems <code>16</code> | Volumes, at most 16. None: the operator renders a Deployment. |
 | <code>spec.volumes[].mountPath</code> | string | yes | — | minLength <code>1</code> | Where it is mounted. |

@@ -104,6 +104,9 @@ impl EnvironmentForm {
         AgentEnvironmentSpec {
             image: self.image.clone(),
             resources: self.resources.clone(),
+            // No form says them yet: an object that has one is edited as YAML.
+            resource_class_ref: None,
+            runtime_class_name: None,
             cache: self.cache.clone(),
             volumes: self.volumes.clone(),
             termination_grace_period_seconds: self.termination_grace_period_seconds,

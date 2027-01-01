@@ -41,6 +41,25 @@ pub const CASES: &[Case] = &[
         "is not the name of a PersistentVolumeClaim",
         &["cacheAllowedClaims={Not A Name}"],
     ),
+    omits(
+        "by default the file names no other RuntimeClass",
+        "allowedRuntimeClasses",
+        &[],
+    ),
+    writes(
+        "agent.allowedRuntimeClasses becomes the file's allowedRuntimeClasses",
+        &[
+            "^      allowedRuntimeClasses:$",
+            "^        - \"gvisor\"$",
+            "^        - \"gvisor-large\"$",
+        ],
+        &["agent.allowedRuntimeClasses={gvisor,gvisor-large}"],
+    ),
+    refused(
+        "a RuntimeClass that is not a name is refused",
+        "is not the name of a RuntimeClass",
+        &["agent.allowedRuntimeClasses={Not A Name}"],
+    ),
     refused(
         "replicaCount is refused: the key is replicas",
         "replicaCount",

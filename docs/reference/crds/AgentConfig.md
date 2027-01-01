@@ -14,7 +14,7 @@ The fields of `spec`; the rows under a field are on the page linked after the ta
 
 | Field | Type | Required | Default | Bounds | Description |
 |---|---|---|---|---|---|
-| <code>spec.environment</code> | object | no | <code>{"volumes":[]}</code> | — | The image, resources and volumes of the agent's pods. Exclusive with `environmentRef`: with a reference, leave it empty. |
+| <code>spec.environment</code> | object | no | <code>{"volumes":[]}</code> | rule: resourceClassRef is exclusive with resources and runtimeClassName | The image, resources and volumes of the agent's pods. Exclusive with `environmentRef`: with a reference, leave it empty. |
 | <code>spec.environmentRef</code> | object | no | — | — | A shared `AgentEnvironment` of the same namespace that stands for `environment`. Exclusive with `environment`. A missing object is `ConfigInvalid`, naming it. |
 | <code>spec.extraEnv</code> | map of string | no | <code>{}</code> | — | Literal environment variables. Names only the adam binaries do not own; never a secret. |
 | <code>spec.harness</code> | object | yes | — | rule: harness.type adam-rs needs harness.adam and no harness.a2a; rule: harness.type a2a needs harness.a2a and no harness.adam | The agent framework that runs. |

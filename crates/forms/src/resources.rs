@@ -329,6 +329,8 @@ pub fn to_resources(form: &AgentForm, deployment: &Deployment, namespace: &str) 
         environment: Environment {
             image: form.image.clone().map(|reference| Image { reference }),
             cache: None,
+            resource_class_ref: None,
+            runtime_class_name: None,
             resources: deployment.resources.clone(),
             volumes: deployment.volumes.clone(),
             termination_grace_period_seconds: None,

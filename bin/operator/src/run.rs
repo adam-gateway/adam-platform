@@ -118,6 +118,12 @@ impl crate::config::Settings {
             instance: instance(),
             default_agent_image: self.defaults.agent_image.clone(),
             agent_runtime_class: self.defaults.agent_runtime_class.clone(),
+            allowed_runtime_classes: self
+                .defaults
+                .allowed_runtime_classes
+                .iter()
+                .cloned()
+                .collect(),
             run_pods: self.run_pods.clone(),
             cache_claims: self.defaults.cache_allowed_claims.iter().cloned().collect(),
             max_access_tier: self.defaults.max_access_tier,

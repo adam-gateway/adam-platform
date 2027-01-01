@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 
 use aap_api::{
     AccessPolicy, AgentConfig, AgentEnvironment, AgentRevision, AgentRoute, AgentService,
-    ModelEndpoint, RunEnvironment, RunLease, SecurityProfile, ToolProvider, ToolUniverse, crds,
+    ModelEndpoint, ResourceClass, RunEnvironment, RunLease, SecurityProfile, ToolProvider,
+    ToolUniverse, crds,
 };
 use kube::core::cel::Validator;
 use serde::Deserialize;
@@ -118,6 +119,11 @@ fn through_the_types(doc: &Value) -> Value {
         }
         Some("RunLease") => {
             let typed: RunLease = serde_json::from_value(doc.clone()).expect("a RunLease");
+            serde_json::to_value(&typed).expect("serialises")
+        }
+        Some("ResourceClass") => {
+            let typed: ResourceClass =
+                serde_json::from_value(doc.clone()).expect("a ResourceClass");
             serde_json::to_value(&typed).expect("serialises")
         }
         other => panic!("unexpected kind {other:?}"),
@@ -640,6 +646,24 @@ const BOUND_EXAMPLES: &[(&str, &str, &str, &str)] = &[
         "spec.volumes[].name",
         "maxLength",
         "environment-volume-name-too-long",
+    ),
+    (
+        "ResourceClass",
+        "spec.runtimeClassName",
+        "maxLength",
+        "resource-class-runtime-name-too-long",
+    ),
+    (
+        "AgentEnvironment",
+        "spec.runtimeClassName",
+        "maxLength",
+        "environment-runtime-name-too-long",
+    ),
+    (
+        "AgentConfig",
+        "spec.environment.runtimeClassName",
+        "maxLength",
+        "config-runtime-name-too-long",
     ),
     // access.audience (AD-028)
     (

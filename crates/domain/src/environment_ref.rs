@@ -101,6 +101,8 @@ fn empty() -> Environment {
     Environment {
         image: None,
         resources: None,
+        resource_class_ref: None,
+        runtime_class_name: None,
         cache: None,
         volumes: Vec::new(),
         termination_grace_period_seconds: None,
@@ -125,6 +127,8 @@ mod tests {
                 reference: "registry.example/agent:1.2.3".to_owned(),
             }),
             resources: None,
+            resource_class_ref: None,
+            runtime_class_name: None,
             cache: Some(Cache {
                 existing_claim: "pkg-cache".to_owned(),
             }),

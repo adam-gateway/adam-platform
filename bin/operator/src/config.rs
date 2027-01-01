@@ -263,6 +263,10 @@ pub struct DefaultsSection {
     /// The `RuntimeClass` of every agent's own pod (K14a, AD-052): the name of an object the cluster administrator made.
     #[serde(default)]
     pub agent_runtime_class: Option<String>,
+    /// The `RuntimeClass`es an `AgentConfig`, an `AgentEnvironment` or a `ResourceClass` may ask for instead of
+    /// `agentRuntimeClass`. Empty: an agent that asks for another is invalid.
+    #[serde(default)]
+    pub allowed_runtime_classes: Vec<String>,
     /// The claims the deployment allows as an agent's package cache (K1). Empty: no agent may have one.
     #[serde(default)]
     pub cache_allowed_claims: Vec<String>,
@@ -276,6 +280,7 @@ impl Default for DefaultsSection {
         Self {
             agent_image: None,
             agent_runtime_class: None,
+            allowed_runtime_classes: Vec::new(),
             cache_allowed_claims: Vec::new(),
             max_access_tier: AccessTierCap::Auto,
         }
@@ -1001,6 +1006,7 @@ pub struct Registry {
 pub struct Defaults {
     pub agent_image: Option<String>,
     pub agent_runtime_class: Option<String>,
+    pub allowed_runtime_classes: Vec<String>,
     pub cache_allowed_claims: Vec<String>,
     pub max_access_tier: AccessTierCap,
 }
@@ -1221,6 +1227,19 @@ impl Config {
                 Some(class.to_owned())
             }
         };
+        let allowed_runtime_classes: Vec<String> = defaults
+            .allowed_runtime_classes
+            .iter()
+            .map(|c| c.trim().to_owned())
+            .collect();
+        if let Some(bad) = allowed_runtime_classes
+            .iter()
+            .find(|c| !aap_domain::is_dns_subdomain(c))
+        {
+            bail!(
+                "defaults.allowedRuntimeClasses: {bad:?} is not the name of a RuntimeClass (a DNS subdomain)"
+            );
+        }
         let cache_allowed_claims: Vec<String> = defaults
             .cache_allowed_claims
             .iter()
@@ -1362,6 +1381,7 @@ impl Config {
             defaults: Defaults {
                 agent_image,
                 agent_runtime_class,
+                allowed_runtime_classes,
                 cache_allowed_claims,
                 max_access_tier: defaults.max_access_tier,
             },
@@ -2498,6 +2518,16 @@ mod tests {
             minimal()
         ));
         assert!(error.contains("defaults.agentRuntimeClass"), "{error}");
+        let error = refused(&format!(
+            "{}defaults: {{ allowedRuntimeClasses: [gvisor, 'Not A Class'] }}\n",
+            minimal()
+        ));
+        assert!(error.contains("defaults.allowedRuntimeClasses"), "{error}");
+        let s = settings(&format!(
+            "{}defaults: {{ allowedRuntimeClasses: [gvisor, ' kata '] }}\n",
+            minimal()
+        ));
+        assert_eq!(s.defaults.allowed_runtime_classes, ["gvisor", "kata"]);
         // ANR-1700, answer (c): a bare repository, `:latest` and a malformed digest are refused; an explicit tag with
         // no digest is accepted (the kind tests run `aap-stub:ci`), and so is the chart's full pin.
         for image in [

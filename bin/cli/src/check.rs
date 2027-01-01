@@ -6,7 +6,7 @@ use std::fmt;
 
 use aap_api::{
     AccessPolicy, AccessTierCap, AgentConfig, AgentEnvironment, AgentService, ModelEndpoint,
-    SecurityProfile, ToolProvider, ToolUniverse,
+    ResourceClass, SecurityProfile, ToolProvider, ToolUniverse,
 };
 use aap_domain::{ConfigIssue, Externals, ResolvedAgent, RunPodSettings};
 use serde::de::DeserializeOwned;
@@ -25,6 +25,8 @@ pub struct Settings {
     pub activity: Option<aap_domain::ActivityExternals>,
     /// `--cache-allowed-claims` (`defaults.cacheAllowedClaims`).
     pub cache_claims: Vec<String>,
+    /// `--allowed-runtime-classes` (`defaults.allowedRuntimeClasses`).
+    pub runtime_classes: Vec<String>,
     /// `--max-access-tier` (`defaults.maxAccessTier`).
     pub max_access_tier: AccessTierCap,
     /// The uid the owner reference of a rendered object names (the objects are not applied, so there is none).
@@ -147,9 +149,13 @@ fn lost_fields(input: &Value, kept: &Value, path: &str, out: &mut Vec<String>) {
 
 /// The settings the operator's messages name — its configuration file's keys since ANR-962, and the environment variables
 /// the messages of an older operator named — and the flag that is their place here.
-const SETTING_FLAGS: [(&str, &str); 8] = [
+const SETTING_FLAGS: [(&str, &str); 9] = [
     ("defaults.agentImage", "--default-agent-image"),
     ("defaults.cacheAllowedClaims", "--cache-allowed-claims"),
+    (
+        "defaults.allowedRuntimeClasses",
+        "--allowed-runtime-classes",
+    ),
     ("defaults.maxAccessTier", "--max-access-tier"),
     // The file-key form with its dot (`runPods.classes…`): the bare word is in unrelated messages (the `extraEnv` one).
     ("runPods.", "--run-pods-file"),
@@ -167,7 +173,7 @@ fn text_of(issue: &ConfigIssue) -> String {
     for kind in crate::load::KINDS {
         if let Some(rest) = field.strip_prefix(kind).and_then(|r| r.strip_prefix(' ')) {
             field = rest;
-            if kind == "ModelEndpoint" || kind == "ToolProvider" {
+            if kind == "ModelEndpoint" || kind == "ToolProvider" || kind == "ResourceClass" {
                 field = rest.split_once(' ').map_or(rest, |(_, path)| path);
             }
             break;
@@ -190,6 +196,7 @@ fn is_missing_referent(issue: &ConfigIssue) -> bool {
             "spec.model.endpointRef",
             "].providerRef",
             "spec.environmentRef",
+            "resourceClassRef",
             "spec.securityRef",
             "spec.toolUniverseRef",
             "spec.authorization.policyRef",
@@ -204,8 +211,9 @@ struct Reusable {
     files: BTreeMap<(&'static str, Key), Object>,
 }
 
-const REUSABLE_KINDS: [&str; 4] = [
+const REUSABLE_KINDS: [&str; 5] = [
     "AgentEnvironment",
+    "ResourceClass",
     "SecurityProfile",
     "ToolUniverse",
     "AccessPolicy",
@@ -243,6 +251,7 @@ pub fn check(objects: &[Object], settings: &Settings, allow_missing: bool) -> Ou
     let mut providers: BTreeMap<Key, Entry<ToolProvider>> = BTreeMap::new();
     let mut reusable = Reusable::default();
     let mut environments: BTreeMap<Key, AgentEnvironment> = BTreeMap::new();
+    let mut classes: BTreeMap<Key, ResourceClass> = BTreeMap::new();
     let mut profiles: BTreeMap<Key, SecurityProfile> = BTreeMap::new();
     let mut universes: BTreeMap<Key, ToolUniverse> = BTreeMap::new();
     let mut policies: BTreeMap<Key, AccessPolicy> = BTreeMap::new();
@@ -286,6 +295,7 @@ pub fn check(objects: &[Object], settings: &Settings, allow_missing: bool) -> Ou
             // The reusable kinds and the route are judged on their own, after the agents (`crate::reuse`).
             // Those a config or a service names are read for it, below, with their own problems left to that module.
             "AgentEnvironment" => keep(object, &mut environments, &mut reusable, &mut unreadable),
+            "ResourceClass" => keep(object, &mut classes, &mut reusable, &mut unreadable),
             "SecurityProfile" => keep(object, &mut profiles, &mut reusable, &mut unreadable),
             "ToolUniverse" => keep(object, &mut universes, &mut reusable, &mut unreadable),
             "AccessPolicy" => keep(object, &mut policies, &mut reusable, &mut unreadable),
@@ -340,6 +350,9 @@ pub fn check(objects: &[Object], settings: &Settings, allow_missing: bool) -> Ou
         let mut externals = Externals::default()
             .with_cache_claims(settings.cache_claims.iter().cloned())
             .with_max_access_tier(settings.max_access_tier);
+        externals
+            .allowed_runtime_classes
+            .extend(settings.runtime_classes.iter().cloned());
         if let Some(image) = &settings.default_image {
             externals = externals.with_default_image(image.clone());
         }
@@ -358,6 +371,14 @@ pub fn check(objects: &[Object], settings: &Settings, allow_missing: bool) -> Ou
             .and_then(|n| environments.get(&key(namespace, n)))
         {
             externals = externals.with_environment(e.clone());
+        }
+        // The class the config names, or the one its environment names.
+        let class = refs.resource_class.clone().or_else(|| {
+            let e = environments.get(&key(namespace, refs.environment.as_ref()?))?;
+            aap_domain::class_of_environment(e)
+        });
+        if let Some(c) = class.as_ref().and_then(|n| classes.get(&key(namespace, n))) {
+            externals = externals.with_resource_class(c.clone());
         }
         if let Some(p) = refs
             .security_profile
@@ -425,6 +446,9 @@ pub fn check(objects: &[Object], settings: &Settings, allow_missing: bool) -> Ou
                 .environment
                 .iter()
                 .any(|n| unreadable.contains(&("AgentEnvironment", key(namespace, n))))
+            || class
+                .iter()
+                .any(|n| unreadable.contains(&("ResourceClass", key(namespace, n))))
             || refs
                 .security_profile
                 .iter()
@@ -528,6 +552,10 @@ fn whose<'a>(
         (Some("ToolProvider"), Some(name)) => providers
             .get(&key(namespace, name))
             .map_or(service, |p| &p.object),
+        (Some("ResourceClass"), Some(name)) => reusable
+            .files
+            .get(&("ResourceClass", key(namespace, name)))
+            .unwrap_or(service),
         // The domain names an issue of a reusable object by its name (`coder-pods spec.image.ref`).
         (Some(name), Some(_)) => REUSABLE_KINDS
             .iter()

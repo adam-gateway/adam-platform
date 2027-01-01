@@ -11,7 +11,7 @@ const TWO_TEAMS: &str = r#"json:watchNamespaces=["team-a","team-b"]"#;
 /// What the READMEs of the controller's, the runtime's and the stores' crates list, and nothing else.
 pub const BASE_RULES: [&str; 13] = [
     "[agents.vymalo.com] [agentservices, agentconfigs] [get, list, watch, patch]",
-    "[agents.vymalo.com] [modelendpoints, toolproviders, agentenvironments, securityprofiles, tooluniverses, accesspolicies, agentroutes] [get, list, watch]",
+    "[agents.vymalo.com] [modelendpoints, toolproviders, agentenvironments, securityprofiles, tooluniverses, accesspolicies, agentroutes, resourceclasses] [get, list, watch]",
     "[agents.vymalo.com] [agentrevisions] [get, list, watch, create, delete]",
     "[agents.vymalo.com] [agentservices/status, agentconfigs/status] [patch]",
     SHARED_STATUS,
@@ -24,7 +24,7 @@ pub const BASE_RULES: [&str; 13] = [
     "[policy] [poddisruptionbudgets] [get, list, patch, create, delete]",
     "[\"\"] [pods] [list, watch]",
 ];
-const SHARED_STATUS: &str = "[agents.vymalo.com] [modelendpoints/status, toolproviders/status, agentenvironments/status, securityprofiles/status, tooluniverses/status, accesspolicies/status, agentroutes/status, agentrevisions/status] [patch]";
+const SHARED_STATUS: &str = "[agents.vymalo.com] [modelendpoints/status, toolproviders/status, agentenvironments/status, securityprofiles/status, tooluniverses/status, accesspolicies/status, agentroutes/status, resourceclasses/status, agentrevisions/status] [patch]";
 pub const CNPG_RULES: [&str; 2] = [
     "[postgresql.cnpg.io] [clusters] [get, list, patch, create, delete]",
     "[postgresql.cnpg.io] [databases] [get]",

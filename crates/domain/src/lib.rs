@@ -30,7 +30,7 @@ pub use digest::{canonical_json, digest_json, spec_digest};
 pub use environment_ref::{ResolvedEnvironment, resolve_environment};
 pub use externals::{
     ActivityConfigError, ActivityExternals, ActivitySecret, Externals, OperatorPeer, References,
-    references,
+    class_of_environment, references,
 };
 pub use release::{
     LiveRevision, ReleaseIssue, ReleasePlan, resolve_release, resolve_release_pinned,
@@ -50,5 +50,6 @@ pub use tool_universe::{
 };
 pub use validate::{
     ConfigIssue, name_issue, validate, validate_access_policy, validate_config, validate_endpoint,
-    validate_environment, validate_provider, validate_security_profile, validate_tool_universe,
+    validate_environment, validate_provider, validate_resource_class, validate_security_profile,
+    validate_tool_universe,
 };

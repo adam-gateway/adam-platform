@@ -92,6 +92,17 @@ pub(super) fn check_deployment_limits(
             );
         }
     }
+    if let Some(class) = &cfg.spec.environment.runtime_class_name
+        && externals.agent_runtime_class.as_ref() != Some(class)
+        && !externals.allowed_runtime_classes.contains(class)
+    {
+        v.add(
+            format!("{me} spec.environment.runtimeClassName"),
+            format!(
+                "this operator does not allow the RuntimeClass {class:?}: its deployment lists those an agent may ask for (the operator chart's `agent.allowedRuntimeClasses`, the file key `defaults.allowedRuntimeClasses`)"
+            ),
+        );
+    }
     check_activity(v, service, cfg, externals);
     // The tier of a coder (`coder.maxAccessTier`) or of an agent folder (`maxAccessTier`): neither may be above the ceiling.
     let adam = plan::adam(cfg);
