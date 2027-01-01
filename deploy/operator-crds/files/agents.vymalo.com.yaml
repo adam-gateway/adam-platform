@@ -4219,7 +4219,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: A pool of pods where an agent's work runs, kept ready and limited by the operator. An agent asks for a pod with a RunLease. No operator reads this kind yet.
+        description: A pool of pods where an agent's work runs, kept ready and limited by the operator. An agent asks for a pod with a RunLease. The operator reads it only with `runPool.enabled`, which is off by default.
         properties:
           spec:
             description: |-
@@ -4609,7 +4609,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: One run's claim on a pod of a RunEnvironment. The agent that runs the work writes it; the operator answers in the status. No operator reads this kind yet.
+        description: One run's claim on a pod of a RunEnvironment. The agent that runs the work writes it; the operator answers in the status. The operator reads it only with `runPool.enabled`, which is off by default.
         properties:
           spec:
             description: A run's claim on a pod. The holder creates it, renews it and deletes it.

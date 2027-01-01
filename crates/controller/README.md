@@ -83,11 +83,11 @@ moment its campaign holds the election.
 
 ## Release channels (AD-059)
 
-A service with `spec.release` gets one workload per live revision, `<service>-r<n>`, and **no workload of its own**. The default channel's revision is its workload and fronts the name `<service>` (`Network::front`). The controller writes `status.revisions` and `status.channels`, and the drain controller retires a revision that has drained. The steps, the two diagrams and the rules: [release channels](docs/release-channels.md). The drain: [draining revisions](docs/draining-revisions.md).
+A service with `spec.release` gets one workload per live revision, `<service>-r<n>`, and **no workload of its own**. The default channel's revision is its workload and fronts the name `<service>` (`Network::front`). The controller writes `status.revisions` and `status.channels`, and the drain controller retires a revision that has drained. The rules: [release channels](docs/release-channels.md). The drain: [draining revisions](docs/draining-revisions.md).
 
 ### Revision snapshots (AD-088)
 
-The controller makes one `AgentRevision` for each live revision and prunes the old ones, best effort: [revision snapshots](docs/revision-snapshots.md).
+The controller makes one `AgentRevision` for each live revision and prunes the old ones, best effort: [revision snapshots](docs/revision-snapshots.md). [Run pools](docs/run-pools.md).
 
 ## Suspend while blocked
 

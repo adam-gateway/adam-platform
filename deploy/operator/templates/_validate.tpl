@@ -569,6 +569,21 @@ chart refuses it first), the peers are a NetworkPolicy's and never every address
 {{- end -}}
 {{- /* Run pods (slice D15a): off by default, and then nothing of them is checked or rendered. */ -}}
 {{- include "aap.runPods.validate" . -}}
+{{- /* The pools of ready run pods: off by default. Their pods are made from the settings of run pods. */ -}}
+{{- if not (kindIs "map" .Values.runPool) -}}
+{{- fail "runPool must be a map (the pools of ready run pods, off by default)" -}}
+{{- end -}}
+{{- range $k, $_ := .Values.runPool -}}
+{{- if ne $k "enabled" -}}
+{{- fail (printf "runPool.%s is not a setting: enabled" $k) -}}
+{{- end -}}
+{{- end -}}
+{{- if not (kindIs "bool" .Values.runPool.enabled) -}}
+{{- fail "runPool.enabled must be true or false" -}}
+{{- end -}}
+{{- if and .Values.runPool.enabled (not .Values.runPods.enabled) -}}
+{{- fail "runPool.enabled needs runPods.enabled: the pods of a pool are made from its size classes, its images and its quota" -}}
+{{- end -}}
 {{- /* The Platform API component: off by default, and then nothing of it is checked or rendered. */ -}}
 {{- if not (kindIs "map" .Values.api) -}}
 {{- fail "api must be a map (the Platform API component, off by default)" -}}

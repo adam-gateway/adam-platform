@@ -4,7 +4,7 @@ sidebarTitle: "RunLease"
 
 # RunLease
 
-One run's claim on a pod of a RunEnvironment. The agent that runs the work writes it; the operator answers in the status. No operator reads this kind yet.
+One run's claim on a pod of a RunEnvironment. The agent that runs the work writes it; the operator answers in the status. The operator reads it only with `runPool.enabled`, which is off by default.
 
 The object is `agents.vymalo.com/v1alpha1`, namespaced, kind `RunLease`, plural `runleases`. `spec` is required. The table is the whole schema, one row per field path: `[]` is an array's element, `{}` a map's value. A Kubernetes type's own fields are included, because the CRD admits them.
 

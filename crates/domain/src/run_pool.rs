@@ -15,7 +15,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use aap_api::{LeaseOwner, LeasePhase, RunEnvironmentSpec};
+use aap_api::{LeaseOwner, LeasePhase, OwnerKind, RunEnvironmentSpec};
+use aap_ports::{RunPod, RunPodPhase};
 
 /// Seconds an ended lease stays, so that its holder can read why it ended.
 pub const KEEP_ENDED_SECONDS: i64 = 600;
@@ -92,6 +93,52 @@ pub struct PoolPod {
     pub digest: String,
     /// Since when it is free: when it became ready, or when its last lease was released. `None` reads as just now.
     pub free_since: Option<i64>,
+}
+
+impl PoolPod {
+    /// What a provider saw, as the plan reads it, and the time at which a pod that is not ready counts as lost.
+    ///
+    /// A pod whose owner nobody can read is lost too: it may hold somebody's files, so it goes to nobody.
+    #[must_use]
+    pub fn of(pod: &RunPod, ready_timeout: i64, now: i64) -> (Self, Option<i64>) {
+        let (mut state, since, deadline) = match pod.phase {
+            RunPodPhase::NotReady { since } => {
+                let deadline = since.saturating_add(ready_timeout);
+                if deadline <= now {
+                    (PodState::Lost, None, None)
+                } else {
+                    (PodState::Starting, None, Some(deadline))
+                }
+            }
+            RunPodPhase::Ready { since } => (PodState::Ready, Some(since), None),
+            RunPodPhase::Terminating => (PodState::Terminating, None, None),
+            RunPodPhase::Ended => (PodState::Lost, None, None),
+        };
+        let owner = pod.owner.as_ref().and_then(|o| {
+            let kind = match o.kind.as_str() {
+                "User" => OwnerKind::User,
+                "Org" => OwnerKind::Org,
+                _ => return None,
+            };
+            Some(LeaseOwner {
+                kind,
+                id: o.id.clone(),
+            })
+        });
+        if pod.owner.is_some() && owner.is_none() && state != PodState::Terminating {
+            state = PodState::Lost;
+        }
+        let pod = Self {
+            ordinal: pod.ordinal,
+            uid: pod.id.uid.clone(),
+            state,
+            owner,
+            lease: pod.lease.clone(),
+            digest: pod.digest.clone(),
+            free_since: pod.freed_at.or(since),
+        };
+        (pod, deadline)
+    }
 }
 
 /// A lease on the pool, as observed.

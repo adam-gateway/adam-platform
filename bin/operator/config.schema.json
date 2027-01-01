@@ -90,6 +90,10 @@
       ],
       "default": null
     },
+    "runPool": {
+      "description": "The pools of ready run pods (`RunEnvironment`, `RunLease`): off by default.",
+      "$ref": "#/$defs/RunPoolSection"
+    },
     "sharedPostgres": {
       "description": "The one shared PostgreSQL cluster a service may ask for a database on (`store.postgres.shared`, AD-024 amended). Absent: this\noperator has none, and a service that asks is `StoreReady: False`.",
       "anyOf": [
@@ -1312,6 +1316,18 @@
         "egressProxy",
         "gitSandbox"
       ]
+    },
+    "RunPoolSection": {
+      "description": "`runPool`: whether this operator serves `RunEnvironment`s and the `RunLease`s on them. What their pods are made from is `runPods`.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Run the controller of the pools. Needs `runPods`: the size classes, the images and the quota are that section's.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
     },
     "SecretRef": {
       "description": "Where a value the configuration file does not hold is read from (ANR-962, AD-064): a mounted file, or a variable.\n\nThe file says `{ file: /var/run/secrets/aap/registry/token }` or `{ env: NAME }` and nothing else: one key, one text.\nA value is never written in the file, and an error names the reference, never what it holds.",

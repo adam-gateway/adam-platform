@@ -60,11 +60,13 @@ use std::time::Duration;
 
 use aap_api::{
     AccessPolicy, AgentConfig, AgentEnvironment, AgentRoute, AgentService, ModelEndpoint,
-    SecurityProfile, ToolProvider, ToolUniverse,
+    RunEnvironment, RunLease, SecurityProfile, ToolProvider, ToolUniverse,
 };
+use aap_ports::annotations::RUN_POOL_LABEL;
 use aap_ports::{AlwaysLeader, LeaderElection, RuntimeId, RuntimeProvider, StoreProvisioner};
 use futures::stream::BoxStream;
 use futures::{FutureExt, Stream, StreamExt};
+use k8s_openapi::api::core::v1::Pod;
 use kube::runtime::controller::{Action, Config as ControllerConfig};
 use kube::runtime::reflector::{self, ObjectRef, Store};
 use kube::runtime::{Controller, WatchStreamExt, watcher};
@@ -80,6 +82,7 @@ use crate::options::Options;
 use crate::route::{
     RouteContext, reconcile_route, route_error_policy, routes_of_service, services_of_route,
 };
+use crate::run_pool::{RunPoolContext, RunPools, reconcile_run_pool, run_pool_error_policy};
 use crate::service::{reconcile_service, service_error_policy};
 use crate::shared::{
     Shared, SharedContext, reconcile_shared, shared_error_policy, touched_by_config,
@@ -159,6 +162,8 @@ pub struct Operator<R, S> {
     meter_tombstones: Option<crate::TombstonesFn>,
     /// The route providers of the operator's file (AD-090); none: no route is watched.
     routes: RouteProviders,
+    /// What makes the pods of run pools (§59b); none: no `RunEnvironment` is watched.
+    run_pools: Option<RunPools>,
 }
 
 impl<R, S> Operator<R, S>
@@ -204,7 +209,22 @@ where
             meter_config: crate::MeterConfig::default(),
             meter_tombstones: None,
             routes: RouteProviders::new(),
+            run_pools: None,
         }
+    }
+
+    /// Make the pods of `RunEnvironment`s and give them to `RunLease`s (§59b): a controller of its own runs in every
+    /// namespace watched. **Off without it**: no `RunEnvironment`, `RunLease` or run pod is watched.
+    #[must_use]
+    pub fn with_run_pools(mut self, pools: RunPools) -> Self {
+        self.run_pools = Some(pools);
+        self
+    }
+
+    /// Whether run pools are on ([`with_run_pools`](Self::with_run_pools)): what a composition root's test asks.
+    #[must_use]
+    pub fn has_run_pools(&self) -> bool {
+        self.run_pools.is_some()
     }
 
     /// Make `AgentRoute`s real with `providers` (AD-090): a route controller runs in every namespace watched, and each
@@ -443,6 +463,23 @@ where
                 context = context.with_routes(store.clone());
             }
             let ctx = Arc::new(context);
+            if let Some(pools) = &self.run_pools {
+                let mut pool_ctx =
+                    RunPoolContext::new(self.client.clone(), metrics.clone(), pools.clone())
+                        .with_pass_timeout(self.options.pass_timeout)
+                        .with_tracer(self.tracer.clone());
+                if let Some(clock) = &self.clock {
+                    pool_ctx = pool_ctx.with_clock(clock.clone());
+                }
+                running.push(Box::pin(run_pool_controller(
+                    self.client.clone(),
+                    shard.namespace.clone(),
+                    Arc::new(pool_ctx),
+                    self.leader.clone(),
+                    stopped.clone(),
+                    cfg.clone(),
+                )));
+            }
             let config_ctx = Arc::new(
                 ConfigContext::new(self.client.clone(), metrics.clone())
                     .with_pass_timeout(self.options.pass_timeout)
@@ -668,6 +705,59 @@ fn watched_namespaces(options: &Options) -> Vec<Option<String>> {
         }
         None => vec![None],
     }
+}
+
+/// The run pools of one namespace (§59b): woken by a `RunEnvironment`, by a lease on it, by one of its pods and by a timer. It
+/// shares nothing with the other controllers, so a cluster without its kinds slows nobody else down.
+async fn run_pool_controller(
+    client: Client,
+    namespace: Option<String>,
+    ctx: Arc<RunPoolContext>,
+    leader: Arc<dyn LeaderElection>,
+    stopped: watch::Receiver<bool>,
+    cfg: ControllerConfig,
+) {
+    let signal = |mut rx: watch::Receiver<bool>| async move {
+        // A closed channel is a stopped one.
+        let _ = rx.wait_for(|stop| *stop).await;
+    };
+    let scope = namespace.clone().unwrap_or_else(|| "(all)".to_owned());
+    let of = |namespace: Option<String>, pool: Option<&String>| {
+        namespace
+            .zip(pool)
+            .map(|(ns, pool)| ObjectRef::<RunEnvironment>::new(pool).within(&ns))
+    };
+    let run = Controller::new(
+        api_in::<RunEnvironment>(&client, namespace.as_deref()),
+        watcher::Config::default(),
+    )
+    .with_config(cfg)
+    .graceful_shutdown_on(signal(stopped.clone()))
+    .watches(
+        api_in::<RunLease>(&client, namespace.as_deref()),
+        watcher::Config::default(),
+        move |lease| of(lease.namespace(), Some(&lease.spec.environment_ref.name)),
+    )
+    .watches(
+        api_in::<Pod>(&client, namespace.as_deref()),
+        watcher::Config::default().labels(RUN_POOL_LABEL),
+        move |pod| of(pod.namespace(), pod.labels().get(RUN_POOL_LABEL)),
+    )
+    .run(
+        move |env, ctx| {
+            let leader = leader.clone();
+            async move {
+                if !leader.is_leader() {
+                    return Ok(Action::requeue(FOLLOWER_RECHECK));
+                }
+                reconcile_run_pool(env, ctx).await
+            }
+        },
+        run_pool_error_policy,
+        ctx,
+    )
+    .for_each(|result| async move { log_plumbing("runenvironment", result) });
+    until_stopped("runenvironment", &scope, GRACE, run, signal(stopped)).await;
 }
 
 /// What the route controller of one shard is given (AD-090): its cache, the changes that feed it, and the providers.

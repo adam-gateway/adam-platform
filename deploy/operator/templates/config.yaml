@@ -107,6 +107,11 @@ data:
     runPods:
       {{- toYaml $file | nindent 6 }}
     {{- end }}
+    {{- if include "aap.runPool" . }}
+    # The pools of ready run pods: a RunEnvironment keeps them, and a RunLease gets one.
+    runPool:
+      enabled: true
+    {{- end }}
     {{- if .Values.toolProbe.to }}
     toolProbe:
       enabled: true

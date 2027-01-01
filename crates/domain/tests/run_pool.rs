@@ -10,6 +10,7 @@ use aap_domain::run_pool::{
     Action, DeleteReason, EndReason, KEEP_ENDED_SECONDS, Plan, PodState, PoolLease, PoolPod,
     PoolPolicy, plan,
 };
+use aap_ports::{RunPod, RunPodOwner, RunPodPhase, RunPodRef, RunPoolId};
 use proptest::prelude::*;
 
 const NOW: i64 = 1_000_000;
@@ -653,4 +654,64 @@ proptest! {
         prop_assert_eq!(world.pods.len(), min_warm as usize);
         prop_assert!(world.pods.iter().all(|p| p.owner.is_none()));
     }
+}
+
+// ---------------------------------------------------------------- what a provider saw, as the plan reads it
+
+fn seen(phase: RunPodPhase, owner_kind: Option<&str>) -> RunPod {
+    RunPod {
+        id: RunPodRef {
+            pool: RunPoolId {
+                namespace: "n".to_owned(),
+                name: "pool".to_owned(),
+                uid: "u".to_owned(),
+            },
+            name: "pool-run-0".to_owned(),
+            uid: "p0".to_owned(),
+            version: "1".to_owned(),
+        },
+        ordinal: 0,
+        phase,
+        digest: "v1".to_owned(),
+        lease: None,
+        owner: owner_kind.map(|kind| RunPodOwner {
+            kind: kind.to_owned(),
+            id: "ada".to_owned(),
+        }),
+        freed_at: None,
+    }
+}
+
+#[test]
+fn a_pod_that_is_not_ready_in_time_is_lost() {
+    let since = NOW - 600;
+    let waits = PoolPod::of(&seen(RunPodPhase::NotReady { since }, None), 601, NOW);
+    assert_eq!(
+        (waits.0.state, waits.1),
+        (PodState::Starting, Some(NOW + 1))
+    );
+    let late = PoolPod::of(&seen(RunPodPhase::NotReady { since }, None), 600, NOW);
+    assert_eq!((late.0.state, late.1), (PodState::Lost, None));
+}
+
+#[test]
+fn a_pod_whose_owner_cannot_be_read_serves_nobody() {
+    let state = |phase, owner| PoolPod::of(&seen(phase, owner), 600, NOW).0.state;
+    let ready = RunPodPhase::Ready { since: NOW };
+    assert_eq!(state(ready, Some("User")), PodState::Ready);
+    assert_eq!(state(ready, Some("Robot")), PodState::Lost);
+    assert_eq!(
+        state(RunPodPhase::Terminating, Some("Robot")),
+        PodState::Terminating,
+        "it is going already"
+    );
+}
+
+#[test]
+fn a_pod_is_free_since_its_last_lease_left_it() {
+    let ready = RunPodPhase::Ready { since: NOW - 50 };
+    let mut pod = seen(ready, Some("User"));
+    assert_eq!(PoolPod::of(&pod, 600, NOW).0.free_since, Some(NOW - 50));
+    pod.freed_at = Some(NOW - 5);
+    assert_eq!(PoolPod::of(&pod, 600, NOW).0.free_since, Some(NOW - 5));
 }

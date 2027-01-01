@@ -81,6 +81,9 @@ pub struct Config {
     /// The providers an `AgentRoute` may name (AD-090): `routes.providers.<name>`. Absent or empty: the operator watches no route.
     #[serde(default)]
     pub routes: RoutesSection,
+    /// The pools of ready run pods (`RunEnvironment`, `RunLease`): off by default.
+    #[serde(default)]
+    pub run_pool: RunPoolSection,
     /// The `Lease` of a leader election (K7a).
     #[serde(default)]
     pub leader_election: LeaderElectionSection,
@@ -367,6 +370,15 @@ pub struct ActivitySection {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrainSection {
     /// Run the drain controller. Needs `activity.enabled`: it asks over the activity listener, with its bearer.
+    #[serde(default)]
+    pub enabled: bool,
+}
+
+/// `runPool`: whether this operator serves `RunEnvironment`s and the `RunLease`s on them. What their pods are made from is `runPods`.
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RunPoolSection {
+    /// Run the controller of the pools. Needs `runPods`: the size classes, the images and the quota are that section's.
     #[serde(default)]
     pub enabled: bool,
 }
@@ -933,6 +945,8 @@ pub struct Settings {
     pub leader: Leader,
     /// The route providers, by the name a route's `providerRef` gives (AD-090). Empty: no route controller runs.
     pub routes: std::collections::BTreeMap<String, RouteProviderSetting>,
+    /// Whether the controller of the run pools runs (`runPool.enabled`).
+    pub run_pool: bool,
     /// The pod-minute meter, when `metering.enabled` is set.
     pub metering: Option<Metering>,
     /// The shared PostgreSQL cluster, when the file names one.
@@ -1254,6 +1268,12 @@ impl Config {
             );
         }
 
+        if self.run_pool.enabled && self.run_pods.is_none() {
+            bail!(
+                "runPool.enabled is set and runPods is not: the pods of a pool are made from the size classes, the images and the quota of runPods. Add that section"
+            );
+        }
+
         let routes = Self::route_settings(self.routes)?;
         if !(1..=500).contains(&self.revisions.keep) {
             bail!(
@@ -1372,6 +1392,7 @@ impl Config {
             },
             metering,
             routes,
+            run_pool: self.run_pool.enabled,
             shared_postgres,
             activator,
             log_filter: self.log.filter,
@@ -2714,6 +2735,21 @@ mod tests {
             run_pods["networkPolicy"]["enabled"] = serde_json::json!(false);
         }));
         assert!(error.contains("enabled"), "{error}");
+    }
+
+    #[test]
+    fn the_run_pools_are_off_until_said_and_need_the_run_pods() {
+        assert!(!settings(&minimal()).run_pool);
+        assert!(!settings(&with_run_pods(|_| {})).run_pool);
+        let on = |text: String| {
+            let mut document: serde_json::Value = serde_yaml::from_str(&text).unwrap();
+            document["runPool"] = serde_json::json!({ "enabled": true });
+            document.to_string()
+        };
+        assert!(settings(&on(with_run_pods(|_| {}))).run_pool);
+        let error = refused(&on(minimal()));
+        assert!(error.contains("runPool.enabled"), "{error}");
+        assert!(error.contains("runPods"), "{error}");
     }
 
     fn temp(name: &str) -> std::path::PathBuf {

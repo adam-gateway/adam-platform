@@ -17,3 +17,11 @@ routes:
     web:
       kind: ingress
       ingressClassName: aap-e2e-no-controller
+
+# The pools of ready run pods. The pool of this test names the stand-in as its image (it has the `tini` and the `sleep` a run pod is kept alive
+# with), so the deployment allows it.
+runPods:
+  enabled: true
+  extraAllowedImages: ["aap-stub:ci"]
+runPool:
+  enabled: true

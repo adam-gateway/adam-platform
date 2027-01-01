@@ -339,6 +339,7 @@ dependencies = [
  "aap-ports",
  "aap-registry",
  "aap-route-ingress",
+ "aap-runpool-kubernetes",
  "aap-runtime-kubernetes",
  "aap-store-cnpg",
  "aap-store-postgres",

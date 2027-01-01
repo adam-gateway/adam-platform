@@ -17,7 +17,7 @@ The design is [§59a](../architecture/README.md).
 | [`SecurityProfile`](crds/SecurityProfile.md) | A pod security context that several agents share: the numbers, the fixed hardening, and `requireDigest` |
 | [`AgentEnvironment`](crds/AgentEnvironment.md) | The image, resources, cache, volumes and audience tokens of an agent's pods, set once |
 | [`AgentRevision`](crds/AgentRevision.md) | An immutable snapshot of one revision of a released service, written by the operator |
-| [`RunEnvironment`](crds/RunEnvironment.md) | A pool of pods where an agent's work runs, and its limits. **No operator reads it yet** |
-| [`RunLease`](crds/RunLease.md) | One run's claim on a pod of a `RunEnvironment`, written by the agent. **No operator reads it yet** |
+| [`RunEnvironment`](crds/RunEnvironment.md) | A pool of pods where an agent's work runs, and its limits. Read only with `runPool.enabled` |
+| [`RunLease`](crds/RunLease.md) | One run's claim on a pod of a `RunEnvironment`, written by the agent. Read only with `runPool.enabled` |
 
 The command line is [`aapctl`](cli.md): `validate` and `render` offline, and the Platform API's commands.

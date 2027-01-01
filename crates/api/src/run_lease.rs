@@ -23,7 +23,7 @@ pub const MAX_LEASE_REPOS: usize = 16;
     namespaced,
     status = "RunLeaseStatus",
     derive = "PartialEq",
-    doc = "One run's claim on a pod of a RunEnvironment. The agent that runs the work writes it; the operator answers in the status. No operator reads this kind yet.",
+    doc = "One run's claim on a pod of a RunEnvironment. The agent that runs the work writes it; the operator answers in the status. The operator reads it only with `runPool.enabled`, which is off by default.",
     printcolumn(
         name = "Environment",
         type_ = "string",
@@ -197,4 +197,32 @@ pub enum LeasePhase {
     Failed,
     /// The pool refuses it.
     Denied,
+}
+
+/// The annotation by which a holder says that it stopped every process of its run and wiped the directory. `"true"`, written
+/// before the lease is deleted. Without it the pod is deleted with the lease.
+pub const RUN_CLEANED_ANNOTATION: &str = "agents.vymalo.com/run-cleaned";
+
+/// Condition types and reasons of a `RunLease`.
+pub mod run_lease_condition {
+    /// The lease has a pod.
+    pub const ASSIGNED: &str = "Assigned";
+    /// It has one.
+    pub const POD_ASSIGNED: &str = "PodAssigned";
+    /// A pod is on its way, or one is about to be free.
+    pub const WAITING: &str = "WaitingForPod";
+    /// Every pod the pool may have is in use.
+    pub const POOL_FULL: &str = "PoolFull";
+    /// Its `RunEnvironment` is gone.
+    pub const ENVIRONMENT_GONE: &str = "EnvironmentGone";
+    /// Its holder stopped renewing.
+    pub const NOT_RENEWED: &str = "NotRenewed";
+    /// It held its pod for as long as a lease may.
+    pub const MAX_DURATION: &str = "MaxDuration";
+    /// Its pod is gone.
+    pub const POD_LOST: &str = "PodLost";
+    /// The ServiceAccount that asked is not in `requesters`, or its pod is not there to prove it.
+    pub const REQUESTER_NOT_ALLOWED: &str = "RequesterNotAllowed";
+    /// It names more repositories than the pool allows.
+    pub const TOO_MANY_REPOS: &str = "TooManyRepos";
 }

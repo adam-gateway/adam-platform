@@ -465,6 +465,30 @@ where
     }
 }
 
+/// The run pools over the cluster client, when the file turns them on. Else the operator is left as it was, and watches neither kind.
+#[cfg(feature = "runtime-kubernetes")]
+fn compose_run_pools<R, S>(
+    operator: aap_controller::Operator<R, S>,
+    enabled: bool,
+    settings: Option<&aap_domain::RunPodSettings>,
+    client: &kube::Client,
+) -> aap_controller::Operator<R, S>
+where
+    R: aap_ports::RuntimeProvider + Clone + 'static,
+    S: aap_ports::StoreProvisioner + Clone + 'static,
+{
+    let Some(settings) = settings.filter(|_| enabled) else {
+        return operator;
+    };
+    tracing::info!("run environments are served: a lease gets a run pod of its pool");
+    operator.with_run_pools(aap_controller::RunPools {
+        provider: std::sync::Arc::new(aap_runpool_kubernetes::KubernetesRunPodProvider::new(
+            client.clone(),
+        )),
+        settings: std::sync::Arc::new(settings.clone()),
+    })
+}
+
 /// The route providers of the file (AD-090), made and handed to the operator: `ingress` over the cluster client, `none` as it is.
 /// With none named the operator is left as it was, and watches no route.
 #[cfg(feature = "runtime-kubernetes")]
@@ -682,6 +706,12 @@ async fn run_with(settings: crate::config::Settings, tracer: aap_trace::Tracer) 
     );
     let operator = compose_github_apps(operator, settings.github_apps.as_ref(), &routes_client)?;
     let operator = compose_routes(operator, &settings.routes, &routes_client)?;
+    let operator = compose_run_pools(
+        operator,
+        settings.run_pool,
+        settings.run_pods.as_ref(),
+        &routes_client,
+    );
     // The meter sends only while this replica leads (`Operator::run` gates it); the sink is kept to flush on the way out.
     let (operator, meter_sink) = compose_meter(operator, meter, meter_client, meter_home);
 
@@ -899,6 +929,28 @@ mod tests {
     }
 
     /// ADR 0131: the directory the file names is the one the operator is handed. Delete the call and this fails.
+    #[tokio::test]
+    async fn the_operator_is_composed_with_the_run_pools_only_when_they_are_on() {
+        let settings = aap_domain::RunPodSettings::offering(["standard"]);
+        let has = |enabled, settings| {
+            let bare = compose(
+                client(),
+                aap_ports::memory::MemoryRuntime::new(),
+                aap_ports::memory::MemoryStore::new(),
+                std::sync::Arc::new(|_| aap_ports::OwnerHandle::none()),
+                aap_controller::Options::default(),
+                &aap_trace::Tracer::off(),
+                std::sync::Arc::new(aap_ports::AlwaysLeader::default()),
+                None,
+                false,
+            );
+            compose_run_pools(bare, enabled, settings, &client()).has_run_pools()
+        };
+        assert!(has(true, Some(&settings)));
+        assert!(!has(false, Some(&settings)));
+        assert!(!has(true, None));
+    }
+
     #[tokio::test]
     async fn the_operator_is_composed_with_the_github_app_directory_the_file_names() {
         let bare = || {
