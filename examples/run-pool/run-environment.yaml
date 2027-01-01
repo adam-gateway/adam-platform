@@ -1,4 +1,5 @@
-# A pool of pods where an agent's work runs (§59b). No operator reads this kind yet: the object is stored and nothing starts.
+# A pool of pods where an agent's work runs (§59b). The operator reads it only with the chart's
+# `runPool.enabled`, which is off by default: without it the object is stored and nothing starts.
 apiVersion: agents.vymalo.com/v1alpha1
 kind: RunEnvironment
 metadata:

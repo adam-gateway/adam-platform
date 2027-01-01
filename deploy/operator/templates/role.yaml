@@ -98,6 +98,23 @@ rules:
     resources: [pods]
     verbs: [delete]
   {{- end }}
+  {{- if include "aap.runPool" $ }}
+  # runPool: the pools of ready run pods. The operator reads the environments and the leases, puts its finalizer on both (`patch`), writes
+  # their status, and deletes a lease that ended a while ago. The pods of a pool are its own: `get` is also how it reads who holds a lease.
+  # The accounts and the network policies of the pools are in the rules above.
+  - apiGroups: [agents.vymalo.com]
+    resources: [runenvironments]
+    verbs: [get, list, watch, patch]
+  - apiGroups: [agents.vymalo.com]
+    resources: [runleases]
+    verbs: [get, list, watch, patch, delete]
+  - apiGroups: [agents.vymalo.com]
+    resources: [runenvironments/status, runleases/status]
+    verbs: [patch]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, create, patch]
+  {{- end }}
   {{- if $.Values.storeCnpg }}
   # aap-store-cnpg: the Cluster of a service that asks for one. `list` is for the retention sweep (the retained Clusters, and the
   # `ensure: absent` role entries of deleted cnpgRef agents that it removes once CloudNativePG has dropped the role). None on

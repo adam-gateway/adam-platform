@@ -1,7 +1,7 @@
 //! The kind end-to-end of the shared kinds (AD-088 to AD-091): ONE operator, installed from its chart with a route provider of kind
 //! `ingress`, reconciles ONE agent. The agent reads an AgentEnvironment, a SecurityProfile, a ToolUniverse (which extends another) and an
 //! AccessPolicy through its references. A deleted SecurityProfile blocks the service and leaves what runs alone. An AgentRoute makes an
-//! Ingress, and takes it away.
+//! Ingress, and takes it away. A RunEnvironment keeps a pod ready, and the agent's pod leases it, and can lease nothing in another's name.
 //!
 //! What it does NOT prove:
 //!
@@ -11,6 +11,8 @@
 //!   tests of the route controller.
 //! - that the audience of an AccessPolicy reaches Keycloak: the operator lists the service in the policy's `usedBy`, and does no more.
 //! - the Platform API (off) and its routes for these kinds (api-e2e's), the registry, run pods, a second namespace or a second replica.
+//! - that an agent asks for a run pod by itself: this test writes the lease, as the agent's account and with its pod's name in the request.
+//! - that the network plugin enforces the policy of a run pod.
 //!
 //! It needs kubectl and helm, and a kind cluster that has the operator image (`OPERATOR_IMAGE_*`, by default `operator:smoke`) and the
 //! stand-in (`AGENT_IMAGE`, by default `aap-stub:ci`). An AgentEnvironment has no pull policy, so the operator renders `IfNotPresent` and
@@ -20,8 +22,8 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use super::{
-    AgentValues, Place, RELEASE, Run, find, folder, gone, ok, restarts, secs, stand_in, step,
-    throwaway_cluster,
+    AgentValues, Place, RELEASE, Run, checked, find, folder, gone, kubectl, ok, restarts, secs,
+    stand_in, step, throwaway_cluster,
 };
 
 const NAMESPACE: &str = "aap-e2e-shared";
@@ -36,6 +38,10 @@ const UNIVERSE: &str = "tooluniverse/e2e-review";
 const BASE: &str = "tooluniverse/e2e-base";
 const POLICY: &str = "accesspolicy/e2e-readers";
 const SHARED: [&str; 5] = [ENVIRONMENT, PROFILE, UNIVERSE, BASE, POLICY];
+/// The RunEnvironment, its first pod and a lease on it.
+const POOL: &str = "e2e-pool";
+const POOL_POD: &str = "pod/e2e-pool-run-0";
+const LEASE: &str = "runlease/e2e-run";
 /// The AgentRoute, and so the Ingress.
 const ROUTE: &str = "sk-route";
 const HOST: &str = "sk.e2e.example.test";
@@ -56,6 +62,7 @@ pub fn run() -> Result<()> {
         let runs = an_agent(&run)?;
         without_its_profile(&run, &runs)?;
         a_route(&run, &runs)?;
+        a_run_pool(&run)?;
         nothing_leaked(&run, &operator)
     })?;
     println!("\nShared-kinds end-to-end passed");
@@ -463,8 +470,137 @@ fn is_the_routes(ingress: &Value, route_uid: &Value) -> Result<()> {
     Ok(())
 }
 
+/// A lease on the pool, held by a pod.
+fn lease(holder: &Value) -> Value {
+    json!({
+        "apiVersion": "agents.vymalo.com/v1alpha1",
+        "kind": "RunLease",
+        "metadata": {"name": name_of(LEASE)},
+        "spec": {
+            "environmentRef": {"name": POOL},
+            "runId": "e2e",
+            "owner": {"kind": "User", "id": "e2e"},
+            "repos": [],
+            "holder": {"name": holder["metadata"]["name"], "uid": holder["metadata"]["uid"]},
+        },
+    })
+}
+
+/// What the API server knows of a request made with the token of a pod: the account, and the pod the token is bound to.
+fn as_pod(pod: &Value, uid: &Value) -> Result<[String; 3]> {
+    let text = |value: &Value| value.as_str().map(String::from).context("a pod has a name");
+    let account = text(&pod["spec"]["serviceAccountName"])?;
+    let namespace = text(&pod["metadata"]["namespace"])?;
+    Ok([
+        format!("--as=system:serviceaccount:{namespace}:{account}"),
+        format!(
+            "--as-user-extra=authentication.kubernetes.io/pod-name={}",
+            text(&pod["metadata"]["name"])?
+        ),
+        format!(
+            "--as-user-extra=authentication.kubernetes.io/pod-uid={}",
+            text(uid)?
+        ),
+    ])
+}
+
+fn a_run_pool(run: &Run) -> Result<()> {
+    step(
+        "9. a RunEnvironment keeps a pod ready; the agent's pod leases it, and nobody leases in its name",
+    );
+    let place = run.home();
+    let selector = format!("app.kubernetes.io/instance={AGENT},app.kubernetes.io/component=agent");
+    let pods = find(&["-n", place.name, "pod", "-l", &selector])?.unwrap_or_default();
+    let holder = &pods["items"][0];
+    let account = &holder["spec"]["serviceAccountName"];
+    ensure!(account.is_string(), "the pod of {AGENT} names no account");
+    for object in [
+        json!({
+            "apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role",
+            "metadata": {"name": POOL},
+            "rules": [{"apiGroups": ["agents.vymalo.com"], "resources": ["runleases"],
+                "verbs": ["get", "create", "patch", "delete"]}],
+        }),
+        json!({
+            "apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
+            "metadata": {"name": POOL},
+            "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": POOL},
+            "subjects": [{"kind": "ServiceAccount", "name": account, "namespace": place.name}],
+        }),
+    ] {
+        run.put(object, &["-n", place.name])?;
+    }
+    place.ours(
+        "RunEnvironment",
+        POOL,
+        json!({
+            "sizeClass": "standard",
+            "image": {"ref": stand_in()},
+            "pool": {"maxPods": 1, "minWarm": 1},
+            "storage": {"podVolume": {"size": "64Mi"}},
+            "requesters": [{"serviceAccount": account}],
+        }),
+    )?;
+    place.await_object(
+        &format!("runenvironment/{POOL}"),
+        secs(180),
+        "to have a free pod",
+        |pool| pool["status"]["pods"]["free"] == 1 && statuses(pool, &["Ready"]) == ["True"],
+    )?;
+    let first = place.read(POOL_POD)?["metadata"]["uid"].clone();
+    ok(format!("{POOL_POD} is ready before anybody asks"));
+
+    let file = lease(holder).to_string();
+    let write = |who: [String; 3], verb: &[&str], input: Option<&str>| {
+        let who = who.each_ref().map(String::as_str);
+        checked(&kubectl(&[&["-n", place.name], verb, &who].concat()), input)
+    };
+    let create = ["create", "-f", "-"];
+    let other = json!("00000000-0000-0000-0000-000000000000");
+    let refused = write(as_pod(holder, &other)?, &create, Some(&file))
+        .err()
+        .map(|why| format!("{why:#}"))
+        .context("another pod of the account made a lease in the name of the agent's pod")?;
+    ensure!(
+        refused.contains("a pod writes its own run leases alone"),
+        "the lease was refused, and not by the policy: {refused}"
+    );
+    let itself = || as_pod(holder, &holder["metadata"]["uid"]);
+    write(itself()?, &create, Some(&file)).context("the agent's pod makes its lease")?;
+    let bound = place.await_object(LEASE, secs(60), "to be Bound", |lease| {
+        lease["status"]["phase"] == "Bound"
+    })?;
+    ensure!(
+        format!(
+            "pod/{}",
+            bound["status"]["podName"].as_str().unwrap_or_default()
+        ) == POOL_POD,
+        "the lease has another pod: {}",
+        bound["status"]
+    );
+    ok(
+        "a lease in another pod's name is refused by the policy, and the agent's pod gets the ready pod",
+    );
+
+    write(itself()?, &["delete", LEASE, "--wait=false"], None)?;
+    gone(place, LEASE)?;
+    place.await_object(POOL_POD, secs(180), "to be a new pod", |pod| {
+        pod["metadata"]["uid"] != first && pod["metadata"]["deletionTimestamp"].is_null()
+    })?;
+    ok(
+        "the lease given back without a clean-up: its pod is deleted, and a new one takes its place",
+    );
+
+    let pool = format!("runenvironment/{POOL}");
+    place.kubectl(&["delete", &pool, "--wait=true", "--timeout=60s"])?;
+    gone(place, &pool)?;
+    gone(place, POOL_POD)?;
+    ok("the pool deleted: no pod of it is left");
+    Ok(())
+}
+
 fn nothing_leaked(run: &Run, operator: &str) -> Result<()> {
-    step("9. no secret value in the operator's log, and no panic");
+    step("10. no secret value in the operator's log, and no panic");
     let log = run
         .operator_log(operator)?
         .with_context(|| format!("the log of {operator} was not read"))?;

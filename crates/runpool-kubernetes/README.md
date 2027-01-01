@@ -1,7 +1,7 @@
 # aap-runpool-kubernetes
 
 The Kubernetes `RunPodProvider` of [`aap-ports`](../ports/README.md): it makes, lists, marks and deletes the pods of a
-`RunEnvironment`. **No binary uses it yet.** Which pod to make, and who gets it, is decided by
+`RunEnvironment`. The operator uses it when `runPool.enabled` is on, and it is off by default. Which pod to make, and who gets it, is decided by
 [`aap_domain::run_pool`](../domain/docs/run-pool.md).
 
 ```rust,ignore
@@ -54,5 +54,5 @@ Nothing on Secrets.
 ## Tests
 
 `tests/api.rs` runs `run_pod_provider_conformance!` against a fake API server, and checks the objects the suite cannot see.
-The fake holds to the name, version and uid rules above. It validates nothing and collects no garbage, and no real cluster
-has run this crate yet.
+The fake holds to the name, version and uid rules above. It validates nothing and collects no garbage. The
+`shared-kinds-e2e` job runs this crate on a real cluster.

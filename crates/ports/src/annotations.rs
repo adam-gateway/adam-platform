@@ -8,3 +8,7 @@
 ///
 /// `agents.vymalo.com/wake-at` is the activator's: a wake request for a sleeping agent (AD-058), not a property of the agent.
 pub const TRANSIENT: &[&str] = &["agents.vymalo.com/wake-at"];
+
+/// The **label** that names the `RunEnvironment` a run pod belongs to (§59b). The provider writes it, and the controller
+/// watches the pods that have it.
+pub const RUN_POOL_LABEL: &str = "agents.vymalo.com/run-environment";

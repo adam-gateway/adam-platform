@@ -4,7 +4,7 @@ sidebarTitle: "RunEnvironment"
 
 # RunEnvironment
 
-A pool of pods where an agent's work runs, kept ready and limited by the operator. An agent asks for a pod with a RunLease. No operator reads this kind yet.
+A pool of pods where an agent's work runs, kept ready and limited by the operator. An agent asks for a pod with a RunLease. The operator reads it only with `runPool.enabled`, which is off by default.
 
 The object is `agents.vymalo.com/v1alpha1`, namespaced, kind `RunEnvironment`, plural `runenvironments`. `spec` is required. The table is the whole schema, one row per field path: `[]` is an array's element, `{}` a map's value. A Kubernetes type's own fields are included, because the CRD admits them.
 

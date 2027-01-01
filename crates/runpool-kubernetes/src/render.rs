@@ -29,8 +29,7 @@ use serde_json::Value;
 /// `app.kubernetes.io/managed-by` of what this provider makes. Not the runtime provider's value, and not that of the run pods
 /// an agent makes for itself: both list by theirs, and delete what they don't know.
 pub const MANAGED_BY: &str = "aap-run-pool";
-/// The label that names the pool.
-pub const POOL_LABEL: &str = "agents.vymalo.com/run-environment";
+pub use aap_ports::annotations::RUN_POOL_LABEL as POOL_LABEL;
 /// The label that holds a pod's number.
 pub const ORDINAL_LABEL: &str = "agents.vymalo.com/run-ordinal";
 /// The digest of what the pod was made from.

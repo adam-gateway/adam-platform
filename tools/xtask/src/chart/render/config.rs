@@ -18,12 +18,20 @@ const ACTIVITY: [&str; 3] = [
 ];
 
 /// Renders whose operator configuration is checked.
-const OPERATOR: [(&str, &[&str]); 16] = [
+const OPERATOR: [(&str, &[&str]); 18] = [
     ("the default render", &[]),
     ("the netcup render", &["examples/netcup.values.yaml"]),
     ("tests/secret.values.yaml", &["tests/secret.values.yaml"]),
     ("tests/api.values.yaml", &["tests/api.values.yaml"]),
     ("tests/runpods.values.yaml", &["tests/runpods.values.yaml"]),
+    (
+        "the run pools on",
+        &["tests/runpods.values.yaml", "runPool.enabled=true"],
+    ),
+    (
+        "tests/e2e/shared-kinds.values.yaml",
+        &["tests/e2e/shared-kinds.values.yaml"],
+    ),
     ("tests/otel.values.yaml", &["tests/otel.values.yaml"]),
     ("tests/leader.values.yaml", &["tests/leader.values.yaml"]),
     (

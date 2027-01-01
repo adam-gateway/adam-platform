@@ -3,7 +3,9 @@
 
 use std::time::Duration;
 
-use aap_ports::{Classify, ErrorClass, GithubAppSourceError, RouteError, RuntimeError, StoreError};
+use aap_ports::{
+    Classify, ErrorClass, GithubAppSourceError, RouteError, RunPodError, RuntimeError, StoreError,
+};
 use kube::runtime::finalizer;
 
 /// Why a pass failed, as opposed to what it found: a service that is blocked, invalid or unwell is
@@ -25,6 +27,9 @@ pub enum Error {
     /// A `RouteProvider` call failed: the provider's backend could not be reached.
     #[error("the route provider: {0}")]
     Route(#[from] RouteError),
+    /// A `RunPodProvider` call failed.
+    #[error("the run pod provider: {0}")]
+    RunPods(#[from] RunPodError),
     /// An object the API server sent lacks what every object has.
     #[error("malformed object: {0}")]
     Malformed(&'static str),
@@ -84,6 +89,7 @@ impl Classify for Error {
             Self::Store(e) => e.class(),
             Self::GithubApps(e) => e.class(),
             Self::Route(e) => e.class(),
+            Self::RunPods(e) => e.class(),
             Self::Malformed(_) | Self::StatusNotServed { .. } => ErrorClass::Internal,
             // Whatever was asked may well be answered next time, from another connection.
             Self::TimedOut(_) => ErrorClass::Transient,

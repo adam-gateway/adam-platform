@@ -17,7 +17,7 @@ releases it at once. The survivor serves the registry throughout ([at the end](R
 
 The ninth, [`cargo xtask cluster shared-kinds-e2e`](../../../../tools/xtask/src/cluster/e2e/shared_kinds.rs), checks the shared kinds. An agent that names an `AgentEnvironment`,
 a `SecurityProfile`, a `ToolUniverse` and an `AccessPolicy` runs what they say. A deleted profile blocks the service but leaves its pod.
-An `AgentRoute` makes an `Ingress`. The job's source says what it does not prove.
+An `AgentRoute` makes an `Ingress`. A `RunEnvironment` keeps a run pod ready. The agent's pod leases it, and nobody can lease in its name. The job's source says what it does not prove.
 
 The tenth, [`cargo xtask cluster shared-postgres-e2e`](../../../../tools/xtask/src/cluster/e2e/shared_postgres.rs), checks the shared PostgreSQL cluster. Two agents each get a database, a role
 and a Secret of their own on one server, from an administrator that is not a superuser. The server refuses each agent the other's database.

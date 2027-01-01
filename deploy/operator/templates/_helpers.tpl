@@ -117,6 +117,16 @@ plain otherwise. A DNS label may be any of those, and `namespace: on` is the boo
 {{- end -}}
 {{- end -}}
 
+{{/* The pools of ready run pods: "true" or nothing. aap.validate refuses them without run pods. */}}
+{{- define "aap.runPool" -}}
+{{- if and (kindIs "map" .Values.runPool) (eq (toString .Values.runPool.enabled) "true") -}}true{{- end -}}
+{{- end -}}
+
+{{/* The policy that lets a pod write its own leases alone (run-leases-admission.yaml). */}}
+{{- define "aap.runLeasesPolicy" -}}
+{{- printf "%s-%s-run-leases" (include "aap.fullname" .) (include "aap.watchNamespace" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
 {{/* The Secret the agents' pods read the activity bearer from (ANR-1030b): `activity.agentTokensSecret`, else the operator's own `tokenSecret`. */}}
 {{- define "aap.activityAgentSecretName" -}}
 {{- default .Values.activity.tokenSecret.name .Values.activity.agentTokensSecret.name -}}

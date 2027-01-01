@@ -48,6 +48,7 @@ mod retention;
 mod revision_snapshot;
 mod revisions;
 mod route;
+mod run_pool;
 mod service;
 mod shared;
 use idle::sleeper;
@@ -74,6 +75,9 @@ pub use pod_usage::{POD_USAGE_PERIOD, PodUsage, read_pod_usage, watch_pod_usage}
 pub use quota::{HARD, QUOTA_PERIOD, QuotaUsage, USED, read_run_pods_quota, watch_run_pods_quota};
 pub use retention::{DEFAULT_AFTER_DELETE, Retention, Swept, sweep};
 pub use route::{ROUTE_RESYNC, RouteContext, RouteProviders, reconcile_route, route_error_policy};
+pub use run_pool::{
+    RUN_POOL_RESYNC, RunPoolContext, RunPools, reconcile_run_pool, run_pool_error_policy,
+};
 pub use service::{reconcile_service, service_error_policy};
 pub use shared::{
     RESYNC, SharedContext, endpoint_error_policy, provider_error_policy, reconcile_endpoint,

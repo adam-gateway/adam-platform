@@ -33,7 +33,7 @@ pub const MAX_REQUESTERS: usize = 16;
     namespaced,
     status = "RunEnvironmentStatus",
     derive = "PartialEq",
-    doc = "A pool of pods where an agent's work runs, kept ready and limited by the operator. An agent asks for a pod with a RunLease. No operator reads this kind yet.",
+    doc = "A pool of pods where an agent's work runs, kept ready and limited by the operator. An agent asks for a pod with a RunLease. The operator reads it only with `runPool.enabled`, which is off by default.",
     printcolumn(name = "Size", type_ = "string", json_path = ".spec.sizeClass"),
     printcolumn(name = "Max", type_ = "integer", json_path = ".spec.pool.maxPods"),
     printcolumn(name = "Free", type_ = "integer", json_path = ".status.pods.free"),
@@ -352,4 +352,22 @@ pub struct LeaseCounts {
     pub pending: u32,
     /// Holding one.
     pub bound: u32,
+}
+
+/// Condition types and reasons of a `RunEnvironment`.
+pub mod run_environment_condition {
+    /// The pool can make pods.
+    pub const READY: &str = "Ready";
+    /// It can.
+    pub const RECONCILED: &str = "Reconciled";
+    /// It asks for what the deployment does not offer. Leases that have a pod keep it, and no pod is made.
+    pub const CONFIG_INVALID: &str = "ConfigInvalid";
+    /// The cluster refused a pod or what the pods share: a quota is full, a policy says no, or a name is taken.
+    pub const REFUSED: &str = "Refused";
+    /// More leases wait than the pool has or may make pods for.
+    pub const SATURATED: &str = "Saturated";
+    /// They do.
+    pub const POOL_FULL: &str = "PoolFull";
+    /// They don't.
+    pub const CAPACITY_AVAILABLE: &str = "CapacityAvailable";
 }

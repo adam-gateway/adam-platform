@@ -154,6 +154,8 @@ fn kind_of(plural: &str) -> &'static str {
         "securityprofiles" => "SecurityProfile",
         "agentroutes" => "AgentRoute",
         "agentrevisions" => "AgentRevision",
+        "runenvironments" => "RunEnvironment",
+        "runleases" => "RunLease",
         _ => "AgentConfig",
     }
 }
@@ -406,6 +408,11 @@ impl Fake {
         self.state.with(|s| s.fail_with = code);
     }
 
+    /// No path fails on purpose any more.
+    pub fn heal_paths(&self) {
+        self.state.with(|s| s.failures.clear());
+    }
+
     /// Answer the requests whose path contains `path_contains` (and whose method is `method`, or any method when it
     /// is `None`) with this status, and everything else as usual: a `Role` that does not allow one namespace answers
     /// `403` for it and for nothing else.
@@ -625,6 +632,17 @@ impl Fake {
         if call.method == "GET"
             && let Some(rest) = call.path.strip_prefix("/api/v1/")
         {
+            if call.query.split('&').any(|p| p == "watch=true") {
+                return self.watch("pods", None);
+            }
+            if let ["namespaces", ns, "pods", name] =
+                rest.split('/').collect::<Vec<_>>().as_slice()
+            {
+                return match s.pods.get(&format!("{ns}/{name}")) {
+                    Some(pod) => respond(200, pod),
+                    None => not_found("pods", name),
+                };
+            }
             let in_ns = match rest.split('/').collect::<Vec<_>>().as_slice() {
                 ["pods"] => Some(None),
                 ["namespaces", ns, "pods"] => Some(Some((*ns).to_owned())),
@@ -816,6 +834,17 @@ impl Fake {
                 s.objects.insert(key, object.clone());
                 self.announce("ADDED", plural, &object);
                 respond(201, &object)
+            }
+            // A delete of an object with finalizers only marks it, as an API server does.
+            ("DELETE", [name]) if plural == "runleases" => {
+                let Some(object) = ns.and_then(|ns| s.objects.get_mut(&path(plural, ns, name)))
+                else {
+                    return not_found(plural, name);
+                };
+                object["metadata"]["deletionTimestamp"] = json!("2026-10-05T10:00:00Z");
+                let out = object.clone();
+                self.announce("MODIFIED", plural, &out);
+                respond(200, &out)
             }
             ("DELETE", [name]) if plural == "agentrevisions" => {
                 let Some(ns) = ns else {

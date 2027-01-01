@@ -1,0 +1,55 @@
+{{- if include "aap.runPool" . }}
+{{- $namespaces := include "aap.watchNamespaces" . | fromJsonArray -}}
+# runPool: a pod writes its own leases alone. A RunLease says which pod holds it (`spec.holder`), and the operator reads from that pod which
+# account asks. So a pod that could name another as the holder would get a run pod in its name, and one that could delete another's lease
+# would end its work. The token a kubelet gives a pod names the pod: its name and its uid are in the request, and nobody in the pod can change
+# them. An account whose token names no pod is refused. Left out: the operator, which writes the finalizer, and the accounts of
+# kube-system, which empty a namespace that is being deleted. A person is not a service account, and what they may do is RBAC's.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ include "aap.runLeasesPolicy" . }}
+  labels:
+    {{- include "aap.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["agents.vymalo.com"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["runleases"]
+  matchConditions:
+    - name: a-service-account
+      expression: "request.userInfo.username.startsWith('system:serviceaccount:')"
+    - name: not-the-clusters-own
+      expression: "!request.userInfo.username.startsWith('system:serviceaccount:kube-system:')"
+    - name: not-the-operator
+      expression: "request.userInfo.username != 'system:serviceaccount:{{ .Release.Namespace }}:{{ include "aap.serviceAccountName" . }}'"
+  variables:
+    # An update is judged by who held the lease and by who would.
+    - name: leases
+      expression: "request.operation == 'CREATE' ? [object] : (request.operation == 'DELETE' ? [oldObject] : [object, oldObject])"
+    - name: uids
+      expression: "has(request.userInfo.extra) && 'authentication.kubernetes.io/pod-uid' in request.userInfo.extra ? request.userInfo.extra['authentication.kubernetes.io/pod-uid'] : []"
+  validations:
+    - expression: "size(variables.uids) == 1 && variables.leases.all(l, l.spec.holder.uid == variables.uids[0])"
+      message: "a pod writes its own run leases alone: spec.holder is the pod whose token makes the request"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "aap.runLeasesPolicy" . }}
+  labels:
+    {{- include "aap.labels" . | nindent 4 }}
+spec:
+  policyName: {{ include "aap.runLeasesPolicy" . }}
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml $namespaces | nindent 12 }}
+{{- end }}

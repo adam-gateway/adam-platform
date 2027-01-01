@@ -53,7 +53,7 @@ const REGISTRY_SECRET: &str = "e2e-registry-token";
 /// The label of a node's type (runPods.nodeType.labelKey of the values), and the one admitted value.
 const NODE_TYPE: (&str, &str) = ("aap-e2e/node-type", "standard");
 /// The kinds of the platform that a test makes, in the order in which the cleanup deletes them.
-const OUR_KINDS: &str = "agentroute,agentservice,agentconfig,agentenvironment,securityprofile,tooluniverse,accesspolicy,toolprovider,modelendpoint";
+const OUR_KINDS: &str = "runlease,runenvironment,agentroute,agentservice,agentconfig,agentenvironment,securityprofile,tooluniverse,accesspolicy,toolprovider,modelendpoint";
 
 fn step(title: &str) {
     println!("\n== {title}");

@@ -1,7 +1,7 @@
 # The pool of run pods
 
 `aap_domain::run_pool::plan` decides what a pool needs next: which lease gets which pod, which pods to make and which to
-delete. **No operator calls it yet.** The two kinds it reads are
+delete. The controller of [the run pools](../../controller/docs/run-pools.md) calls it. The two kinds it reads are
 [`RunEnvironment`](../../../docs/reference/crds/RunEnvironment.md) and
 [`RunLease`](../../../docs/reference/crds/RunLease.md).
 
