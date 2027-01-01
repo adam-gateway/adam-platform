@@ -98,6 +98,22 @@ pub enum RouteId {
     PutRoute,
     /// `DELETE /v1/routes/{name}`.
     DeleteRoute,
+    /// `GET /v1/resource-classes`.
+    ListResourceClasses,
+    /// `GET /v1/resource-classes/{name}`.
+    GetResourceClass,
+    /// `PUT /v1/resource-classes/{name}`.
+    PutResourceClass,
+    /// `DELETE /v1/resource-classes/{name}`.
+    DeleteResourceClass,
+    /// `GET /v1/hosted-tool-servers`.
+    ListHostedToolServers,
+    /// `GET /v1/hosted-tool-servers/{name}`.
+    GetHostedToolServer,
+    /// `PUT /v1/hosted-tool-servers/{name}`.
+    PutHostedToolServer,
+    /// `DELETE /v1/hosted-tool-servers/{name}`.
+    DeleteHostedToolServer,
     /// `GET /v1/secret-keys`.
     SecretKeys,
 }
@@ -176,7 +192,7 @@ const fn route(
 }
 
 /// Every route, in the order of §60a's table.
-pub const ROUTES: [Route; 44] = [
+pub const ROUTES: [Route; 52] = [
     route(RouteId::Me, Verb::Get, "/v1/me", Needs::Token, false),
     route(
         RouteId::Info,
@@ -470,6 +486,62 @@ pub const ROUTES: [Route; 44] = [
         Verb::Delete,
         "/v1/routes/{name}",
         Needs::Permission(permission::ROUTES_WRITE),
+        false,
+    ),
+    route(
+        RouteId::ListResourceClasses,
+        Verb::Get,
+        "/v1/resource-classes",
+        Needs::Permission(permission::AGENTS_READ),
+        false,
+    ),
+    route(
+        RouteId::GetResourceClass,
+        Verb::Get,
+        "/v1/resource-classes/{name}",
+        Needs::Permission(permission::AGENTS_READ),
+        false,
+    ),
+    route(
+        RouteId::PutResourceClass,
+        Verb::Put,
+        "/v1/resource-classes/{name}",
+        Needs::Permission(permission::RESOURCECLASSES_WRITE),
+        false,
+    ),
+    route(
+        RouteId::DeleteResourceClass,
+        Verb::Delete,
+        "/v1/resource-classes/{name}",
+        Needs::Permission(permission::RESOURCECLASSES_WRITE),
+        false,
+    ),
+    route(
+        RouteId::ListHostedToolServers,
+        Verb::Get,
+        "/v1/hosted-tool-servers",
+        Needs::Permission(permission::AGENTS_READ),
+        false,
+    ),
+    route(
+        RouteId::GetHostedToolServer,
+        Verb::Get,
+        "/v1/hosted-tool-servers/{name}",
+        Needs::Permission(permission::AGENTS_READ),
+        false,
+    ),
+    route(
+        RouteId::PutHostedToolServer,
+        Verb::Put,
+        "/v1/hosted-tool-servers/{name}",
+        Needs::Permission(permission::HOSTEDTOOLSERVERS_WRITE),
+        true,
+    ),
+    route(
+        RouteId::DeleteHostedToolServer,
+        Verb::Delete,
+        "/v1/hosted-tool-servers/{name}",
+        Needs::Permission(permission::HOSTEDTOOLSERVERS_WRITE),
         false,
     ),
     route(

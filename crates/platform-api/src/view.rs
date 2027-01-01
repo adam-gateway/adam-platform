@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use aap_api::{AgentConfigStatus, AgentServiceStatus, ServiceState, SharedStatus};
 use aap_forms::{AgentKind, AgentView, Loaded, Representation, load_agent};
-use aap_ports::{Agent, ObjectsError, Owner, SharedKind, Stored};
+use aap_ports::{Agent, ObjectsError, Owner, SharedKind, Stored, named_as, shared_names};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -244,7 +244,8 @@ pub struct SharedDetail<F: Serialize> {
     pub managed_by: Owner,
     /// Whether it is being deleted.
     pub deleting: bool,
-    /// The agents that name it, in byte order: GitOps's agents count.
+    /// The agents that name it, in byte order: GitOps's agents count. A shared object that names it is there too, as
+    /// `<Kind>/<name>`.
     pub used_by: Vec<String>,
     /// How many agents name it, GitOps's included: what a person who may not read agents is told instead of their
     /// names.
@@ -284,9 +285,24 @@ pub fn without_agent_names(mut status: SharedStatus) -> SharedStatus {
     status
 }
 
-/// For every shared object of `kind`, the agents that name it.
+/// The shared objects `namers` that name the object `name` of `kind`, as [`named_as`] writes them.
+fn namers_of<'a>(
+    namers: &'a [(SharedKind, Vec<Stored>)],
+    kind: SharedKind,
+    name: &'a str,
+) -> impl Iterator<Item = String> + 'a {
+    namers.iter().flat_map(move |(by, objects)| {
+        objects
+            .iter()
+            .filter(move |o| shared_names(*by, &o.spec, kind, name))
+            .map(|o| named_as(*by, &o.name))
+    })
+}
+
+/// For every shared object of `kind`, the agents that name it, and those of `namers` that do.
 pub fn users(
     agents: &[Agent],
+    namers: &[(SharedKind, Vec<Stored>)],
     kind: SharedKind,
     objects: &[Stored],
 ) -> BTreeMap<String, Vec<String>> {
@@ -301,19 +317,26 @@ pub fn users(
             }
         }
     }
-    for users in by.values_mut() {
+    for (name, users) in &mut by {
+        users.extend(namers_of(namers, kind, name));
         users.sort();
         users.dedup();
     }
     by
 }
 
-/// The agents that name one shared object.
-pub fn users_of(agents: &[Agent], kind: SharedKind, name: &str) -> Vec<String> {
+/// The agents that name one shared object, and those of `namers` that do.
+pub fn users_of(
+    agents: &[Agent],
+    namers: &[(SharedKind, Vec<Stored>)],
+    kind: SharedKind,
+    name: &str,
+) -> Vec<String> {
     let mut names: Vec<String> = agents
         .iter()
         .filter(|a| a.names(kind, name))
         .map(|a| a.name().to_owned())
+        .chain(namers_of(namers, kind, name))
         .collect();
     names.sort();
     names.dedup();

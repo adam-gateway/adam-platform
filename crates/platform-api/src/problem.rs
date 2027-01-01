@@ -540,12 +540,16 @@ impl Problem {
                 ),
             )
         } else {
+            // Other shared objects can name these two, and not only agents.
+            let users = match kind {
+                Kind::ResourceClass | Kind::HostedToolServer if n == 1 => {
+                    "1 other object".to_owned()
+                }
+                Kind::ResourceClass | Kind::HostedToolServer => format!("{n} other objects"),
+                _ => agents_phrase(n),
+            };
             (
-                format!(
-                    "{kind} {} is still used by {}",
-                    shown(name),
-                    agents_phrase(n)
-                ),
+                format!("{kind} {} is still used by {users}", shown(name)),
                 format!("{kind} {} is still used by {listed}", shown(name)),
             )
         };

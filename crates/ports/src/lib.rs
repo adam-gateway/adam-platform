@@ -64,7 +64,8 @@ pub use objects::{
     ARGO_TRACKING_ANNOTATION, Agent, AgentDraft, AgentObjects, ETag, FieldError, Kind,
     MANAGED_BY_DASHBOARD, MANAGED_BY_LABEL, OFFER_LABEL, ObjectsError, OfferedSecret, Owner,
     Precondition, References, ResourceVersion, SharedDraft, SharedKind, Stored, config_name,
-    config_references, is_revision_object, policy_name, revisions_of, universe_extends,
+    config_references, is_revision_object, named_as, policy_name, revisions_of, shared_names,
+    universe_extends,
 };
 pub use revision_activity::{Drain, NoRevisionActivity, RevisionActivity, RevisionActivityError};
 pub use route::{

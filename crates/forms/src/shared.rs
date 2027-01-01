@@ -6,7 +6,7 @@ use std::fmt;
 
 use aap_api::{
     BaseUrl, McpHeader, McpWhen, ModelEndpoint, ModelEndpointSpec, ProviderMcp, ToolProvider,
-    ToolProviderSpec,
+    ToolProviderSpec, ToolServerRef,
 };
 use aap_ports::{Kind, SharedDraft, Stored};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
@@ -251,8 +251,14 @@ pub struct ToolServerForm {
     pub name: String,
     /// What the dashboard shows, 1 to 128 characters.
     pub title: String,
-    /// The server's URL: `http` or `https`, a host, no user name, password, query or fragment.
+    /// The server's URL: `http` or `https`, a host, no user name, password, query or fragment. Exactly one of `url` and
+    /// `hostedServer`; empty, and absent on the wire, with the other.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub url: String,
+    /// The `HostedToolServer` behind it, which the operator runs. Its address is a plain `http` one, so an agent that uses it
+    /// allows insecure HTTP.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hosted_server: Option<HostedServerForm>,
     /// Request headers, by header name (an HTTP token), at most 32.
     #[serde(default)]
     pub headers: BTreeMap<String, HeaderForm>,
@@ -278,6 +284,21 @@ pub struct ToolServerForm {
     pub require_approval: Vec<String>,
 }
 
+/// The `HostedToolServer` behind a tool server.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HostedServerForm {
+    /// Its name.
+    pub name: String,
+    /// The path it answers MCP at.
+    #[serde(default = "mcp_path")]
+    pub path: String,
+}
+
+fn mcp_path() -> String {
+    "/mcp".to_owned()
+}
+
 /// When a tool server's tools are loaded: the words of a task that load them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -292,6 +313,7 @@ impl fmt::Debug for ToolServerForm {
             .field("name", &self.name)
             .field("title", &self.title)
             .field("url", &redacted_url(&self.url))
+            .field("hosted_server", &self.hosted_server)
             .field("headers", &self.headers)
             .field("tools", &self.tools)
             .field("optional", &self.optional)
@@ -317,8 +339,13 @@ impl ToolServerForm {
             provider_type: None,
             visibility: None,
             mcp: ProviderMcp {
-                url: Some(self.url.clone()),
-                server_ref: None,
+                // A form with neither keeps the empty address, which is refused on its field.
+                url: (self.hosted_server.is_none() || !self.url.is_empty())
+                    .then(|| self.url.clone()),
+                server_ref: self.hosted_server.as_ref().map(|s| ToolServerRef {
+                    name: s.name.clone(),
+                    path: s.path.clone(),
+                }),
                 transport: None,
                 headers: self
                     .headers
@@ -376,17 +403,14 @@ impl ToolServerForm {
             }
         };
         let mut reasons = dropped(Kind::ToolProvider, &object.spec, &json(&spec));
-        if spec.mcp.server_ref.is_some() {
-            reasons.push(Unrepresentable {
-                object: Kind::ToolProvider,
-                path: "spec.mcp.serverRef".to_owned(),
-                reason: "the form takes the address of a server, not a HostedToolServer".to_owned(),
-            });
-        }
         let form = Self {
             name: object.name.clone(),
             title: spec.title.clone(),
             url: spec.mcp.url.clone().unwrap_or_default(),
+            hosted_server: spec.mcp.server_ref.as_ref().map(|r| HostedServerForm {
+                name: r.name.clone(),
+                path: r.path.clone(),
+            }),
             headers: spec
                 .mcp
                 .headers

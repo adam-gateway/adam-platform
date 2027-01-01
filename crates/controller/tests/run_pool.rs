@@ -496,6 +496,8 @@ fn operator(w: &World, on: bool) -> Operator<Scripted, MemoryStore> {
 #[tokio::test]
 async fn a_running_operator_answers_a_lease() {
     let w = World::new(1, 0);
+    // The operator reads the real clock: a pod made at `START` would be too late to get ready, and replaced in the next pass.
+    w.later(Timestamp::now().as_second() - START);
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
     let running = tokio::spawn(operator(&w, true).run(async move {
         let _ = stopped.await;

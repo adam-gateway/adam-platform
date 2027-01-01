@@ -243,10 +243,10 @@ fn rights(r: &Render, t: &mut Report) -> Result<()> {
         tested.len() == 4 && role.rules() == tested,
     );
     t.check(
-        "api: ... the nine kinds with create delete get list patch, get and list on agentrevisions (AD-088), list on externalsecrets (§60a, D5) and list on the core events (K8)",
+        "api: ... the eleven kinds with create delete get list patch, get and list on agentrevisions (AD-088), list on externalsecrets (§60a, D5) and list on the core events (K8)",
         role.rules()
             == [
-                "[agents.vymalo.com] [agentservices, agentconfigs, modelendpoints, toolproviders, agentenvironments, securityprofiles, tooluniverses, accesspolicies, agentroutes] [create, delete, get, list, patch]",
+                "[agents.vymalo.com] [agentservices, agentconfigs, modelendpoints, toolproviders, agentenvironments, securityprofiles, tooluniverses, accesspolicies, agentroutes, resourceclasses, hostedtoolservers] [create, delete, get, list, patch]",
                 "[agents.vymalo.com] [agentrevisions] [get, list]",
                 "[external-secrets.io] [externalsecrets] [list]",
                 "[\"\"] [events] [list]",

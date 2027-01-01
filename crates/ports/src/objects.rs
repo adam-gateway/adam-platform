@@ -60,6 +60,10 @@ pub enum Kind {
     AccessPolicy,
     /// The hostnames of one agent.
     AgentRoute,
+    /// A size and a sandbox that environments, configs and hosted tool servers name.
+    ResourceClass,
+    /// A tool server the operator runs, named by a `ToolProvider`.
+    HostedToolServer,
     /// An immutable snapshot of one revision of a service. The operator writes it; the dashboard only reads it.
     AgentRevision,
 }
@@ -77,6 +81,8 @@ impl Kind {
             Self::ToolUniverse => "ToolUniverse",
             Self::AccessPolicy => "AccessPolicy",
             Self::AgentRoute => "AgentRoute",
+            Self::ResourceClass => "ResourceClass",
+            Self::HostedToolServer => "HostedToolServer",
             Self::AgentRevision => "AgentRevision",
         }
     }
@@ -89,8 +95,9 @@ impl fmt::Display for Kind {
 }
 
 /// The kinds of shared object, in the words of the routes: `/v1/models`, `/v1/tool-servers`, `/v1/environments`,
-/// `/v1/security-profiles`, `/v1/tool-universes`, `/v1/policies` and `/v1/routes`. A route is written like the others, but no
-/// agent names it: it names the agent ([`SharedKind::agents_name_it`]).
+/// `/v1/security-profiles`, `/v1/tool-universes`, `/v1/policies`, `/v1/routes`, `/v1/resource-classes` and
+/// `/v1/hosted-tool-servers`. A route is written like the others, but no agent names it: it names the agent
+/// ([`SharedKind::agents_name_it`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum SharedKind {
     /// A `ModelEndpoint`.
@@ -107,6 +114,10 @@ pub enum SharedKind {
     Policy,
     /// An `AgentRoute`: it names one agent, and no agent names it.
     Route,
+    /// A `ResourceClass`.
+    ResourceClass,
+    /// A `HostedToolServer`: a [`ToolServer`](Self::ToolServer) names it, and agents name that one.
+    HostedToolServer,
 }
 
 impl SharedKind {
@@ -120,17 +131,34 @@ impl SharedKind {
             Self::ToolUniverse => Kind::ToolUniverse,
             Self::Policy => Kind::AccessPolicy,
             Self::Route => Kind::AgentRoute,
+            Self::ResourceClass => Kind::ResourceClass,
+            Self::HostedToolServer => Kind::HostedToolServer,
         }
     }
 
     /// Whether an agent can name an object of the kind. False for a route: it names the agent, so deleting it breaks no agent
-    /// and the agents have no "used by" list for it.
+    /// and the agents have no "used by" list for it. False for a hosted tool server: a `ToolProvider` names it.
     pub const fn agents_name_it(self) -> bool {
-        !matches!(self, Self::Route)
+        !matches!(self, Self::Route | Self::HostedToolServer)
+    }
+
+    /// The shared kinds whose objects can name one of this kind, besides the agents ([`shared_names`]).
+    pub const fn named_by(self) -> &'static [Self] {
+        match self {
+            Self::ToolUniverse => &[Self::ToolUniverse],
+            Self::ResourceClass => &[Self::Environment, Self::HostedToolServer],
+            Self::HostedToolServer => &[Self::ToolServer],
+            Self::Model
+            | Self::ToolServer
+            | Self::Environment
+            | Self::SecurityProfile
+            | Self::Policy
+            | Self::Route => &[],
+        }
     }
 
     /// Every shared kind, in the order of the routes.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Model,
         Self::ToolServer,
         Self::Environment,
@@ -138,6 +166,8 @@ impl SharedKind {
         Self::ToolUniverse,
         Self::Policy,
         Self::Route,
+        Self::ResourceClass,
+        Self::HostedToolServer,
     ];
 
     /// Whether the kind has its CRD, operator and routes. Every shared kind does; a store answers
@@ -150,7 +180,9 @@ impl SharedKind {
             | Self::SecurityProfile
             | Self::ToolUniverse
             | Self::Policy
-            | Self::Route => true,
+            | Self::Route
+            | Self::ResourceClass
+            | Self::HostedToolServer => true,
         }
     }
 }
@@ -339,7 +371,9 @@ impl Stored {
             | Kind::SecurityProfile
             | Kind::ToolUniverse
             | Kind::AccessPolicy
-            | Kind::AgentRoute => ETag::shared(self),
+            | Kind::AgentRoute
+            | Kind::ResourceClass
+            | Kind::HostedToolServer => ETag::shared(self),
             Kind::AgentService | Kind::AgentConfig | Kind::AgentRevision => ETag::of(&[Some(self)]),
         }
     }
@@ -493,6 +527,8 @@ pub struct References {
     pub security: Option<String>,
     /// The `ToolUniverse` `toolUniverseRef` names.
     pub tool_universe: Option<String>,
+    /// The `ResourceClass` `environment.resourceClassRef` names. The one a shared environment names is that object's.
+    pub resource_class: Option<String>,
 }
 
 impl References {
@@ -504,8 +540,9 @@ impl References {
             SharedKind::Environment => self.environment.as_deref() == Some(name),
             SharedKind::SecurityProfile => self.security.as_deref() == Some(name),
             SharedKind::ToolUniverse => self.tool_universe.as_deref() == Some(name),
+            SharedKind::ResourceClass => self.resource_class.as_deref() == Some(name),
             // A policy is named by a service, not by a config: see `Agent::names`.
-            SharedKind::Policy | SharedKind::Route => false,
+            SharedKind::Policy | SharedKind::Route | SharedKind::HostedToolServer => false,
         }
     }
 }
@@ -529,6 +566,9 @@ pub fn config_references(config: &Value) -> References {
         environment: config.pointer("/environmentRef").and_then(name_of),
         security: config.pointer("/securityRef").and_then(name_of),
         tool_universe: config.pointer("/toolUniverseRef").and_then(name_of),
+        resource_class: config
+            .pointer("/environment/resourceClassRef")
+            .and_then(name_of),
     }
 }
 
@@ -548,6 +588,30 @@ pub fn universe_extends(spec: &Value, name: &str) -> bool {
                 .iter()
                 .any(|p| p.get("name").and_then(Value::as_str) == Some(name))
         })
+}
+
+/// Whether `spec`, of a shared object of the kind `by`, names the object `name` of `kind` (see [`SharedKind::named_by`]).
+pub fn shared_names(by: SharedKind, spec: &Value, kind: SharedKind, name: &str) -> bool {
+    let at = match (by, kind) {
+        (SharedKind::ToolUniverse, SharedKind::ToolUniverse) => {
+            return universe_extends(spec, name);
+        }
+        (SharedKind::Environment | SharedKind::HostedToolServer, SharedKind::ResourceClass) => {
+            "/resourceClassRef/name"
+        }
+        (SharedKind::ToolServer, SharedKind::HostedToolServer) => "/mcp/serverRef/name",
+        _ => return false,
+    };
+    spec.pointer(at).and_then(Value::as_str) == Some(name)
+}
+
+/// How a shared object that names another is written beside the names of agents ([`ObjectsError::Referenced`]):
+/// `<Kind>/<name>`, which no agent's name can be. A universe that extends another is its bare name.
+pub fn named_as(by: SharedKind, name: &str) -> String {
+    match by {
+        SharedKind::ToolUniverse => name.to_owned(),
+        _ => format!("{}/{name}", by.kind()),
+    }
 }
 
 /// The `AgentConfig` an `AgentService` spec names: `configRef.name`.
@@ -599,7 +663,7 @@ pub enum ObjectsError {
         kind: Kind,
         /// Its name.
         name: String,
-        /// The agents that name it.
+        /// The agents that name it, and the shared objects that do ([`named_as`]).
         by: Vec<String>,
     },
     /// The object is being deleted ([`Stored::deleting`]): a finalizer has not run, so nothing is written to it, and a

@@ -23,9 +23,10 @@ use aap_forms::{
     A2aDefaults, A2aEnvForm, A2aPushForm, A2aSettings, AgentForm, AgentKindForm, AgentRouteForm,
     AgentView, BaseUrlForm, CardSigningForm, CoderDefaults, CoderDeployment, CoderSettings,
     Defaults, Deployment, EnvironmentForm, FolderDefaults, FolderSettings, FormError,
-    GithubAccountForm, GithubAppForm, HeaderForm, ModelChoice, ModelEndpointForm, OauthForm,
-    PolicyForm, ReferencesForm, SecretPick, SecurityProfileForm, SessionsForm, ToolServerForm,
-    ToolUniverseForm, UniverseServerForm, WhenForm,
+    GithubAccountForm, GithubAppForm, HeaderForm, HostedServerForm, HostedToolServerForm,
+    ModelChoice, ModelEndpointForm, OauthForm, PolicyForm, ReferencesForm, ResourceClassForm,
+    SecretEnvForm, SecretPick, SecurityProfileForm, SessionsForm, ToolServerForm, ToolUniverseForm,
+    UniverseServerForm, WhenForm,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -540,6 +541,10 @@ fn tool_servers() -> (Vec<Value>, Vec<Value>) {
         name: text("search"),
         title: text("Search"),
         url: text("https://search.example.invalid/mcp"),
+        hosted_server: Some(HostedServerForm {
+            name: text("search"),
+            path: text("/mcp"),
+        }),
         headers: map(
             "Authorization",
             HeaderForm {
@@ -556,7 +561,8 @@ fn tool_servers() -> (Vec<Value>, Vec<Value>) {
     let bare = to_json(ToolServerForm {
         name: text("search"),
         title: text("Search"),
-        url: text("https://search.example.invalid/mcp"),
+        url: String::new(),
+        hosted_server: None,
         headers: BTreeMap::new(),
         tools: Vec::new(),
         optional: false,
@@ -572,6 +578,8 @@ fn environments() -> (Vec<Value>, Vec<Value>) {
         name: text("pods"),
         image: Some(from(json!({ "ref": "ghcr.io/example/agent:1" }))),
         resources: Some(Default::default()),
+        resource_class: Some(text("medium")),
+        runtime_class_name: Some(text("gvisor")),
         cache: Some(from(json!({ "existingClaim": "cache" }))),
         volumes: vec![from(volume())],
         termination_grace_period_seconds: Some(1),
@@ -583,10 +591,60 @@ fn environments() -> (Vec<Value>, Vec<Value>) {
         name: text("pods"),
         image: None,
         resources: None,
+        resource_class: None,
+        runtime_class_name: None,
         cache: None,
         volumes: Vec::new(),
         termination_grace_period_seconds: None,
         audience_tokens: Vec::new(),
+    });
+    (vec![full], vec![bare])
+}
+
+fn resource_classes() -> (Vec<Value>, Vec<Value>) {
+    let form = |runtime_class_name| {
+        to_json(ResourceClassForm {
+            name: text("medium"),
+            resources: Default::default(),
+            runtime_class_name,
+        })
+    };
+    (vec![form(Some(text("gvisor")))], vec![form(None)])
+}
+
+fn hosted_tool_servers() -> (Vec<Value>, Vec<Value>) {
+    let full = to_json(HostedToolServerForm {
+        name: text("search"),
+        image: format!(
+            "registry.example.invalid/tools/search@sha256:{}",
+            "a".repeat(64)
+        ),
+        port: 8080,
+        args: vec![text("--http")],
+        env: map("LOG_LEVEL", text("info")),
+        secret_env: vec![SecretEnvForm {
+            name: text("TOKEN"),
+            secret: pick(),
+        }],
+        resources: Some(Default::default()),
+        resource_class: Some(text("medium")),
+        replicas: 1,
+        egress: vec![from(json!({ "cidr": "0.0.0.0/0", "ports": [443] }))],
+    });
+    let bare = to_json(HostedToolServerForm {
+        name: text("search"),
+        image: format!(
+            "registry.example.invalid/tools/search@sha256:{}",
+            "a".repeat(64)
+        ),
+        port: 8080,
+        args: Vec::new(),
+        env: BTreeMap::new(),
+        secret_env: Vec::new(),
+        resources: None,
+        resource_class: None,
+        replicas: 1,
+        egress: Vec::new(),
     });
     (vec![full], vec![bare])
 }
@@ -802,6 +860,8 @@ async fn every_member_serialised_is_described_and_every_member_described_is_seri
         ("EnvironmentForm", environments()),
         ("SecurityProfileForm", security_profiles()),
         ("ToolUniverseForm", tool_universes()),
+        ("ResourceClassForm", resource_classes()),
+        ("HostedToolServerForm", hosted_tool_servers()),
     ] {
         hold(name, &full, &bare);
     }
@@ -844,9 +904,11 @@ const PROVEN: &[&str] = &[
     "ConfigStatus",
     "EnvironmentForm",
     "FormError",
+    "HostedToolServerForm",
     "ModelEndpointForm",
     "OfferedSecret",
     "PolicyForm",
+    "ResourceClassForm",
     "RevisionResolved",
     "RevisionSource",
     "RevisionStatus",
@@ -873,8 +935,8 @@ fn rows(answers: &[Value], member: &str) -> Vec<Value> {
         .collect()
 }
 
-/// The seven shared collections: the path, the list's schema, its member, and the kind of its objects.
-const SHARED_LISTS: [(&str, &str, &str, Kind); 7] = [
+/// The shared collections: the path, the list's schema, its member, and the kind of its objects.
+const SHARED_LISTS: [(&str, &str, &str, Kind); 9] = [
     ("/v1/models", "ModelList", "models", Kind::ModelEndpoint),
     (
         "/v1/tool-servers",
@@ -902,6 +964,18 @@ const SHARED_LISTS: [(&str, &str, &str, Kind); 7] = [
     ),
     ("/v1/policies", "PolicyList", "policies", Kind::AccessPolicy),
     ("/v1/routes", "RouteList", "routes", Kind::AgentRoute),
+    (
+        "/v1/resource-classes",
+        "ResourceClassList",
+        "resourceClasses",
+        Kind::ResourceClass,
+    ),
+    (
+        "/v1/hosted-tool-servers",
+        "HostedToolServerList",
+        "hostedToolServers",
+        Kind::HostedToolServer,
+    ),
 ];
 
 #[tokio::test]

@@ -537,6 +537,14 @@ fn the_samples_of_the_testkit_are_the_shape_of_the_real_custom_resources() {
         holds("AccessPolicy", &sample_shared(SharedKind::Policy, "p").spec);
     let _: aap_api::AgentRouteSpec =
         holds("AgentRoute", &sample_shared(SharedKind::Route, "r").spec);
+    let _: aap_api::ResourceClassSpec = holds(
+        "ResourceClass",
+        &sample_shared(SharedKind::ResourceClass, "c").spec,
+    );
+    let _: aap_api::HostedToolServerSpec = holds(
+        "HostedToolServer",
+        &sample_shared(SharedKind::HostedToolServer, "h").spec,
+    );
 }
 
 #[test]
@@ -1401,6 +1409,9 @@ the_suite_fails! {
     the_suite_fails_a_store_that_deletes_what_agents_name:
         Forgets(Referenced(None), DeleteShared) => a_shared_object_that_agents_name_is_not_deleted,
         "a delete of a shared object that agents name: was accepted";
+    the_suite_fails_a_store_that_deletes_what_another_shared_object_names:
+        Forgets(Referenced(Some(Kind::HostedToolServer)), DeleteShared) => a_shared_object_that_another_one_names_is_not_deleted,
+        "a delete of a shared object that a ToolServer names: was accepted";
     the_suite_fails_a_replace_of_a_config_that_another_service_names:
         Forgets(Referenced(Some(Kind::AgentConfig)), ReplaceAgent) => an_agent_whose_config_another_service_names_is_left_alone,
         "a replace of an agent whose config another service names: was accepted";

@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use aap_forms::{
-    AgentRouteForm, EnvironmentForm, ModelEndpointForm, PolicyForm, SecurityProfileForm,
-    ToolServerForm, ToolUniverseForm,
+    AgentRouteForm, EnvironmentForm, HostedToolServerForm, ModelEndpointForm, PolicyForm,
+    ResourceClassForm, SecurityProfileForm, ToolServerForm, ToolUniverseForm,
 };
 use aap_ports::{AgentObjects, Authenticator, ClientAuthenticator};
 use axum::Router;
@@ -31,6 +31,16 @@ where
     match route.id {
         RouteId::Me => mr.on(filter, misc::me),
         RouteId::Info => mr.on(filter, misc::info::<O, A>),
+        RouteId::ListResourceClasses => mr.on(filter, shared::list::<ResourceClassForm, O, A>),
+        RouteId::GetResourceClass => mr.on(filter, shared::get::<ResourceClassForm, O, A>),
+        RouteId::PutResourceClass => mr.on(filter, shared::put::<ResourceClassForm, O, A>),
+        RouteId::DeleteResourceClass => mr.on(filter, shared::delete::<ResourceClassForm, O, A>),
+        RouteId::ListHostedToolServers => mr.on(filter, shared::list::<HostedToolServerForm, O, A>),
+        RouteId::GetHostedToolServer => mr.on(filter, shared::get::<HostedToolServerForm, O, A>),
+        RouteId::PutHostedToolServer => mr.on(filter, shared::put::<HostedToolServerForm, O, A>),
+        RouteId::DeleteHostedToolServer => {
+            mr.on(filter, shared::delete::<HostedToolServerForm, O, A>)
+        }
         RouteId::SecretKeys => mr.on(filter, misc::secret_keys::<O, A>),
         RouteId::ListAgents => mr.on(filter, agents::list::<O, A>),
         RouteId::GetAgent => mr.on(filter, agents::get::<O, A>),

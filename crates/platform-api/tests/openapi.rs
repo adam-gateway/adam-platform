@@ -62,7 +62,7 @@ fn openapi_lists_every_route() {
         documented, table,
         "the document and the table of routes list different operations"
     );
-    assert_eq!(ROUTES.len(), 44);
+    assert_eq!(ROUTES.len(), 52);
     // Each operation is documented once, with an id of its own.
     let ids: Vec<&str> = operations(&doc)
         .values()
@@ -526,6 +526,14 @@ fn the_examples_in_the_document_are_valid() {
                 "AgentRouteForm" => {
                     serde_json::from_value::<aap_forms::AgentRouteForm>(example.clone()).unwrap();
                 }
+                "ResourceClassForm" => {
+                    serde_json::from_value::<aap_forms::ResourceClassForm>(example.clone())
+                        .unwrap();
+                }
+                "HostedToolServerForm" => {
+                    serde_json::from_value::<aap_forms::HostedToolServerForm>(example.clone())
+                        .unwrap();
+                }
                 other => panic!("{label}: a request body of {other}"),
             }
             checked += 1;
@@ -615,6 +623,8 @@ fn form_for(template: &str, name: &str) -> Value {
         "/v1/tool-universes/{name}" => tool_universe_body(name),
         "/v1/policies/{name}" => policy_body(name),
         "/v1/routes/{name}" => route_body(name),
+        "/v1/resource-classes/{name}" => resource_class_body(name),
+        "/v1/hosted-tool-servers/{name}" => hosted_server_body(name),
         other => panic!("{other}"),
     }
 }
@@ -785,6 +795,18 @@ async fn session() -> Vec<Seen> {
             "/v1/routes/{name}",
             route_body("shared"),
         ),
+        (
+            "/v1/resource-classes",
+            "/v1/resource-classes/shared",
+            "/v1/resource-classes/{name}",
+            resource_class_body("shared"),
+        ),
+        (
+            "/v1/hosted-tool-servers",
+            "/v1/hosted-tool-servers/shared",
+            "/v1/hosted-tool-servers/{name}",
+            hosted_server_body("shared"),
+        ),
     ] {
         let r = api.get(listing).token(&admin).send().await;
         rec.add("GET", template_static(listing), r);
@@ -849,6 +871,16 @@ async fn session() -> Vec<Seen> {
             "/v1/routes/{name}",
             "spare-route",
             route_body("spare-route"),
+        ),
+        (
+            "/v1/resource-classes/{name}",
+            "spare-class",
+            resource_class_body("spare-class"),
+        ),
+        (
+            "/v1/hosted-tool-servers/{name}",
+            "spare-hosted",
+            hosted_server_body("spare-hosted"),
         ),
     ] {
         let path = at(template, listing);
@@ -1096,6 +1128,20 @@ async fn session() -> Vec<Seen> {
         Foreign::Unlabelled,
     );
 
+    // A class is named by an environment, and a hosted server by a tool server.
+    api.objects.seed_foreign(
+        Kind::AgentEnvironment,
+        "sized",
+        json!({ "resourceClassRef": { "name": "shared" } }),
+        Foreign::Unlabelled,
+    );
+    api.objects.seed_foreign(
+        Kind::ToolProvider,
+        "hosted",
+        json!({ "title": "Hosted", "mcp": { "serverRef": { "name": "shared" } } }),
+        Foreign::Unlabelled,
+    );
+
     // ---- an object that is not there (404), and the answers of a precondition.
     for route in &ROUTES {
         if !route.path.contains("{name}") {
@@ -1139,7 +1185,9 @@ async fn session() -> Vec<Seen> {
             | "/v1/security-profiles/{name}"
             | "/v1/tool-universes/{name}"
             | "/v1/policies/{name}"
-            | "/v1/routes/{name}" => "shared",
+            | "/v1/routes/{name}"
+            | "/v1/resource-classes/{name}"
+            | "/v1/hosted-tool-servers/{name}" => "shared",
             _ => "docs",
         };
         let path = at(route.path, name);
@@ -1201,6 +1249,10 @@ async fn session() -> Vec<Seen> {
                     invalid["extends"] = json!(["no-such-universe"]);
                 } else if route.path == "/v1/routes/{name}" {
                     invalid["hostnames"] = json!([]);
+                } else if route.path == "/v1/resource-classes/{name}" {
+                    invalid["resources"] = json!({ "limits": { "memory": "much" } });
+                } else if route.path == "/v1/hosted-tool-servers/{name}" {
+                    invalid["port"] = json!(80);
                 } else {
                     invalid["title"] = json!("");
                 }
@@ -1687,6 +1739,22 @@ const MAY_BE_ABSENT: &[&str] = &[
     "SecurityProfileForm/runAsNonRoot",
     "SecurityProfileForm/runAsUser",
     "RouteDetail/status",
+    // A tool server has an address or a hosted server; a size is given inline or by a class.
+    "ToolServerForm/hostedServer",
+    "ToolServerForm/url",
+    "HostedServerForm/path",
+    "EnvironmentForm/resourceClass",
+    "EnvironmentForm/runtimeClassName",
+    "ResourceClassDetail/status",
+    "ResourceClassForm/runtimeClassName",
+    "HostedToolServerDetail/status",
+    "HostedToolServerForm/args",
+    "HostedToolServerForm/env",
+    "HostedToolServerForm/egress",
+    "HostedToolServerForm/replicas",
+    "HostedToolServerForm/resourceClass",
+    "HostedToolServerForm/resources",
+    "HostedToolServerForm/secretEnv",
     // The operator writes these members of a snapshot only when it has them (`skip_serializing_if`).
     "RevisionResolved/harness/binary",
     "RevisionResolved/image",

@@ -775,8 +775,7 @@ fn a_hosted_tool_server_is_judged() {
     );
 }
 
-/// A `ResourceClass` is read from the documents, for a config that names it. Its `RuntimeClass` needs the flag, and `apply`
-/// says that the Platform API does not serve the kind.
+/// A `ResourceClass` is read from the documents, for a config that names it. Its `RuntimeClass` needs the flag.
 #[test]
 fn a_resource_class_is_read_from_the_documents() {
     let dir = scratch("resource-class");

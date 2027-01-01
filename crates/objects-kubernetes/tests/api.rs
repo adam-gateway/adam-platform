@@ -238,6 +238,7 @@ async fn run_the_suite(h: &Harness) {
     cases::shared_objects_are_listed_by_name(h.clone()).await;
     cases::a_gitops_shared_object_is_read_and_never_written(h.clone()).await;
     cases::a_shared_object_that_agents_name_is_not_deleted(h.clone()).await;
+    cases::a_shared_object_that_another_one_names_is_not_deleted(h.clone()).await;
     cases::a_shared_object_nobody_names_is_deleted(h.clone()).await;
     cases::a_write_does_not_check_what_the_agent_names(h.clone()).await;
     cases::the_status_is_the_operators_and_is_read_back(h.clone()).await;

@@ -93,7 +93,7 @@ kubectl get hostedtoolserver search -o yaml
 
 ## Know the limits
 
-- The Platform API and the dashboard do not serve this kind yet. Use `kubectl`.
+- [The Platform API](manage-shared-objects.md) serves the kind at `/v1/hosted-tool-servers`. A write needs `platform:hostedtoolservers.write`. It accepts a server whose image the deployment does not allow: the `Accepted` condition says so.
 - One agent's calls are not told apart from another's. Give a server that holds one person's data to that person's agent alone.
 
 The [`HostedToolServer` reference](../../reference/crds/HostedToolServer.md) lists every field.

@@ -356,16 +356,17 @@ fn apply_creates_then_unchanged() {
     assert_eq!(api_etag(&api, "chat"), before);
 }
 
-/// The four reusable kinds go through `apply` as the models do: a form is made of each, written once, and a second apply writes
+/// The reusable kinds go through `apply` as the models do: a form is made of each, written once, and a second apply writes
 /// nothing. `get` lists them by their own nouns.
 #[test]
-fn apply_creates_the_four_reusable_kinds_then_unchanged_and_get_lists_them() {
+fn apply_creates_the_reusable_kinds_then_unchanged_and_get_lists_them() {
     let api = Api::start("apply-reusable");
     let docs: Vec<Value> = [
         "environment.yaml",
         "security-profile.yaml",
         "access-policy.yaml",
         "tool-universes.yaml",
+        "resource-class.yaml",
     ]
     .iter()
     .flat_map(|name| common::read_docs(&common::example(name)))
@@ -380,6 +381,7 @@ fn apply_creates_the_four_reusable_kinds_then_unchanged_and_get_lists_them() {
         "tool-universe/base created",
         "tool-universe/review created",
         "policy/engineering-agents created",
+        "resource-class/medium created",
     ] {
         assert!(first.stdout.contains(line), "{line}: {}", first.stdout);
     }
@@ -392,18 +394,38 @@ fn apply_creates_the_four_reusable_kinds_then_unchanged_and_get_lists_them() {
             .lines()
             .filter(|l| l.ends_with("unchanged"))
             .count(),
-        5
+        6
     );
     for (noun, name) in [
         ("environments", "coder-pods"),
         ("security-profiles", "strict"),
         ("tool-universes", "review"),
         ("policies", "engineering-agents"),
+        ("resource-classes", "medium"),
     ] {
         let listed = api.ctl(&["get", noun], Some(TOKEN));
         assert_eq!(listed.code, 0, "{noun}: {}", listed.stderr);
         assert!(listed.stdout.contains(name), "{noun}: {}", listed.stdout);
     }
+}
+
+/// A hosted tool server is written before the tool server that names it, whatever the order in the file.
+#[test]
+fn apply_creates_a_hosted_tool_server_before_the_tool_server_that_names_it() {
+    let api = Api::start("apply-hosted");
+    let mut docs = common::read_docs(&common::example("hosted-tool-server.yaml"));
+    docs[0]["spec"].as_object_mut().unwrap().remove("secretEnv");
+    docs.reverse();
+    let path = file(&api.dir, "hosted.yaml", &docs);
+    let first = api.ctl(&["apply", "-f", path.to_str().unwrap()], Some(TOKEN));
+    assert_eq!(first.code, 0, "{}", first.stderr);
+    assert_eq!(
+        first.stdout,
+        "hosted-tool-server/search created\ntool-server/search created\n"
+    );
+    let listed = api.ctl(&["get", "hosted-tool-servers"], Some(TOKEN));
+    assert_eq!(listed.code, 0, "{}", listed.stderr);
+    assert!(listed.stdout.contains("search"), "{}", listed.stdout);
 }
 
 /// A route goes through `apply` like the shared kinds, after the agent it names. A second apply writes nothing, `get routes` lists it with
