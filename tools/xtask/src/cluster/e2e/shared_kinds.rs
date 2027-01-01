@@ -518,13 +518,13 @@ fn a_run_pool(run: &Run) -> Result<()> {
     for object in [
         json!({
             "apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role",
-            "metadata": {"name": POOL},
+            "metadata": {"name": POOL, "namespace": place.name},
             "rules": [{"apiGroups": ["agents.vymalo.com"], "resources": ["runleases"],
                 "verbs": ["get", "create", "patch", "delete"]}],
         }),
         json!({
             "apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
-            "metadata": {"name": POOL},
+            "metadata": {"name": POOL, "namespace": place.name},
             "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": POOL},
             "subjects": [{"kind": "ServiceAccount", "name": account, "namespace": place.name}],
         }),
