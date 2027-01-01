@@ -592,6 +592,37 @@ chart refuses it first), the peers are a NetworkPolicy's and never every address
 {{- if and .Values.runPool.enabled (not .Values.runPods.enabled) -}}
 {{- fail "runPool.enabled needs runPods.enabled: the pods of a pool are made from its size classes, its images and its quota" -}}
 {{- end -}}
+{{- /* The hosted tool servers: off by default, and then the list is checked all the same. */ -}}
+{{- if not (kindIs "map" .Values.toolServers) -}}
+{{- fail "toolServers must be a map (the HostedToolServers the operator runs, off by default)" -}}
+{{- end -}}
+{{- range $k, $_ := .Values.toolServers -}}
+{{- if not (has $k (list "enabled" "allowedImages" "dnsNamespace" "dnsPodLabels")) -}}
+{{- fail (printf "toolServers.%s is not a setting: enabled, allowedImages, dnsNamespace or dnsPodLabels" $k) -}}
+{{- end -}}
+{{- end -}}
+{{- with .Values.toolServers -}}
+{{- if not (kindIs "bool" .enabled) -}}
+{{- fail "toolServers.enabled must be true or false" -}}
+{{- end -}}
+{{- if not (kindIs "slice" .allowedImages) -}}
+{{- fail "toolServers.allowedImages must be a list of image repositories" -}}
+{{- end -}}
+{{- range .allowedImages -}}
+{{- if not (regexMatch "^[a-z0-9]([-.a-z0-9]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]+([._-]+[a-z0-9]+)*)+$" (toString .)) -}}
+{{- fail (printf "toolServers.allowedImages: %q is not a repository: give registry/path, with no tag, digest or *" (toString .)) -}}
+{{- end -}}
+{{- end -}}
+{{- if and .enabled (not .allowedImages) -}}
+{{- fail "toolServers.allowedImages is required with toolServers.enabled: every server would be refused" -}}
+{{- end -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" (toString .dnsNamespace)) -}}
+{{- fail (printf "toolServers.dnsNamespace: %q is not a namespace name" (toString .dnsNamespace)) -}}
+{{- end -}}
+{{- if not (and (kindIs "map" .dnsPodLabels) .dnsPodLabels) -}}
+{{- fail "toolServers.dnsPodLabels must name at least one label of the DNS pods" -}}
+{{- end -}}
+{{- end -}}
 {{- /* The Platform API component: off by default, and then nothing of it is checked or rendered. */ -}}
 {{- if not (kindIs "map" .Values.api) -}}
 {{- fail "api must be a map (the Platform API component, off by default)" -}}

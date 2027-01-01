@@ -299,7 +299,7 @@ pub fn check(objects: &[Object], settings: &Settings, allow_missing: bool) -> Ou
             "SecurityProfile" => keep(object, &mut profiles, &mut reusable, &mut unreadable),
             "ToolUniverse" => keep(object, &mut universes, &mut reusable, &mut unreadable),
             "AccessPolicy" => keep(object, &mut policies, &mut reusable, &mut unreadable),
-            "AgentRoute" => {}
+            "AgentRoute" | "HostedToolServer" => {}
             _ => {
                 if let Some(t) = typed(object, &mut out.issues) {
                     providers.insert(

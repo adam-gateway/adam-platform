@@ -118,6 +118,7 @@ impl crate::config::Settings {
             instance: instance(),
             default_agent_image: self.defaults.agent_image.clone(),
             agent_runtime_class: self.defaults.agent_runtime_class.clone(),
+            tool_servers: self.tool_servers.is_some(),
             allowed_runtime_classes: self
                 .defaults
                 .allowed_runtime_classes
@@ -495,6 +496,32 @@ where
     })
 }
 
+/// The tool servers over the cluster client, when the file turns them on. Else the operator is left as it was, and does not watch them.
+#[cfg(feature = "runtime-kubernetes")]
+fn compose_tool_servers<R, S>(
+    operator: aap_controller::Operator<R, S>,
+    settings: Option<&aap_domain::ToolServerSettings>,
+    client: &kube::Client,
+) -> aap_controller::Operator<R, S>
+where
+    R: aap_ports::RuntimeProvider + Clone + 'static,
+    S: aap_ports::StoreProvisioner + Clone + 'static,
+{
+    let Some(settings) = settings else {
+        return operator;
+    };
+    tracing::info!(
+        images = settings.allowed_images.len(),
+        "hosted tool servers are run, of these repositories alone"
+    );
+    operator.with_tool_servers(aap_controller::ToolServers {
+        provider: std::sync::Arc::new(
+            aap_toolserver_kubernetes::KubernetesToolServerProvider::new(client.clone()),
+        ),
+        settings: std::sync::Arc::new(settings.clone()),
+    })
+}
+
 /// The route providers of the file (AD-090), made and handed to the operator: `ingress` over the cluster client, `none` as it is.
 /// With none named the operator is left as it was, and watches no route.
 #[cfg(feature = "runtime-kubernetes")]
@@ -712,6 +739,7 @@ async fn run_with(settings: crate::config::Settings, tracer: aap_trace::Tracer) 
     );
     let operator = compose_github_apps(operator, settings.github_apps.as_ref(), &routes_client)?;
     let operator = compose_routes(operator, &settings.routes, &routes_client)?;
+    let operator = compose_tool_servers(operator, settings.tool_servers.as_ref(), &routes_client);
     let operator = compose_run_pools(
         operator,
         settings.run_pool,
@@ -934,7 +962,28 @@ mod tests {
         assert!(!compose_with(&aap_trace::Tracer::off()).tracer().enabled());
     }
 
-    /// ADR 0131: the directory the file names is the one the operator is handed. Delete the call and this fails.
+    #[tokio::test]
+    async fn the_operator_is_composed_with_the_tool_servers_only_when_they_are_on() {
+        let settings = aap_domain::ToolServerSettings::allowing(["registry.example.test/a"]);
+        for (given, on) in [(Some(&settings), true), (None, false)] {
+            let bare = compose(
+                client(),
+                aap_ports::memory::MemoryRuntime::new(),
+                aap_ports::memory::MemoryStore::new(),
+                std::sync::Arc::new(|_| aap_ports::OwnerHandle::none()),
+                aap_controller::Options::default(),
+                &aap_trace::Tracer::off(),
+                std::sync::Arc::new(aap_ports::AlwaysLeader::default()),
+                None,
+                false,
+            );
+            assert_eq!(
+                compose_tool_servers(bare, given, &client()).has_tool_servers(),
+                on
+            );
+        }
+    }
+
     #[tokio::test]
     async fn the_operator_is_composed_with_the_run_pools_only_when_they_are_on() {
         let settings = aap_domain::RunPodSettings::offering(["standard"]);
@@ -957,6 +1006,7 @@ mod tests {
         assert!(!has(true, None));
     }
 
+    /// ADR 0131: the directory the file names is the one the operator is handed. Delete the call and this fails.
     #[tokio::test]
     async fn the_operator_is_composed_with_the_github_app_directory_the_file_names() {
         let bare = || {

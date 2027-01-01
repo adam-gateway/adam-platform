@@ -7,14 +7,15 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::Value;
 
-/// The kinds `aapctl` reads: the platform's CRDs the Platform API serves, and `ResourceClass`, which it does not serve yet.
-pub const KINDS: [&str; 10] = [
+/// The kinds `aapctl` reads: the platform's CRDs the Platform API serves, and the two it does not serve yet.
+pub const KINDS: [&str; 11] = [
     "AgentService",
     "AgentConfig",
     "ModelEndpoint",
     "ToolProvider",
     "AgentEnvironment",
     "ResourceClass",
+    "HostedToolServer",
     "SecurityProfile",
     "ToolUniverse",
     "AccessPolicy",
@@ -247,7 +248,7 @@ pub fn load(paths: &[String], stdin: &mut dyn Read) -> Result<Loaded, String> {
         }
     }
     if objects.is_empty() {
-        return Err("nothing to read: no document of AgentService, AgentConfig, ModelEndpoint, ToolProvider, AgentEnvironment, ResourceClass, SecurityProfile, ToolUniverse, AccessPolicy or AgentRoute was given".to_owned());
+        return Err("nothing to read: no document of AgentService, AgentConfig, ModelEndpoint, ToolProvider, AgentEnvironment, ResourceClass, HostedToolServer, SecurityProfile, ToolUniverse, AccessPolicy or AgentRoute was given".to_owned());
     }
     let namespaces: BTreeSet<&str> = objects
         .iter()

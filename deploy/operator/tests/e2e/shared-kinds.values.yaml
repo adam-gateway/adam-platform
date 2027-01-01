@@ -25,3 +25,8 @@ runPods:
   extraAllowedImages: ["aap-stub:ci"]
 runPool:
   enabled: true
+
+# The tool servers. The one of this test is the HTTP server of the Kubernetes project's own test image, named by its digest.
+toolServers:
+  enabled: true
+  allowedImages: ["registry.k8s.io/e2e-test-images/agnhost"]

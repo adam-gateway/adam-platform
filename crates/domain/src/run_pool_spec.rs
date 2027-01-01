@@ -135,21 +135,25 @@ fn is_allowed(image: &str, settings: &RunPodSettings) -> bool {
             .any(|p| image.starts_with(p.trim()))
 }
 
-/// The pods that answer names, as the deployment says.
 fn resolver(settings: &RunPodSettings) -> Peer {
+    let net = &settings.network_policy;
+    dns_peer(&net.dns_namespace, &net.dns_pod_labels)
+}
+
+/// The pods that answer names: those with these labels, in that namespace.
+pub(crate) fn dns_peer(namespace: &str, pod_labels: &BTreeMap<String, String>) -> Peer {
     let labels = |match_labels| {
         Some(Selector {
             match_labels,
             match_expressions: Vec::new(),
         })
     };
-    let net = &settings.network_policy;
     Peer {
         namespaces: labels(BTreeMap::from([(
             "kubernetes.io/metadata.name".to_owned(),
-            net.dns_namespace.clone(),
+            namespace.to_owned(),
         )])),
-        pods: labels(net.dns_pod_labels.clone()),
+        pods: labels(pod_labels.clone()),
         cidr: None,
     }
 }

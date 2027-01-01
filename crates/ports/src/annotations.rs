@@ -12,3 +12,7 @@ pub const TRANSIENT: &[&str] = &["agents.vymalo.com/wake-at"];
 /// The **label** that names the `RunEnvironment` a run pod belongs to (§59b). The provider writes it, and the controller
 /// watches the pods that have it.
 pub const RUN_POOL_LABEL: &str = "agents.vymalo.com/run-environment";
+
+/// The **label** that names the `HostedToolServer` an object belongs to. The provider writes it, and the controller watches the
+/// Deployments that have it.
+pub const TOOL_SERVER_LABEL: &str = "agents.vymalo.com/tool-server";

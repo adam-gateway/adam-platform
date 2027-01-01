@@ -124,6 +124,10 @@
       "description": "Probing the MCP servers of `ToolProvider`s (K3b).",
       "$ref": "#/$defs/ToolProbeSection"
     },
+    "toolServers": {
+      "description": "Whether this operator runs `HostedToolServer`s, and which images they may use. Absent: none runs.",
+      "$ref": "#/$defs/ToolServersSection"
+    },
     "version": {
       "description": "1. Required: a file of another shape is not read as this one.",
       "type": "integer",
@@ -1496,6 +1500,45 @@
           "format": "uint64",
           "default": 5,
           "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "ToolServersSection": {
+      "description": "`toolServers`: what this deployment allows of the `HostedToolServer`s it runs. Their sandbox is that of the agents:\n`defaults.agentRuntimeClass`, or one of `defaults.allowedRuntimeClasses` when the size names it.",
+      "type": "object",
+      "properties": {
+        "allowedImages": {
+          "description": "The repositories an image may come from (`registry.example.com/tools/search`), with no tag and no digest. Empty: every server is\nrefused.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "dnsNamespace": {
+          "description": "The namespace of the pods that answer names. Default `kube-system`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "dnsPodLabels": {
+          "description": "The labels of those pods. Default `k8s-app: kube-dns`.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "enabled": {
+          "description": "Run the controller of the kind.",
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false

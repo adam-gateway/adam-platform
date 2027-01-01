@@ -287,7 +287,7 @@ fn validate_accepts_every_example() {
 /// rules when a config uses it (the operator judges every endpoint; the CLI judges only the endpoints no config reaches).
 /// The CLI does not read a schema and does not evaluate CEL, so it cannot refuse them: it accepts them, and says so in its
 /// README.
-const REFUSED_BY_THE_API_SERVER_ONLY: [&str; 39] = [
+const REFUSED_BY_THE_API_SERVER_ONLY: [&str; 46] = [
     // ANR-1100's bound (`spec.account` is at most 128 bytes): a schema bound, like the audience's.
     "account-too-long.yaml",
     "audience-star-with-others.yaml",
@@ -326,10 +326,17 @@ const REFUSED_BY_THE_API_SERVER_ONLY: [&str; 39] = [
     "scaling-wake-without-idle-timeout.yaml",
     "tool-provider-external-mcp.yaml",
     "tool-provider-headers-too-many.yaml",
+    "tool-provider-server-path-too-long.yaml",
     "tool-provider-title-empty.yaml",
     "tool-provider-title-too-long.yaml",
     "tool-provider-tools-too-many.yaml",
     "tool-provider-url-too-long.yaml",
+    "tool-server-args-too-many.yaml",
+    "tool-server-egress-ports-too-many.yaml",
+    "tool-server-egress-too-many.yaml",
+    "tool-server-env-too-many.yaml",
+    "tool-server-image-too-long.yaml",
+    "tool-server-secret-env-too-many.yaml",
 ];
 
 #[test]
@@ -368,6 +375,7 @@ fn validate_refuses_every_invalid_example() {
                     "ToolProvider/",
                     "AgentEnvironment/",
                     "ResourceClass/",
+                    "HostedToolServer/",
                     "SecurityProfile/",
                     "ToolUniverse/",
                     "AccessPolicy/",
@@ -743,6 +751,28 @@ fn a_universe_include_that_its_provider_does_not_list_is_a_warning() {
     let out = aapctl(&["validate", "-f", s(&file)], None);
     assert_eq!(out.code, 0, "{}", out.stderr);
     assert!(!out.stderr.contains("no_such_tool"), "{}", out.stderr);
+}
+
+/// A `HostedToolServer` is judged on its own, by the rules no schema says too.
+#[test]
+fn a_hosted_tool_server_is_judged() {
+    let dir = scratch("tool-server");
+    let mut docs = read_docs(&example("hosted-tool-server.yaml"));
+    let file = dir.join("server.yaml");
+    write_docs(&file, &docs);
+    let out = aapctl(&["validate", "-f", s(&file)], None);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    docs[0]["spec"]["env"] = json!({"SEARCH_API_KEY": "x"});
+    write_docs(&file, &docs);
+    let out = aapctl(&["validate", "-f", s(&file)], None);
+    assert_eq!(out.code, 1);
+    assert!(
+        out.stderr
+            .contains("HostedToolServer/search: spec.secretEnv[0].name")
+            && out.stderr.contains("set twice"),
+        "{}",
+        out.stderr
+    );
 }
 
 /// A `ResourceClass` is read from the documents, for a config that names it. Its `RuntimeClass` needs the flag, and `apply`

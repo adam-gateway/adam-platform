@@ -272,11 +272,11 @@ pub fn prepare(objects: &[Object]) -> Result<Vec<Item>, Failure> {
             "ToolUniverse" => (Resource::ToolUniverse, Kind::ToolUniverse),
             "AccessPolicy" => (Resource::Policy, Kind::AccessPolicy),
             "AgentRoute" => (Resource::Route, Kind::AgentRoute),
-            "ResourceClass" => {
+            kind @ ("ResourceClass" | "HostedToolServer") => {
                 refusals.push(Failure::new(
                     1,
                     format!(
-                        "ResourceClass/{}: the Platform API does not serve this kind: apply it with kubectl ({})",
+                        "{kind}/{}: the Platform API does not serve this kind: apply it with kubectl ({})",
                         object.name, object.file
                     ),
                 ));

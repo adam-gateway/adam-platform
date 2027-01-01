@@ -59,13 +59,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use aap_api::{
-    AccessPolicy, AgentConfig, AgentEnvironment, AgentRoute, AgentService, ModelEndpoint,
-    ResourceClass, RunEnvironment, RunLease, SecurityProfile, ToolProvider, ToolUniverse,
+    AccessPolicy, AgentConfig, AgentEnvironment, AgentRoute, AgentService, HostedToolServer,
+    ModelEndpoint, ResourceClass, RunEnvironment, RunLease, SecurityProfile, ToolProvider,
+    ToolUniverse,
 };
-use aap_ports::annotations::RUN_POOL_LABEL;
+use aap_ports::annotations::{RUN_POOL_LABEL, TOOL_SERVER_LABEL};
 use aap_ports::{AlwaysLeader, LeaderElection, RuntimeId, RuntimeProvider, StoreProvisioner};
 use futures::stream::BoxStream;
 use futures::{FutureExt, Stream, StreamExt};
+use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::core::v1::Pod;
 use kube::runtime::controller::{Action, Config as ControllerConfig};
 use kube::runtime::reflector::{self, ObjectRef, Store};
@@ -87,6 +89,10 @@ use crate::service::{reconcile_service, service_error_policy};
 use crate::shared::{
     Shared, SharedContext, reconcile_shared, shared_error_policy, touched_by_config,
     touched_by_environment, touched_by_service, touched_by_universe,
+};
+use crate::tool_server::{
+    ToolServerCaches, ToolServerContext, ToolServers, reconcile_tool_server, servers_of_class,
+    tool_server_error_policy,
 };
 use crate::watches::{
     endpoint_of_config, environment_of_config, no_policy_of_config,
@@ -164,6 +170,8 @@ pub struct Operator<R, S> {
     routes: RouteProviders,
     /// What makes the pods of run pools (§59b); none: no `RunEnvironment` is watched.
     run_pools: Option<RunPools>,
+    /// What the `HostedToolServer`s run on; none: their kind is not watched.
+    tool_servers: Option<ToolServers>,
 }
 
 impl<R, S> Operator<R, S>
@@ -210,6 +218,7 @@ where
             meter_tombstones: None,
             routes: RouteProviders::new(),
             run_pools: None,
+            tool_servers: None,
         }
     }
 
@@ -225,6 +234,21 @@ where
     #[must_use]
     pub fn has_run_pools(&self) -> bool {
         self.run_pools.is_some()
+    }
+
+    /// Run `HostedToolServer`s: a controller of them runs in every namespace watched. **Off without it**: the kind is not watched, and
+    /// an agent whose provider points at one is refused.
+    #[must_use]
+    pub fn with_tool_servers(mut self, servers: ToolServers) -> Self {
+        self.options.tool_servers = true;
+        self.tool_servers = Some(servers);
+        self
+    }
+
+    /// Whether tool servers are run ([`with_tool_servers`](Self::with_tool_servers)): what a composition root's test asks.
+    #[must_use]
+    pub fn has_tool_servers(&self) -> bool {
+        self.tool_servers.is_some()
     }
 
     /// Make `AgentRoute`s real with `providers` (AD-090): a route controller runs in every namespace watched, and each
@@ -501,6 +525,7 @@ where
                     events,
                     providers: self.routes.clone(),
                 }),
+                self.tool_servers.clone(),
             )));
         }
         // The provider's watch has no end of its own: it ends when the operator is told to stop, and its readers with
@@ -760,6 +785,87 @@ async fn run_pool_controller(
     until_stopped("runenvironment", &scope, GRACE, run, signal(stopped)).await;
 }
 
+/// The `HostedToolServer`s of one namespace: woken by the server, its Deployment, its size, a timer, and by whatever changes who may
+/// call it (a provider, a universe, a config or a service).
+fn tool_server_controller(
+    deps: &mut SharedDeps,
+    servers: ToolServers,
+) -> impl Future<Output = ()> + Send + use<> {
+    let (client, namespace) = (deps.client.clone(), deps.namespace.clone());
+    let (own, own_events) = reflected(api_in::<HostedToolServer>(&client, namespace.as_deref()));
+    let (providers, provider_events) =
+        reflected_by_generation(api_in::<ToolProvider>(&client, namespace.as_deref()));
+    let caches = ToolServerCaches {
+        services: deps.services.clone(),
+        configs: deps.configs.clone(),
+        universes: deps.universes.clone(),
+        providers,
+    };
+    let ctx = Arc::new(
+        ToolServerContext::new(
+            client.clone(),
+            deps.metrics.clone(),
+            servers,
+            caches.clone(),
+        )
+        .with_pass_timeout(deps.pass_timeout)
+        .with_tracer(deps.tracer.clone()),
+    );
+    // Each change is asked one question: whose callers are no longer the ones in its status?
+    let moved = {
+        let own = own.clone();
+        move |namespace: Option<String>| caches.moved(&own, namespace.as_deref())
+    };
+    let (by_provider, by_universe, by_config, by_service) =
+        (moved.clone(), moved.clone(), moved.clone(), moved);
+    let classes = own.clone();
+    let leader = deps.leader.clone();
+    let (scope, stopped) = (deps.scope.clone(), deps.stopped.clone());
+    let run = Controller::for_stream(own_events, own)
+        .with_config(deps.cfg.clone())
+        .graceful_shutdown_on(signal_of(stopped.clone()))
+        .watches(
+            api_in::<Deployment>(&client, namespace.as_deref()),
+            watcher::Config::default().labels(TOOL_SERVER_LABEL),
+            |deployment| {
+                let server = deployment.labels().get(TOOL_SERVER_LABEL).cloned();
+                deployment
+                    .namespace()
+                    .zip(server)
+                    .map(|(ns, server)| ObjectRef::<HostedToolServer>::new(&server).within(&ns))
+            },
+        )
+        .watches_stream(
+            isolated(api_in::<ResourceClass>(&client, namespace.as_deref())),
+            move |class| servers_of_class(&classes, &class),
+        )
+        .watches_stream(provider_events, move |p| by_provider(p.namespace()))
+        .watches_stream(deps.universe_events.subscribe(), move |u| {
+            by_universe(u.namespace())
+        })
+        .watches_stream(deps.config_events.subscribe(), move |c| {
+            by_config(c.namespace())
+        })
+        .watches_stream(deps.service_events.subscribe(), move |s| {
+            by_service(s.namespace())
+        })
+        .run(
+            move |server, ctx| {
+                let leader = leader.clone();
+                async move {
+                    if !leader.is_leader() {
+                        return Ok(Action::requeue(FOLLOWER_RECHECK));
+                    }
+                    reconcile_tool_server(server, ctx).await
+                }
+            },
+            tool_server_error_policy,
+            ctx,
+        )
+        .for_each(|result| async move { log_plumbing("hostedtoolserver", result) });
+    async move { until_stopped("hostedtoolserver", &scope, GRACE, run, signal_of(stopped)).await }
+}
+
 /// What the route controller of one shard is given (AD-090): its cache, the changes that feed it, and the providers.
 struct RouteWiring {
     store: Store<AgentRoute>,
@@ -782,6 +888,7 @@ async fn run_shard<R, S>(
     stopped: watch::Receiver<bool>,
     cfg: ControllerConfig,
     routes: Option<RouteWiring>,
+    tool_servers: Option<ToolServers>,
 ) where
     R: RuntimeProvider + 'static,
     S: StoreProvisioner + 'static,
@@ -999,7 +1106,7 @@ async fn run_shard<R, S>(
         environment_events: environment_fan,
     };
     // One line a kind: its controller, in the order they are listed in the log.
-    let kinds: Vec<Pin<Box<dyn Future<Output = ()> + Send>>> = vec![
+    let mut kinds: Vec<Pin<Box<dyn Future<Output = ()> + Send>>> = vec![
         Box::pin(shared_controller(
             &mut deps,
             endpoint_of_config,
@@ -1043,6 +1150,9 @@ async fn run_shard<R, S>(
             false,
         )),
     ];
+    if let Some(servers) = tool_servers {
+        kinds.push(Box::pin(tool_server_controller(&mut deps, servers)));
+    }
     let feeds = deps.feeds();
 
     // The routes: the controller of AD-090, only when the operator was given providers.

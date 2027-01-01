@@ -1,0 +1,66 @@
+# Refused: 17 ranges; at most 16 (a bound of the schema, not a CEL rule).
+# expect: Too many: 17: must have at most 16 items
+apiVersion: agents.vymalo.com/v1alpha1
+kind: HostedToolServer
+metadata:
+  name: invalid-tool-server-egress-too-many
+  namespace: another-agentic-system
+spec:
+  image:
+    ref: registry.example.invalid/tools/search@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  port: 8080
+  resources:
+    limits:
+      memory: 256Mi
+  egress:
+  - cidr: 203.0.113.0/32
+    ports:
+    - 443
+  - cidr: 203.0.113.1/32
+    ports:
+    - 443
+  - cidr: 203.0.113.2/32
+    ports:
+    - 443
+  - cidr: 203.0.113.3/32
+    ports:
+    - 443
+  - cidr: 203.0.113.4/32
+    ports:
+    - 443
+  - cidr: 203.0.113.5/32
+    ports:
+    - 443
+  - cidr: 203.0.113.6/32
+    ports:
+    - 443
+  - cidr: 203.0.113.7/32
+    ports:
+    - 443
+  - cidr: 203.0.113.8/32
+    ports:
+    - 443
+  - cidr: 203.0.113.9/32
+    ports:
+    - 443
+  - cidr: 203.0.113.10/32
+    ports:
+    - 443
+  - cidr: 203.0.113.11/32
+    ports:
+    - 443
+  - cidr: 203.0.113.12/32
+    ports:
+    - 443
+  - cidr: 203.0.113.13/32
+    ports:
+    - 443
+  - cidr: 203.0.113.14/32
+    ports:
+    - 443
+  - cidr: 203.0.113.15/32
+    ports:
+    - 443
+  - cidr: 203.0.113.16/32
+    ports:
+    - 443

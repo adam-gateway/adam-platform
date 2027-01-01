@@ -2642,6 +2642,28 @@ spec:
                       type: string
                     maxItems: 32
                     type: array
+                  serverRef:
+                    description: |-
+                      A `HostedToolServer` of this namespace instead of a URL. Its address is a plain `http` one inside the cluster, so an agent
+                      that uses the provider says `tools.allowInsecureHttp`.
+                    nullable: true
+                    properties:
+                      name:
+                        description: Its name.
+                        maxLength: 50
+                        minLength: 1
+                        type: string
+                      path:
+                        default: /mcp
+                        description: The path it answers MCP at. Default `/mcp`.
+                        maxLength: 256
+                        type: string
+                        x-kubernetes-validations:
+                        - message: serverRef.path starts with `/` and holds letters, digits and / . _ ~ - only
+                          rule: self.matches('^/[A-Za-z0-9/._~-]*$')
+                    required:
+                    - name
+                    type: object
                   tools:
                     default: []
                     description: |-
@@ -2665,8 +2687,10 @@ spec:
                     description: |-
                       Its `http` or `https` URL, 1 to 2048 characters. The operator checks it as an inline
                       server's: no user name, password or `${…}` in it, which would put a secret in a log.
+                      Exclusive with `serverRef`.
                     maxLength: 2048
                     minLength: 1
+                    nullable: true
                     type: string
                   when:
                     description: |-
@@ -2690,9 +2714,10 @@ spec:
                     required:
                     - keywords
                     type: object
-                required:
-                - url
                 type: object
+                x-kubernetes-validations:
+                - message: exactly one of mcp.url and mcp.serverRef
+                  rule: has(self.url) != has(self.serverRef)
               title:
                 description: What the dashboard shows. 1 to 128 characters.
                 maxLength: 128
@@ -5040,6 +5065,275 @@ spec:
         required:
         - spec
         title: ResourceClass
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: hostedtoolservers.agents.vymalo.com
+spec:
+  group: agents.vymalo.com
+  names:
+    kind: HostedToolServer
+    plural: hostedtoolservers
+    singular: hostedtoolserver
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=='Ready')].status
+      name: Ready
+      type: string
+    - jsonPath: .spec.image.ref
+      name: Image
+      priority: 1
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: A tool server the operator runs in the cluster. A ToolProvider points at it with spec.mcp.serverRef, and agents name that ToolProvider. Off unless the deployment sets toolServers.enabled.
+        properties:
+          spec:
+            description: |-
+              A tool server the operator runs: one container that speaks MCP over Streamable HTTP. Served only where the deployment turns
+              it on, and only for the images it allows.
+            properties:
+              args:
+                description: The arguments of the image's entrypoint, at most 64.
+                items:
+                  type: string
+                maxItems: 64
+                type: array
+              egress:
+                description: |-
+                  Where the server may connect to, at most 16. Empty: it resolves names and reaches nothing. A network policy knows addresses,
+                  not host names.
+                items:
+                  description: One range of addresses a tool server may connect to.
+                  properties:
+                    cidr:
+                      description: |-
+                        An IPv4 range (`203.0.113.0/24`). The private ranges inside a wider one are left out of it, so `0.0.0.0/0` is the internet and
+                        not the cluster. To reach a private address, name a range that is itself private.
+                      maxLength: 18
+                      type: string
+                      x-kubernetes-validations:
+                      - message: egress[].cidr is an IPv4 range, such as 203.0.113.0/24
+                        rule: self.matches('^[0-9]{1,3}([.][0-9]{1,3}){3}/[0-9]{1,2}$')
+                    ports:
+                      description: The TCP ports, 1 to 8 of them.
+                      items:
+                        format: uint16
+                        maximum: 65535.0
+                        minimum: 1.0
+                        type: integer
+                      maxItems: 8
+                      minItems: 1
+                      type: array
+                  required:
+                  - cidr
+                  - ports
+                  type: object
+                maxItems: 16
+                type: array
+              env:
+                additionalProperties:
+                  type: string
+                description: 'Plain variables, at most 64. Never a secret: use `secretEnv`.'
+                maxProperties: 64
+                type: object
+              image:
+                description: What runs.
+                properties:
+                  ref:
+                    description: The image with its digest (`registry/repository@sha256:…`). The deployment must allow the repository.
+                    maxLength: 512
+                    type: string
+                    x-kubernetes-validations:
+                    - message: 'image.ref ends with the digest of the image: @sha256: and 64 hexadecimal digits'
+                      rule: self.matches('^[^@[:space:]]+@sha256:[0-9a-f]{64}$')
+                required:
+                - ref
+                type: object
+              port:
+                description: 'The port the server listens on, 1024 to 65535: it does not run as root.'
+                format: uint16
+                maximum: 65535.0
+                minimum: 1024.0
+                type: integer
+              replicas:
+                default: 1
+                description: How many pods, 1 to 5. Two or more only for a server that keeps nothing in memory between calls.
+                format: uint8
+                maximum: 5.0
+                minimum: 1.0
+                type: integer
+              resourceClassRef:
+                description: The `ResourceClass` of this namespace that gives the size and the sandbox.
+                nullable: true
+                properties:
+                  name:
+                    description: Name of the referenced object.
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+              resources:
+                description: CPU and memory of the container. Exclusive with `resourceClassRef`; one of the two gives a memory limit.
+                nullable: true
+                properties:
+                  claims:
+                    description: |-
+                      Claims lists the names of resources, defined in spec.resourceClaims, that are used by this container.
+
+                      This is an alpha field and requires enabling the DynamicResourceAllocation feature gate.
+
+                      This field is immutable. It can only be set for containers.
+                    items:
+                      description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                      properties:
+                        name:
+                          description: Name must match the name of one entry in pod.spec.resourceClaims of the Pod where this field is used. It makes that resource available inside a container.
+                          type: string
+                        request:
+                          description: Request is the name chosen for a request in the referenced claim. If empty, everything from the claim is made available, otherwise only the result of this request.
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                  limits:
+                    additionalProperties:
+                      description: "Quantity is a fixed-point representation of a number. It provides convenient marshaling/unmarshaling in JSON and YAML, in addition to String() and AsInt64() accessors.\n\nThe serialization format is:\n\n``` <quantity>        ::= <signedNumber><suffix>\n\n\t(Note that <suffix> may be empty, from the \"\" case in <decimalSI>.)\n\n<digit>           ::= 0 | 1 | ... | 9 <digits>          ::= <digit> | <digit><digits> <number>          ::= <digits> | <digits>.<digits> | <digits>. | .<digits> <sign>            ::= \"+\" | \"-\" <signedNumber>    ::= <number> | <sign><number> <suffix>          ::= <binarySI> | <decimalExponent> | <decimalSI> <binarySI>        ::= Ki | Mi | Gi | Ti | Pi | Ei\n\n\t(International System of units; See: http://physics.nist.gov/cuu/Units/binary.html)\n\n<decimalSI>       ::= m | \"\" | k | M | G | T | P | E\n\n\t(Note that 1024 = 1Ki but 1000 = 1k; I didn't choose the capitalization.)\n\n<decimalExponent> ::= \"e\" <signedNumber> | \"E\" <signedNumber> ```\n\nNo matter which of the three exponent forms is used, no quantity may represent a number greater than 2^63-1 in magnitude, nor may it have more than 3 decimal places. Numbers larger or more precise will be capped or rounded up. (E.g.: 0.1m will rounded up to 1m.) This may be extended in the future if we require larger or smaller quantities.\n\nWhen a Quantity is parsed from a string, it will remember the type of suffix it had, and will use the same type again when it is serialized.\n\nBefore serializing, Quantity will be put in \"canonical form\". This means that Exponent/suffix will be adjusted up or down (with a corresponding increase or decrease in Mantissa) such that:\n\n- No precision is lost - No fractional digits will be emitted - The exponent (or suffix) is as large as possible.\n\nThe sign will be omitted unless the number is negative.\n\nExamples:\n\n- 1.5 will be serialized as \"1500m\" - 1.5Gi will be serialized as \"1536Mi\"\n\nNote that the quantity will NEVER be internally represented by a floating point number. That is the whole point of this exercise.\n\nNon-canonical values will still parse as long as they are well formed, but will be re-emitted in their canonical form. (So always use canonical form, or don't diff.)\n\nThis format is intended to make it difficult to use these numbers without writing some sort of special handling code in the hopes that that will cause implementors to also use a fixed point implementation."
+                      x-kubernetes-int-or-string: true
+                    description: 'Limits describes the maximum amount of compute resources allowed. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/'
+                    type: object
+                  requests:
+                    additionalProperties:
+                      description: "Quantity is a fixed-point representation of a number. It provides convenient marshaling/unmarshaling in JSON and YAML, in addition to String() and AsInt64() accessors.\n\nThe serialization format is:\n\n``` <quantity>        ::= <signedNumber><suffix>\n\n\t(Note that <suffix> may be empty, from the \"\" case in <decimalSI>.)\n\n<digit>           ::= 0 | 1 | ... | 9 <digits>          ::= <digit> | <digit><digits> <number>          ::= <digits> | <digits>.<digits> | <digits>. | .<digits> <sign>            ::= \"+\" | \"-\" <signedNumber>    ::= <number> | <sign><number> <suffix>          ::= <binarySI> | <decimalExponent> | <decimalSI> <binarySI>        ::= Ki | Mi | Gi | Ti | Pi | Ei\n\n\t(International System of units; See: http://physics.nist.gov/cuu/Units/binary.html)\n\n<decimalSI>       ::= m | \"\" | k | M | G | T | P | E\n\n\t(Note that 1024 = 1Ki but 1000 = 1k; I didn't choose the capitalization.)\n\n<decimalExponent> ::= \"e\" <signedNumber> | \"E\" <signedNumber> ```\n\nNo matter which of the three exponent forms is used, no quantity may represent a number greater than 2^63-1 in magnitude, nor may it have more than 3 decimal places. Numbers larger or more precise will be capped or rounded up. (E.g.: 0.1m will rounded up to 1m.) This may be extended in the future if we require larger or smaller quantities.\n\nWhen a Quantity is parsed from a string, it will remember the type of suffix it had, and will use the same type again when it is serialized.\n\nBefore serializing, Quantity will be put in \"canonical form\". This means that Exponent/suffix will be adjusted up or down (with a corresponding increase or decrease in Mantissa) such that:\n\n- No precision is lost - No fractional digits will be emitted - The exponent (or suffix) is as large as possible.\n\nThe sign will be omitted unless the number is negative.\n\nExamples:\n\n- 1.5 will be serialized as \"1500m\" - 1.5Gi will be serialized as \"1536Mi\"\n\nNote that the quantity will NEVER be internally represented by a floating point number. That is the whole point of this exercise.\n\nNon-canonical values will still parse as long as they are well formed, but will be re-emitted in their canonical form. (So always use canonical form, or don't diff.)\n\nThis format is intended to make it difficult to use these numbers without writing some sort of special handling code in the hopes that that will cause implementors to also use a fixed point implementation."
+                      x-kubernetes-int-or-string: true
+                    description: 'Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/'
+                    type: object
+                type: object
+              secretEnv:
+                description: |-
+                  Variables whose value is a key of a Secret of this namespace, at most 32. The operator copies the reference and never reads
+                  the value (AD-024). A name is in one of `env` and `secretEnv`, once.
+                items:
+                  description: One environment variable of an agent whose value is a key of a Secret.
+                  properties:
+                    name:
+                      description: The variable's name.
+                      minLength: 1
+                      type: string
+                    secretRef:
+                      description: The Secret key that holds the value.
+                      properties:
+                        key:
+                          description: Key inside the Secret.
+                          minLength: 1
+                          type: string
+                        name:
+                          description: Name of the Secret.
+                          minLength: 1
+                          type: string
+                      required:
+                      - key
+                      - name
+                      type: object
+                  required:
+                  - name
+                  - secretRef
+                  type: object
+                maxItems: 32
+                type: array
+              transport:
+                description: |-
+                  The transports a provider's MCP server is reached over. A closed enum: a stdio server is a
+                  process the agent starts, not a provider.
+                enum:
+                - streamable-http
+                nullable: true
+                type: string
+            required:
+            - image
+            - port
+            type: object
+            x-kubernetes-validations:
+            - message: resourceClassRef is exclusive with resources
+              rule: '!has(self.resourceClassRef) || !has(self.resources)'
+          status:
+            description: What the operator observed of a `HostedToolServer`.
+            nullable: true
+            properties:
+              conditions:
+                default: []
+                description: '`Accepted` (the deployment runs it) and `Ready` (every pod can serve). The reasons are in [`tool_server_reason`].'
+                items:
+                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      type: string
+                    observedGeneration:
+                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      format: int64
+                      type: integer
+                    reason:
+                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              observedGeneration:
+                description: The `metadata.generation` the controller last judged.
+                format: int64
+                nullable: true
+                type: integer
+              readyReplicas:
+                default: 0
+                description: The pods that can serve now.
+                format: uint32
+                minimum: 0.0
+                type: integer
+              usedBy:
+                default: []
+                description: |-
+                  The `AgentService`s whose config reaches the server through a `ToolProvider`, sorted, at most 64. Only the pods of these agents
+                  and of those counted in `usedByMore` may call it.
+                items:
+                  type: string
+                type: array
+              usedByMore:
+                description: How many agents are not in `usedBy` (absent when there are at most 64).
+                format: int32
+                type: integer
+            type: object
+        required:
+        - spec
+        title: HostedToolServer
         type: object
     served: true
     storage: true

@@ -13,6 +13,8 @@ pub(crate) use self::service::release_name_message;
 mod standalone;
 mod tools;
 
+pub(crate) use standalone::check_server_ref;
+
 use std::fmt;
 
 use aap_api::{AgentConfig, AgentService, SecretKeyRef};
@@ -25,7 +27,8 @@ use self::deployment::{check_deployment_limits, check_run_pods_offered};
 use self::security::check_security_images;
 pub use self::standalone::{
     validate_access_policy, validate_config, validate_endpoint, validate_environment,
-    validate_provider, validate_resource_class, validate_security_profile, validate_tool_universe,
+    validate_provider, validate_resource_class, validate_security_profile, validate_tool_server,
+    validate_tool_universe,
 };
 use self::{config::check_config, model::check_reasoning, service::check_service};
 

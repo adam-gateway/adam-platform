@@ -122,6 +122,11 @@ plain otherwise. A DNS label may be any of those, and `namespace: on` is the boo
 {{- if and (kindIs "map" .Values.runPool) (eq (toString .Values.runPool.enabled) "true") -}}true{{- end -}}
 {{- end -}}
 
+{{/* The HostedToolServers this operator runs: "true" or nothing. */}}
+{{- define "aap.toolServers" -}}
+{{- if and (kindIs "map" .Values.toolServers) (eq (toString .Values.toolServers.enabled) "true") -}}true{{- end -}}
+{{- end -}}
+
 {{/* The policy that lets a pod write its own leases alone (run-leases-admission.yaml). */}}
 {{- define "aap.runLeasesPolicy" -}}
 {{- printf "%s-%s-run-leases" (include "aap.fullname" .) (include "aap.watchNamespace" .) | trunc 63 | trimSuffix "-" -}}

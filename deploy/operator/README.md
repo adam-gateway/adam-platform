@@ -98,6 +98,7 @@ These sections are on pages of their own:
 - [Rights](docs/values.md#rights)
 - [Run pods](docs/run-pods.md#run-pods)
 - [Run pools](docs/run-pool.md)
+- [Tool servers](docs/tool-servers.md)
 - [The sandboxed runtime (K14a)](docs/run-pods-what-a-person-must-know.md#the-sandboxed-runtime-k14a)
 - [The registry and its token](docs/run-pods-what-a-person-must-know.md#the-registry-and-its-token)
 - [The Platform API](docs/platform-api.md#the-platform-api)

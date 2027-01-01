@@ -37,6 +37,10 @@ impl Shared for ToolProvider {
         if !ctx.probe.enabled {
             return None;
         }
+        // A hosted server lets its agents in and nobody else, so the operator cannot ask it. The `HostedToolServer` says whether it is ready.
+        let Some(url) = &self.spec.mcp.url else {
+            return None;
+        };
         if !accepted {
             return Some(ProbeOutcome::new(ProbeReason::Invalid));
         }
@@ -51,7 +55,7 @@ impl Shared for ToolProvider {
             .timeout
             .min(ctx.pass_timeout.saturating_sub(Duration::from_secs(5)))
             .max(Duration::from_secs(1));
-        Some(aap_tool_probe::probe(&self.spec.mcp.url, timeout).await)
+        Some(aap_tool_probe::probe(url, timeout).await)
     }
 }
 

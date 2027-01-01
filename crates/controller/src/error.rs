@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use aap_ports::{
     Classify, ErrorClass, GithubAppSourceError, RouteError, RunPodError, RuntimeError, StoreError,
+    ToolServerError,
 };
 use kube::runtime::finalizer;
 
@@ -30,6 +31,9 @@ pub enum Error {
     /// A `RunPodProvider` call failed.
     #[error("the run pod provider: {0}")]
     RunPods(#[from] RunPodError),
+    /// A `ToolServerProvider` call failed.
+    #[error("the tool server provider: {0}")]
+    ToolServers(#[from] ToolServerError),
     /// An object the API server sent lacks what every object has.
     #[error("malformed object: {0}")]
     Malformed(&'static str),
@@ -90,6 +94,7 @@ impl Classify for Error {
             Self::GithubApps(e) => e.class(),
             Self::Route(e) => e.class(),
             Self::RunPods(e) => e.class(),
+            Self::ToolServers(e) => e.class(),
             Self::Malformed(_) | Self::StatusNotServed { .. } => ErrorClass::Internal,
             // Whatever was asked may well be answered next time, from another connection.
             Self::TimedOut(_) => ErrorClass::Transient,

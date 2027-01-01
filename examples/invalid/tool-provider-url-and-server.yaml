@@ -1,0 +1,13 @@
+# Refused: a url and a serverRef.
+# expect: exactly one of mcp.url and mcp.serverRef
+apiVersion: agents.vymalo.com/v1alpha1
+kind: ToolProvider
+metadata:
+  name: invalid-tool-provider-url-and-server
+  namespace: another-agentic-system
+spec:
+  title: Search
+  mcp:
+    url: https://x.example.invalid/mcp
+    serverRef:
+      name: search

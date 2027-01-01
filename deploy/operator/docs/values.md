@@ -21,6 +21,7 @@ This page is part of [aap-operator (the chart)](../README.md).
 | `agent.allowedRuntimeClasses` | `[]` | [Choose a sandbox](../../../docs/guides/deploy/share-a-size.md) |
 | `runPods.enabled` and the rest of `runPods.*`, `runPodClasses.*` | off | The operator sets up run pods for a coder that asks for them (`coder.runPods.sizeClass`): [its own section](run-pods.md#run-pods) lists every value. On, the operator reads them from the `runPods` block of its configuration file, and the chart refuses what the operator would refuse at start |
 | `runPool.enabled` | `false` | [Run pools](run-pool.md) |
+| `toolServers.*` | off | [Tool servers](tool-servers.md) |
 | `storeCnpg` | `true` | The right on CloudNativePG `Cluster`s (`get patch create delete`). The image is built with the `store-cnpg` feature; `false` is for a cluster that has no CloudNativePG |
 | `registry.tokenSecret.name`, `.key` | none, `token` | An existing Secret that holds the registry's bearer token. The operator reads the file **once**, at start: after a rotation, restart the pod |
 | `registry.publicUrl` | none | the file's `registry.publicUrl` (was `REGISTRY_PUBLIC_URL`): the registry document's own URL, its `anchor` |
@@ -65,12 +66,12 @@ one in each namespace of `watchNamespaces`, each with a `RoleBinding` to the rel
 | Resources | Verbs |
 |---|---|
 | `agentservices`, `agentconfigs` (`agents.vymalo.com`) | `get list watch patch` |
-| `modelendpoints`, `toolproviders` (`agents.vymalo.com`) | `get list watch` (the shared objects of the dashboard, AD-029: read to resolve a reference and watched, **never written**) |
+| `modelendpoints`, `toolproviders` (`agents.vymalo.com`) | `get list watch` (the shared objects of the dashboard, AD-029: **never written**) |
 | `agentservices/status`, `agentconfigs/status` | `patch` |
 | `modelendpoints/status`, `toolproviders/status` | `patch` (K2: the status of the shared kinds, in a rule of its own with that verb alone; the kinds themselves stay read-only) |
 | `events` (`events.k8s.io`) | `create patch` |
 | `statefulsets`, `deployments` (`apps`) | `get list watch patch create delete` |
-| `replicasets` (`apps`), `jobs` (`batch`) | `get` (ANR-1327: an agent pod's owner chain, by name and by uid; a `StatefulSet`'s `get` is the runtime row's. No list, no watch) |
+| `replicasets` (`apps`), `jobs` (`batch`) | `get` (ANR-1327: an agent pod's owner chain, by name and by uid; a `StatefulSet`'s `get` is the runtime row's) |
 | `services`, `configmaps`, `persistentvolumeclaims` | `get list patch create delete` |
 | `networkpolicies`, `ingresses` (`networking.k8s.io`; `ingresses` only with an `ingress` route provider), `poddisruptionbudgets` (`policy`) | `get list patch create delete` |
 | `pods` | `list watch` |

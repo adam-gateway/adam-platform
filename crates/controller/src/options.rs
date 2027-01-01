@@ -105,6 +105,8 @@ pub struct Options {
     pub agent_runtime_class: Option<String>,
     /// The `RuntimeClass`es an agent may ask for instead (the file key `defaults.allowedRuntimeClasses`). Empty: none.
     pub allowed_runtime_classes: std::collections::BTreeSet<String>,
+    /// Whether the deployment runs `HostedToolServer`s. [`Operator::with_tool_servers`](crate::Operator::with_tool_servers) says so.
+    pub tool_servers: bool,
     /// What the deployment says about run pods (the file's `runPods`; slice D15a): the size classes, the image, the
     /// quota, the network policy. `None`: this operator has no run pods, and a config that asks for them is
     /// `ConfigInvalid`, saying so. Changing it is a new digest, and so a rollout, for exactly the agents that
@@ -154,6 +156,7 @@ impl Default for Options {
             default_agent_image: None,
             agent_runtime_class: None,
             allowed_runtime_classes: std::collections::BTreeSet::new(),
+            tool_servers: false,
             run_pods: None,
             cache_claims: std::collections::BTreeSet::new(),
             max_access_tier: aap_api::AccessTierCap::Auto,

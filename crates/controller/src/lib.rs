@@ -51,6 +51,7 @@ mod route;
 mod run_pool;
 mod service;
 mod shared;
+mod tool_server;
 use idle::sleeper;
 pub use idle::{sleep, wake};
 mod watches;
@@ -86,6 +87,10 @@ pub use shared::{
 pub use sleeper::{
     ActivityFn, DEFAULT_POLL, Outcome as SleepOutcome, Sleepers, erase as erase_activity,
     step as sleep_step,
+};
+pub use tool_server::{
+    TOOL_SERVER_RESYNC, ToolServerCaches, ToolServerContext, ToolServers, reconcile_tool_server,
+    tool_server_error_policy,
 };
 pub use watches::{
     services_of_access_policy, services_of_endpoint, services_of_environment, services_of_provider,

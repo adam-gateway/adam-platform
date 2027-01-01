@@ -4,8 +4,8 @@
 
 use aap_api::{
     AccessPolicy, AgentConfig, AgentEnvironment, AgentRevision, AgentRoute, AgentService, GROUP,
-    ModelEndpoint, ResourceClass, RunEnvironment, RunLease, SecurityProfile, ToolProvider,
-    ToolUniverse, VERSION, crds,
+    HostedToolServer, ModelEndpoint, ResourceClass, RunEnvironment, RunLease, SecurityProfile,
+    ToolProvider, ToolUniverse, VERSION, crds,
 };
 use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomResourceDefinition;
 use kube::core::CustomResourceExt;
@@ -69,7 +69,8 @@ fn every_kind_is_namespaced_v1alpha1_of_the_platform_group() {
             "agentrevisions.agents.vymalo.com",
             "runenvironments.agents.vymalo.com",
             "runleases.agents.vymalo.com",
-            "resourceclasses.agents.vymalo.com"
+            "resourceclasses.agents.vymalo.com",
+            "hostedtoolservers.agents.vymalo.com"
         ]
     );
     for crd in &all {
@@ -101,6 +102,10 @@ fn every_kind_is_namespaced_v1alpha1_of_the_platform_group() {
     assert_eq!(RunEnvironment::crd().spec.names.plural, "runenvironments");
     assert_eq!(RunLease::crd().spec.names.plural, "runleases");
     assert_eq!(ResourceClass::crd().spec.names.plural, "resourceclasses");
+    assert_eq!(
+        HostedToolServer::crd().spec.names.plural,
+        "hostedtoolservers"
+    );
 }
 
 /// The rules §59a, "Validation", lists for the CRD. `(rule, message)`.
@@ -463,6 +468,27 @@ const SPEC_RULES: &[(&str, &str)] = &[
         "oldSelf.all(r, self.exists(x, x == r))",
         "a RunLease's repos may only grow",
     ),
+    // P-045: a tool server the operator runs, and the provider that points at it
+    (
+        "has(self.url) != has(self.serverRef)",
+        "exactly one of mcp.url and mcp.serverRef",
+    ),
+    (
+        "self.matches('^/[A-Za-z0-9/._~-]*$')",
+        "serverRef.path starts with `/` and holds letters, digits and / . _ ~ - only",
+    ),
+    (
+        "!has(self.resourceClassRef) || !has(self.resources)",
+        "resourceClassRef is exclusive with resources",
+    ),
+    (
+        "self.matches('^[^@[:space:]]+@sha256:[0-9a-f]{64}$')",
+        "image.ref ends with the digest of the image: @sha256: and 64 hexadecimal digits",
+    ),
+    (
+        "self.matches('^[0-9]{1,3}([.][0-9]{1,3}){3}/[0-9]{1,2}$')",
+        "egress[].cidr is an IPv4 range, such as 203.0.113.0/24",
+    ),
 ];
 
 #[test]
@@ -632,7 +658,8 @@ fn model_endpoint_and_tool_provider_have_the_shape_of_the_inline_forms() {
 
     let provider = schema_of(&ToolProvider::crd());
     let mcp = &provider["properties"]["spec"]["properties"]["mcp"];
-    assert_eq!(mcp["required"], serde_json::json!(["url"]));
+    // `url` or `serverRef`: a rule says so, and no field is required.
+    assert!(mcp.get("required").is_none(), "{mcp}");
     let servers = property(&config, &["spec", "tools", "mcpServers"]);
     let inline = &servers["additionalProperties"]["properties"];
     // The provider's map of headers has a bound the inline one does not (an inline server keeps
@@ -735,7 +762,8 @@ fn a_tool_provider_serves_only_the_type_and_the_transport_of_today() {
         mcp["properties"]["transport"]["enum"],
         serde_json::json!(["streamable-http"])
     );
-    assert_eq!(mcp["required"], serde_json::json!(["url"]));
+    // `url` or `serverRef`: a rule says so, and no field is required.
+    assert!(mcp.get("required").is_none(), "{mcp}");
     assert_eq!(spec["required"], serde_json::json!(["mcp", "title"]));
 }
 

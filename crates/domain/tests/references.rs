@@ -166,6 +166,35 @@ fn a_provider_reference_gives_what_the_inline_server_gives() {
 }
 
 #[test]
+fn a_provider_that_names_a_hosted_server_gives_its_address() {
+    let hosted = || provider("search", json!({ "serverRef": { "name": "one" } }));
+    let servers = json!({
+        "allowInsecureHttp": true,
+        "mcpServers": { "search": { "providerRef": { "name": "search" } } },
+    });
+    let by_server = must_resolve_with(
+        "chat",
+        &Externals::default().with_tool_provider(hosted()),
+        |_, c| set(c, "/spec/tools", servers.clone()),
+    );
+    let url = format!("http://one-tools.{NS}.svc/mcp");
+    let by_url = must_resolve_with(
+        "chat",
+        &Externals::default().with_tool_provider(provider("search", json!({ "url": url }))),
+        |_, c| set(c, "/spec/tools", servers.clone()),
+    );
+    assert_eq!(by_server, by_url);
+
+    let off = Externals {
+        tool_servers_off: true,
+        ..Externals::default().with_tool_provider(hosted())
+    };
+    let issues = issues_with("chat", &off, |_, c| set(c, "/spec/tools", servers.clone()));
+    let said = said(&issues, "ToolProvider search spec.mcp.serverRef");
+    assert!(said.contains("toolServers.enabled"), "{said}");
+}
+
+#[test]
 fn a_whole_config_by_reference_equals_the_inline_one() {
     // The model and the servers together, on the example that has both and the default image taken
     // from the operator: the config of `coder-me` against the same content written inline.

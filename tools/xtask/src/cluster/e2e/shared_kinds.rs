@@ -64,6 +64,7 @@ pub fn run() -> Result<()> {
         without_its_profile(&run, &runs)?;
         a_route(&run, &runs)?;
         a_run_pool(&run)?;
+        a_tool_server(&run)?;
         nothing_leaked(&run, &operator)
     })?;
     println!("\nShared-kinds end-to-end passed");
@@ -98,8 +99,9 @@ fn install(run: &Run, values: &AgentValues) -> Result<String> {
         "runenvironments",
         "runleases",
         "resourceclasses",
+        "hostedtoolservers",
     ])?;
-    ok("the thirteen CRDs of the platform are installed and Established");
+    ok("the fourteen CRDs of the platform are installed and Established");
 
     step("4. the agent's Secrets, and the chart with a route provider of kind ingress");
     run.home().agent_secrets(values)?;
@@ -603,8 +605,46 @@ fn a_run_pool(run: &Run) -> Result<()> {
     Ok(())
 }
 
+/// An image that answers HTTP, runs as anybody and writes nothing.
+const HTTP_SERVER: &str = "registry.k8s.io/e2e-test-images/agnhost:2.53@sha256:99c6b4bb4a1e1df3f0b3752168c89358794d02258ebebc26bf21c29399011a85";
+const TOOL_SERVER: &str = "probe";
+
+fn a_tool_server(run: &Run) -> Result<()> {
+    step("10. a HostedToolServer runs, and one whose image is not allowed is stopped");
+    let place = run.home();
+    let resource = format!("hostedtoolserver/{TOOL_SERVER}");
+    let deployment = format!("deployment/{TOOL_SERVER}-tools");
+    let spec = |image: &str| {
+        json!({
+            "image": {"ref": image},
+            "port": 8080,
+            "args": ["netexec", "--http-port=8080", "--udp-port=-1"],
+            "resources": {"limits": {"memory": "64Mi"}},
+        })
+    };
+    place.ours("HostedToolServer", TOOL_SERVER, spec(HTTP_SERVER))?;
+    place.await_object(&resource, secs(180), "to be Ready", |server| {
+        statuses(server, &["Accepted", "Ready"]) == ["True", "True"]
+    })?;
+    place.read(&format!("networkpolicy/{TOOL_SERVER}-tools"))?;
+    ok("the image, the plain user and the read-only disk are accepted, and its pod answers");
+
+    let other = HTTP_SERVER.replace("agnhost", "other");
+    place.ours("HostedToolServer", TOOL_SERVER, spec(&other))?;
+    place.await_object(&resource, secs(60), "to be refused", |server| {
+        statuses(server, &["Accepted"]) == ["False"]
+    })?;
+    gone(place, &deployment)?;
+    ok("an image the deployment does not list: refused, and its Deployment is gone");
+
+    place.kubectl(&["delete", &resource, "--wait=true", "--timeout=60s"])?;
+    gone(place, &format!("service/{TOOL_SERVER}-tools"))?;
+    ok("the server deleted: nothing made for it is left");
+    Ok(())
+}
+
 fn nothing_leaked(run: &Run, operator: &str) -> Result<()> {
-    step("10. no secret value in the operator's log, and no panic");
+    step("11. no secret value in the operator's log, and no panic");
     let log = run
         .operator_log(operator)?
         .with_context(|| format!("the log of {operator} was not read"))?;

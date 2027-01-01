@@ -115,6 +115,19 @@ rules:
     resources: [pods]
     verbs: [get, create, patch]
   {{- end }}
+  {{- if include "aap.toolServers" $ }}
+  # toolServers: the HostedToolServers are read and never written, but for their status. Each runs as an account of its own with no
+  # rights. Its Deployment, Service and NetworkPolicy are in the rules above.
+  - apiGroups: [agents.vymalo.com]
+    resources: [hostedtoolservers]
+    verbs: [get, list, watch]
+  - apiGroups: [agents.vymalo.com]
+    resources: [hostedtoolservers/status]
+    verbs: [patch]
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    verbs: [get, create, patch]
+  {{- end }}
   {{- if $.Values.storeCnpg }}
   # aap-store-cnpg: the Cluster of a service that asks for one. `list` is for the retention sweep (the retained Clusters, and the
   # `ensure: absent` role entries of deleted cnpgRef agents that it removes once CloudNativePG has dropped the role). None on

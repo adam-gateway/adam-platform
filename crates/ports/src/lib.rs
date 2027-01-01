@@ -27,6 +27,7 @@ mod run_pod;
 mod runtime;
 mod spec;
 mod store;
+mod tool_server;
 mod workload_identity;
 
 pub mod annotations;
@@ -83,5 +84,9 @@ pub use store::{
     CNPG_URI_KEY, CnpgRefSpec, CnpgSpec, ReleaseOutcome, RetainedStore, SHARED_POSTGRES_URI_KEY,
     SharedPostgresSpec, StoreCapabilities, StoreKind, StoreProvisioner, StoreSpec, StoreState,
     StoreStatus, cnpg_connection, shared_postgres_connection,
+};
+pub use tool_server::{
+    ToolServerError, ToolServerId, ToolServerPeer, ToolServerProvider, ToolServerSpec,
+    ToolServerState,
 };
 pub use workload_identity::{IdentityError, WorkloadIdentity};

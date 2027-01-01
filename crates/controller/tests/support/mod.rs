@@ -150,6 +150,7 @@ fn kind_of(plural: &str) -> &'static str {
         "toolproviders" => "ToolProvider",
         "agentenvironments" => "AgentEnvironment",
         "resourceclasses" => "ResourceClass",
+        "hostedtoolservers" => "HostedToolServer",
         "accesspolicies" => "AccessPolicy",
         "tooluniverses" => "ToolUniverse",
         "securityprofiles" => "SecurityProfile",

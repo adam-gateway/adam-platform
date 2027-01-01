@@ -1,0 +1,16 @@
+# Refused: a size by name and by value.
+# expect: resourceClassRef is exclusive with resources
+apiVersion: agents.vymalo.com/v1alpha1
+kind: HostedToolServer
+metadata:
+  name: invalid-tool-server-class-and-resources
+  namespace: another-agentic-system
+spec:
+  image:
+    ref: registry.example.invalid/tools/search@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  port: 8080
+  resources:
+    limits:
+      memory: 256Mi
+  resourceClassRef:
+    name: medium
