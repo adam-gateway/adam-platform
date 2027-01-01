@@ -252,7 +252,7 @@ pub struct Adam {
 
     /// The GitHub of the agent's person, for an agent that is a **folder** (adam-rs#1143): the operator finds the App that the
     /// person in `spec.account` of the `AgentService` made for this agent, else the one they made for all their agents, mounts
-    /// its key and runs the GitHub MCP server beside the agent. Only that person's own messages may use it. With no App or no
+    /// its key and runs the GitHub MCP server beside the agent. Only that person's own messages may use it, unless `callers` says everyone. With no App or no
     /// account the agent runs without it. It names nobody, so a config cannot name someone else's App. Unset: no GitHub.
     /// The coder has its own, `coder.github`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -265,6 +265,19 @@ pub struct Adam {
 pub struct FolderGithub {
     /// What it may do there (`GITHUB_ACCESS`).
     pub access: GithubAccess,
+    /// Whose messages may use it (`GITHUB_ONLY_FOR`). Unset: `person`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub callers: Option<GithubCallers>,
+}
+
+/// Whose messages may use the GitHub App of an agent folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum GithubCallers {
+    /// The messages of the person in `spec.account` alone.
+    Person,
+    /// The messages of every caller the agent answers: the person shares the agent, and its repositories with it.
+    Everyone,
 }
 
 /// What an agent may do on GitHub, lowest first. No level merges, deletes or changes the settings of a repository.

@@ -1651,6 +1651,7 @@ const MAY_BE_ABSENT: &[&str] = &[
     "FolderSettings/maxAccessTier",
     // An agent has no GitHub unless the form gives it one.
     "FolderSettings/githubAccess",
+    "FolderSettings/githubCallers",
     "ModelEndpointForm/reasoningWires",
     "ModelEndpointForm/reasoningBudgets",
     "A2aPushForm/giveUpAfterSecs",

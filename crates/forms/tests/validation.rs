@@ -2211,6 +2211,28 @@ fn a_folder_agent_uses_its_persons_github_as_its_form_says_and_the_form_reads_ba
 }
 
 #[test]
+fn a_shared_folder_agent_lets_everyone_use_its_github_and_the_form_reads_back() {
+    use aap_api::{GithubAccess, GithubCallers};
+    let with = |access, callers| {
+        let mut form = folder_form("chat");
+        form.account = Some("account-1".to_owned());
+        match &mut form.agent {
+            AgentKindForm::Folder(f) => (f.github_access, f.github_callers) = (access, callers),
+            _ => unreachable!(),
+        }
+        form
+    };
+    for callers in [GithubCallers::Person, GithubCallers::Everyone] {
+        let form = with(Some(GithubAccess::Write), Some(callers));
+        let resources = check(&form).expect("valid");
+        let loaded = load_agent(&agent_of(&resources, true));
+        assert_eq!(loaded.form().expect("a form can say it").form, form);
+    }
+    let wrong = check(&with(None, Some(GithubCallers::Everyone)));
+    assert!(field_names(wrong).contains(&"agent.githubCallers".to_owned()));
+}
+
+#[test]
 fn a_coder_keeps_the_files_of_a_conversation_as_its_form_says_and_the_form_reads_back() {
     for keep in [None, Some("30d"), Some("always")] {
         let mut form = coder_form("coder");

@@ -613,8 +613,9 @@ fn schemas() -> Value {
             "files": { "type": "object", "additionalProperties": { "type": "string" },
                        "description": "The folder inline: relative path to content. `instructions.md` is in it; no `mcp.json`; at most 1 MiB in all." },
             "maxAccessTier": { "type": "string", "enum": ["plan", "edits", "auto", "bypass"], "description": "The highest access tier a person may pick for a message (MAX_ACCESS_TIER, access-tier/v1). Absent: auto. Above the ceiling of the operator (Info.defaults.maxAccessTier) is refused (422)." },
-            "githubAccess": { "type": "string", "enum": ["read", "ask", "write"], "description": "What the agent may do with the GitHub App its person (`account`) connected (GITHUB_ACCESS): read; also change issues, pull requests and files, each after a yes; the same with no question. Only that person's messages use it, and with no App the agent runs without GitHub. Absent: no GitHub." },
-        }), &["maxAccessTier", "githubAccess"]),
+            "githubAccess": { "type": "string", "enum": ["read", "ask", "write"], "description": "What the agent may do with the GitHub App its person (`account`) connected (GITHUB_ACCESS): read; also change issues, pull requests and files, each after a yes; the same with no question. Only that person's messages use it unless `githubCallers` says everyone, and with no App the agent runs without GitHub. Absent: no GitHub." },
+            "githubCallers": { "type": "string", "enum": ["person", "everyone"], "description": "Whose messages may use that GitHub App (GITHUB_ONLY_FOR): the person's, or those of everybody the agent answers. Only with `githubAccess` (422). Absent: person." },
+        }), &["maxAccessTier", "githubAccess", "githubCallers"]),
         "A2aEnvForm": object(json!({
             "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "The variable's name, once." },
             "value": { "type": ["string", "null"], "description": "A plain value. Never a secret: that is `secret`." },

@@ -248,7 +248,10 @@ pub fn to_resources(form: &AgentForm, deployment: &Deployment, namespace: &str) 
                 sessions: sessions_of(form),
                 max_access_tier: f.max_access_tier,
                 uploads_inline_max_bytes: form.uploads_inline_max_bytes,
-                github: f.github_access.map(|access| FolderGithub { access }),
+                github: f.github_access.map(|access| FolderGithub {
+                    access,
+                    callers: f.github_callers,
+                }),
             }),
             a2a: None,
         },
@@ -522,6 +525,7 @@ fn extract(
                     files: form_files,
                     max_access_tier: adam.and_then(|a| a.max_access_tier),
                     github_access: adam.and_then(|a| a.github.as_ref()).map(|g| g.access),
+                    github_callers: adam.and_then(|a| a.github.as_ref()).and_then(|g| g.callers),
                 })
             }
         },

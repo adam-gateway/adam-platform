@@ -433,6 +433,7 @@ fn agent_forms() -> (Vec<Value>, Vec<Value>) {
         files: map("instructions.md", text("hello")),
         max_access_tier: Some(from(json!("auto"))),
         github_access: Some(from(json!("write"))),
+        github_callers: Some(from(json!("everyone"))),
     });
     let a2a = AgentKindForm::A2a(A2aSettings {
         image: text("ghcr.io/example/a2a:1"),
@@ -488,6 +489,7 @@ fn agent_forms() -> (Vec<Value>, Vec<Value>) {
             files: map("instructions.md", text("hello")),
             max_access_tier: None,
             github_access: None,
+            github_callers: None,
         }),
     })];
     (full, bare)
