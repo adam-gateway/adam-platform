@@ -23,6 +23,7 @@ mod leader;
 mod objects;
 mod revision_activity;
 mod route;
+mod run_pod;
 
 pub use activator::{
     Forwarded, MemoryCards, MemoryReleases, MemoryUpstream, MemoryWaker, Scripted, Sequence, Step,
@@ -34,6 +35,7 @@ pub use leader::{MemoryElection, MemoryTimings};
 pub use objects::MemoryObjects;
 pub use revision_activity::MemoryRevisionActivity;
 pub use route::MemoryRouteProvider;
+pub use run_pod::MemoryRunPodProvider;
 
 fn unix_now() -> i64 {
     std::time::SystemTime::now()

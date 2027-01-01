@@ -595,6 +595,7 @@ pub mod client_auth;
 pub mod leader;
 pub mod objects;
 pub mod route;
+pub mod run_pod;
 pub mod workload_identity;
 
 pub use objects::{
@@ -602,6 +603,7 @@ pub use objects::{
     sample_revision, sample_shared,
 };
 pub use route::RouteProviderUnderTest;
+pub use run_pod::RunPodProviderUnderTest;
 
 /// Cases of the runtime suite, as plain async functions for harnesses that do not use the macro.
 #[allow(missing_docs)] // each case is named for what it asserts
