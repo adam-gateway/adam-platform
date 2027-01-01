@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.33.0](https://github.com/adam-gateway/adam-platform/compare/v0.32.0...v0.33.0) (2027-01-01)
+
+
+### Features
+
+* add HostedToolServer, a tool server the operator runs ([#490](https://github.com/adam-gateway/adam-platform/issues/490)) ([02e27fa](https://github.com/adam-gateway/adam-platform/commit/02e27fa7721d38744cd191e20f819617b11b08ed))
+* add ResourceClass, one size and sandbox for many agents ([#489](https://github.com/adam-gateway/adam-platform/issues/489)) ([735a2fb](https://github.com/adam-gateway/adam-platform/commit/735a2fbc30e5d0e819289da2d08cfc3cfb2452a1))
+* **api:** add RunEnvironment and RunLease, and the plan of a pool of run pods ([#485](https://github.com/adam-gateway/adam-platform/issues/485)) ([4e3b67d](https://github.com/adam-gateway/adam-platform/commit/4e3b67d038f609e32ddf5a4d2e7991365dc7785a))
+* **api:** serve resource classes and hosted tool servers ([#492](https://github.com/adam-gateway/adam-platform/issues/492)) ([beaf4c0](https://github.com/adam-gateway/adam-platform/commit/beaf4c01b93dc6d7fb4e58bb3cfd7d1652ad388e))
+* **operator:** an agent folder's GitHub can serve everyone it answers ([#491](https://github.com/adam-gateway/adam-platform/issues/491)) ([a7e87b1](https://github.com/adam-gateway/adam-platform/commit/a7e87b1bf81fcce911b31e7e2858b822cb085c9f))
+* **operator:** serve run environments and leases, off by default ([#488](https://github.com/adam-gateway/adam-platform/issues/488)) ([e35252e](https://github.com/adam-gateway/adam-platform/commit/e35252e9483e3b2d8163fea1c92c807473d9ff49))
+* **runpool:** make the pods of a run pool on Kubernetes ([#487](https://github.com/adam-gateway/adam-platform/issues/487)) ([73464c6](https://github.com/adam-gateway/adam-platform/commit/73464c68d6dc5d767f79b02a8d29cfd043ad6ef2))
+
+
+### Chores
+
+* **deploy:** bump operator and api to sha-02e27fa ([47ab4f1](https://github.com/adam-gateway/adam-platform/commit/47ab4f1c96413019bbd5d370397c012bcb62fe53))
+* **deploy:** bump operator and api to sha-406d07b ([5d428b8](https://github.com/adam-gateway/adam-platform/commit/5d428b834485d798146962d2f78608e364d8bdf7))
+* **deploy:** bump operator and api to sha-4e3b67d ([ffeb69f](https://github.com/adam-gateway/adam-platform/commit/ffeb69fbba0c4f8c839b28f3f00a0a5a508cad36))
+* **deploy:** bump operator and api to sha-73464c6 ([ff156b3](https://github.com/adam-gateway/adam-platform/commit/ff156b35ec2cd09477cd1f15eb8410465bbce1f2))
+* **deploy:** bump operator and api to sha-735a2fb ([2e58d71](https://github.com/adam-gateway/adam-platform/commit/2e58d7168932671b5b3714197861df7a08b26a79))
+* **deploy:** bump operator and api to sha-a7e87b1 ([139eb1b](https://github.com/adam-gateway/adam-platform/commit/139eb1b783950ae4b72e1305abd307203b671555))
+* **deploy:** bump operator and api to sha-e35252e ([e1f664e](https://github.com/adam-gateway/adam-platform/commit/e1f664ea5b4b645de7261011ef8fcada430f3086))
+
 ## [0.32.0](https://github.com/adam-gateway/adam-platform/compare/v0.31.0...v0.32.0) (2026-12-31)
 
 
